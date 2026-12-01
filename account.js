@@ -410,8 +410,7 @@
 
     const requestCaptchaOptions = captchaOptions(captchaToken);
     resendInProgress = true;
-    startResendCooldown(60);
-    if (emailActionType === 'recovery') startResetRequestCooldown(60);
+    updateResendControls();
     confirmationNotice.textContent = emailActionType === 'recovery'
       ? 'Đang gửi lại liên kết khôi phục…'
       : 'Đang gửi lại email xác nhận…';
@@ -432,6 +431,8 @@
           }
         });
       if (error) throw error;
+      startResendCooldown(60);
+      if (emailActionType === 'recovery') startResetRequestCooldown(60);
       confirmationNotice.textContent = emailActionType === 'recovery'
         ? 'Nếu email này có tài khoản, liên kết khôi phục sẽ được gửi đến địa chỉ này.'
         : 'Nếu tài khoản cần xác nhận, email sẽ được gửi lại đến địa chỉ này.';
@@ -834,12 +835,12 @@
         }
       } else if (mode === 'reset') {
         showNotice('Đang gửi yêu cầu khôi phục…', 'info');
-        startResetRequestCooldown(60);
         const { error } = await client.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`,
           ...captchaRequestOptions
         });
         if (error) throw error;
+        startResetRequestCooldown(60);
         form.reset();
         updatePasswordStrength();
         showEmailAction('recovery', email);
