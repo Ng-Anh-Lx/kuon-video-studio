@@ -95,6 +95,21 @@
     const safe = Math.max(0, Math.floor(seconds || 0));
     return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
   };
+  const MAX_MEDIA_BYTES = 100 * 1024 * 1024;
+  const MAX_MEDIA_PIXELS = 50_000_000;
+  const MAX_PREPARED_IMAGE_EDGE = 1280;
+  const MEDIA_TYPES = {
+    image: {
+      jpg: ['image/jpeg'], jpeg: ['image/jpeg'], png: ['image/png'], webp: ['image/webp'], gif: ['image/gif']
+    },
+    video: {
+      mp4: ['video/mp4'], webm: ['video/webm'], mov: ['video/quicktime', 'video/mp4']
+    },
+    audio: {
+      mp3: ['audio/mpeg'], m4a: ['audio/mp4', 'audio/x-m4a'], wav: ['audio/wav', 'audio/x-wav'],
+      ogg: ['audio/ogg', 'application/ogg'], webm: ['audio/webm']
+    }
+  };
   const activeScene = () => project?.scenes.find((scene) => scene.id === activeSceneId) || null;
   const totalDuration = () => project?.scenes.reduce((sum, scene) => sum + Number(scene.duration), 0) || 0;
   const setStatus = (message, error = false) => {
@@ -102,6 +117,83 @@
     elements.status.classList.toggle('error', error);
   };
   const toggleExport = (enabled) => elements.exportButtons.forEach((button) => { button.disabled = !enabled || exportBusy; });
+
+  function hasMediaSignature(kind, extension, bytes) {
+    const asciiAt = (offset, text) => [...text].every((char, index) => bytes[offset + index] === char.charCodeAt(0));
+    if (kind === 'image') {
+      if (extension === 'jpg' || extension === 'jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (extension === 'png') return bytes.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => bytes[index] === byte);
+      if (extension === 'webp') return asciiAt(0, 'RIFF') && asciiAt(8, 'WEBP');
+      if (extension === 'gif') return asciiAt(0, 'GIF87a') || asciiAt(0, 'GIF89a');
+      return false;
+    }
+    if (kind === 'video') {
+      if (extension === 'webm') return bytes.length >= 4 && [0x1a, 0x45, 0xdf, 0xa3].every((byte, index) => bytes[index] === byte);
+      return (extension === 'mp4' || extension === 'mov') && asciiAt(4, 'ftyp');
+    }
+    if (kind === 'audio') {
+      if (extension === 'mp3') return asciiAt(0, 'ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+      if (extension === 'wav') return asciiAt(0, 'RIFF') && asciiAt(8, 'WAVE');
+      if (extension === 'ogg') return asciiAt(0, 'OggS');
+      if (extension === 'webm') return bytes.length >= 4 && [0x1a, 0x45, 0xdf, 0xa3].every((byte, index) => bytes[index] === byte);
+      return extension === 'm4a' && asciiAt(4, 'ftyp');
+    }
+    return false;
+  }
+
+  async function inspectMediaFile(file, kind) {
+    if (!file || file.size <= 0) throw new Error('Tệp trống hoặc không đọc được.');
+    if (file.size > MAX_MEDIA_BYTES) throw new Error('Tệp vượt quá giới hạn 100 MB.');
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    const allowedTypes = MEDIA_TYPES[kind]?.[extension];
+    if (!allowedTypes) throw new Error('Định dạng tệp này chưa được hỗ trợ.');
+    const mimeType = (file.type || '').toLowerCase();
+    if (mimeType && mimeType !== 'application/octet-stream' && !allowedTypes.includes(mimeType)) {
+      throw new Error('Phần mở rộng và loại MIME của tệp không khớp.');
+    }
+    const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+    if (!hasMediaSignature(kind, extension, header)) throw new Error('Nội dung tệp không khớp với định dạng được chọn.');
+
+    const url = URL.createObjectURL(file);
+    const media = kind === 'image' ? new Image() : document.createElement(kind);
+    try {
+      if (kind !== 'image') {
+        media.preload = 'metadata';
+        media.muted = true;
+        media.playsInline = true;
+      }
+      await new Promise((resolve, reject) => {
+        const eventName = kind === 'image' ? 'load' : 'loadedmetadata';
+        const timer = setTimeout(() => finish(reject, new Error('Không đọc được metadata của tệp.')), 15_000);
+        const finish = (callback, value) => {
+          clearTimeout(timer);
+          media.onload = null;
+          media.onloadedmetadata = null;
+          media.onerror = null;
+          callback(value);
+        };
+        media[`on${eventName}`] = () => finish(resolve);
+        media.onerror = () => finish(reject, new Error('Tệp bị lỗi hoặc trình duyệt không hỗ trợ codec này.'));
+        media.src = url;
+        if (kind !== 'image') media.load();
+      });
+      const width = kind === 'image' ? media.naturalWidth : media.videoWidth;
+      const height = kind === 'image' ? media.naturalHeight : media.videoHeight;
+      if (kind !== 'audio' && (!width || !height || width * height > MAX_MEDIA_PIXELS)) {
+        throw new Error('Kích thước hình/video không hợp lệ hoặc quá lớn để xử lý an toàn.');
+      }
+      if (kind !== 'image' && (!Number.isFinite(media.duration) || media.duration <= 0)) {
+        throw new Error('Tệp không có thời lượng metadata hợp lệ.');
+      }
+    } finally {
+      if (kind !== 'image') {
+        media.pause();
+        media.removeAttribute('src');
+        media.load();
+      }
+      URL.revokeObjectURL(url);
+    }
+  }
 
   function captureEditorState() {
     if (!project) return null;
@@ -605,31 +697,34 @@
     setStatus('Đã xóa cảnh.');
   }
 
-  function setSceneMedia(file) {
-    if (!file || !activeScene()) return;
-    if (file.size > 100 * 1024 * 1024) {
-      setStatus('Tệp quá lớn. Hãy chọn tệp nhỏ hơn 100 MB.', true);
-      elements.mediaInput.value = '';
-      return;
-    }
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-      setStatus('Tệp này không phải ảnh hoặc video được hỗ trợ.', true);
-      return;
-    }
+  async function setSceneMedia(file) {
     const scene = activeScene();
-    recordUndo();
-    mediaUrls.delete(scene.id);
-    const mediaUrl = URL.createObjectURL(file);
-    ownedMediaUrls.add(mediaUrl);
-    mediaUrls.set(scene.id, mediaUrl);
-    scene.fileName = file.name;
-    scene.pendingFile = file;
-    scene.mediaMissing = false;
-    stopPlayback();
-    renderAll();
-    pruneMediaUrls();
-    setStatus('Media đã được nạp cục bộ trên thiết bị này.');
-    elements.mediaInput.value = '';
+    if (!file || !scene || !project) return;
+    const projectAtSelection = project;
+    const kind = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name) ? 'image' : 'video';
+    elements.mediaInput.disabled = true;
+    setStatus('Đang kiểm tra định dạng và metadata của media…');
+    try {
+      await inspectMediaFile(file, kind);
+      if (project !== projectAtSelection || !project.scenes.includes(scene)) return;
+      recordUndo();
+      mediaUrls.delete(scene.id);
+      const mediaUrl = URL.createObjectURL(file);
+      ownedMediaUrls.add(mediaUrl);
+      mediaUrls.set(scene.id, mediaUrl);
+      scene.fileName = file.name;
+      scene.pendingFile = file;
+      scene.mediaMissing = false;
+      stopPlayback();
+      renderAll();
+      pruneMediaUrls();
+      setStatus('Media đã được xác thực và nạp cục bộ trên thiết bị.');
+    } catch (error) {
+      setStatus(error.message || 'Không thể đọc tệp media này.', true);
+    } finally {
+      elements.mediaInput.disabled = false;
+      elements.mediaInput.value = '';
+    }
   }
 
   function removeSceneMedia() {
@@ -720,7 +815,7 @@
   }
 
   function drawCover(ctx, image, width, height, alpha = 1) {
-    const iw = image.videoWidth || image.naturalWidth, ih = image.videoHeight || image.naturalHeight;
+    const iw = image.videoWidth || image.naturalWidth || image.width, ih = image.videoHeight || image.naturalHeight || image.height;
     if (!iw || !ih) return;
     const scale = Math.max(width / iw, height / ih);
     const sw = width / scale, sh = height / scale;
@@ -787,20 +882,98 @@
     lines.forEach((value, index) => ctx.fillText(value, centerX, y + index * lineHeight, maxWidth));
   }
 
-  async function prepareSceneMedia() {
-    return Promise.all(project.scenes.map(async (scene) => {
-      const url = mediaUrls.get(scene.id);
-      if (!url || scene.mediaMissing) return null;
+  async function prepareSceneMedia(scene, index, audioContext, audioDestination) {
+    const url = mediaUrls.get(scene.id);
+    if (!url || scene.mediaMissing) return { media: null, warnings: [] };
+    let video = null;
+    try {
       if (/\.(mp4|webm|mov)$/i.test(scene.fileName)) {
-        const video = document.createElement('video');
-        video.src = url; video.muted = true; video.playsInline = true; video.loop = true; video.preload = 'auto';
-        await new Promise((resolve) => { video.onloadedmetadata = resolve; video.onerror = resolve; });
-        return video.videoWidth ? { video } : null;
+        video = document.createElement('video');
+        video.preload = 'metadata';
+        video.playsInline = true;
+        video.loop = true;
+        video.muted = true;
+        video.src = url;
+        await new Promise((resolve, reject) => {
+          const finish = (callback, value) => {
+            clearTimeout(timer);
+            video.onloadedmetadata = null;
+            video.onerror = null;
+            callback(value);
+          };
+          const timer = setTimeout(() => finish(reject, new Error('Thời gian chờ metadata video đã hết.')), 20_000);
+          video.onloadedmetadata = () => finish(resolve);
+          video.onerror = () => finish(reject, new Error('Không giải mã được video.'));
+          video.load();
+        });
+        if (!video.videoWidth || !video.videoHeight || !Number.isFinite(video.duration) || video.duration <= 0) {
+          throw new Error('Video thiếu metadata hợp lệ.');
+        }
+        const warnings = [];
+        if (audioContext && audioDestination) {
+          try {
+            const audioSource = audioContext.createMediaElementSource(video);
+            const gain = audioContext.createGain();
+            gain.gain.value = 0.8;
+            audioSource.connect(gain).connect(audioDestination);
+            video.muted = false;
+          } catch (error) {
+            video.muted = true;
+            warnings.push(`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`);
+          }
+        }
+        return { media: { video }, warnings };
       }
-      const image = new Image(); image.src = url;
-      await new Promise((resolve) => { if (image.complete) resolve(); else { image.onload = resolve; image.onerror = resolve; } });
-      return image.naturalWidth ? { image } : null;
-    }));
+
+      const image = new Image();
+      image.decoding = 'async';
+      await new Promise((resolve, reject) => {
+        const finish = (callback, value) => {
+          clearTimeout(timer);
+          image.onload = null;
+          image.onerror = null;
+          callback(value);
+        };
+        const timer = setTimeout(() => finish(reject, new Error('Thời gian chờ tải ảnh đã hết.')), 20_000);
+        image.onload = () => finish(resolve);
+        image.onerror = () => finish(reject, new Error('Không giải mã được ảnh.'));
+        image.src = url;
+      });
+      if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > MAX_MEDIA_PIXELS) {
+        throw new Error('Ảnh thiếu kích thước hợp lệ hoặc quá lớn.');
+      }
+      const scale = Math.min(1, MAX_PREPARED_IMAGE_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+      const bitmap = document.createElement('canvas');
+      bitmap.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      bitmap.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const bitmapContext = bitmap.getContext('2d');
+      if (!bitmapContext) throw new Error('Không tạo được vùng xử lý ảnh.');
+      bitmapContext.drawImage(image, 0, 0, bitmap.width, bitmap.height);
+      image.src = '';
+      return { media: { image: bitmap }, warnings: [] };
+    } catch (error) {
+      if (video) {
+        video.pause();
+        video.removeAttribute('src');
+        video.load();
+      }
+      return {
+        media: null,
+        warnings: [`Cảnh ${index + 1}: không thể dùng media đã chọn (${error.message}).`]
+      };
+    }
+  }
+
+  function releasePreparedScene(media) {
+    if (media?.video) {
+      media.video.pause();
+      media.video.removeAttribute('src');
+      media.video.load();
+    }
+    if (media?.image) {
+      media.image.width = 0;
+      media.image.height = 0;
+    }
   }
 
   async function exportVideo() {
@@ -812,54 +985,72 @@
     canvas.width = ratio[0]; canvas.height = ratio[1];
     const ctx = canvas.getContext('2d');
     if (!ctx) { setStatus('Không khởi tạo được vùng dựng video trên trình duyệt này.', true); return; }
-    const preparedMedia = await prepareSceneMedia();
     const stream = canvas.captureStream(30);
-    let audioContext = null, audioElement = null;
-    if (audioFile) {
-      try {
-        audioContext = new AudioContext();
-        audioElement = new Audio(audioUrl); audioElement.loop = true;
-        const source = audioContext.createMediaElementSource(audioElement);
-        const destination = audioContext.createMediaStreamDestination();
-        source.connect(destination); source.connect(audioContext.destination);
-        destination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
-        await audioContext.resume(); await audioElement.play();
-      } catch { setStatus('Không phát được nhạc nền; video sẽ được xuất không có âm thanh.', true); }
-    }
-    const chunks = [];
-    let recorder;
-    try { recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 }); }
-    catch { stream.getTracks().forEach((track) => track.stop()); setStatus('Không thể bắt đầu xuất video trên trình duyệt này.', true); return; }
-    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-    const completed = new Promise((resolve, reject) => {
-      recorder.onerror = () => reject(new Error('Lỗi trong khi mã hóa video.'));
-      recorder.onstop = resolve;
-    });
+    let audioContext = null, audioDestination = null, audioElement = null, preparedMedia = null, recorder = null;
+    const warnings = [];
+    const hasSourceVideo = project.scenes.some((scene) =>
+      mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName));
     exportBusy = true; toggleExport(true);
     elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">◌</span> Đang xuất…'; });
     elements.exportHint.textContent = `Đang dựng ${formatTime(totalDuration())} video trong trình duyệt. Đừng đóng trang.`;
     setStatus('Đang dựng các cảnh và mã hóa tệp WebM…');
     const originalId = activeSceneId;
     try {
+      if (audioFile || hasSourceVideo) {
+        if (typeof AudioContext === 'undefined') {
+          throw new Error('Trình duyệt này không hỗ trợ trộn âm thanh. Hãy thử Chrome hoặc Edge mới.');
+        }
+        audioContext = new AudioContext();
+        audioDestination = audioContext.createMediaStreamDestination();
+        audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+        if (audioFile) {
+          audioElement = new Audio(audioUrl);
+          audioElement.loop = true;
+          const source = audioContext.createMediaElementSource(audioElement);
+          source.connect(audioDestination);
+          source.connect(audioContext.destination);
+        }
+        await audioContext.resume();
+        if (audioElement) await audioElement.play();
+      }
+      const chunks = [];
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 });
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      const completed = new Promise((resolve, reject) => {
+        recorder.onerror = () => reject(new Error('Lỗi trong khi mã hóa video.'));
+        recorder.onstop = resolve;
+      });
       recorder.start(250);
-      const started = performance.now();
       let elapsedAll = 0;
       for (let sceneIndex = 0; sceneIndex < project.scenes.length; sceneIndex++) {
         const scene = project.scenes[sceneIndex];
-        const media = preparedMedia[sceneIndex];
+        const prepared = await prepareSceneMedia(scene, sceneIndex, audioContext, audioDestination);
+        preparedMedia = prepared.media;
+        warnings.push(...prepared.warnings);
+        const media = preparedMedia;
         const sceneVideo = media?.video;
-        if (sceneVideo) { sceneVideo.currentTime = 0; await sceneVideo.play().catch(() => {}); }
+        if (sceneVideo) {
+          sceneVideo.currentTime = 0;
+          try {
+            await sceneVideo.play();
+          } catch (error) {
+            warnings.push(`Cảnh ${sceneIndex + 1}: không thể phát video (${error.message}).`);
+            releasePreparedScene(preparedMedia);
+            preparedMedia = null;
+          }
+        }
         const sceneStart = performance.now();
         while (performance.now() - sceneStart < scene.duration * 1000) {
           const elapsed = (performance.now() - sceneStart) / 1000;
           const fade = Math.min(1, elapsed / .35, (scene.duration - elapsed) / .35);
-          await drawScene(ctx, scene, canvas.width, canvas.height, elapsed, media, Math.max(0, fade));
+          await drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, Math.max(0, fade));
           const overall = elapsedAll + elapsed;
           elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
           elements.currentTime.textContent = formatTime(overall);
           await new Promise((resolve) => setTimeout(resolve, 1000 / 30));
         }
-        if (sceneVideo) sceneVideo.pause();
+        releasePreparedScene(preparedMedia);
+        preparedMedia = null;
         elapsedAll += scene.duration;
       }
       if (recorder.state !== 'inactive') recorder.stop();
@@ -871,34 +1062,61 @@
       link.href = downloadUrl; link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}.webm`;
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
-      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.`);
+      const warningText = warnings.length ? ` Cần lưu ý: ${warnings.join(' ')}` : '';
+      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.${warningText}`, warnings.length > 0);
       elements.exportHint.textContent = 'Hoàn tất. Tệp WebM đã được tải xuống thiết bị của bạn.';
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
-      if (recorder.state !== 'inactive') recorder.stop();
+      if (recorder && recorder.state !== 'inactive') recorder.stop();
       setStatus(error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', true);
     } finally {
       if (audioElement) { audioElement.pause(); audioElement.src = ''; }
       if (audioContext) await audioContext.close().catch(() => {});
       stream.getTracks().forEach((track) => track.stop());
-      preparedMedia.forEach((media) => { if (media?.video) { media.video.pause(); media.video.removeAttribute('src'); media.video.load(); } });
+      releasePreparedScene(preparedMedia);
       activeSceneId = originalId; renderAll();
       exportBusy = false; elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">↧</span> Xuất video'; });
       toggleExport(true);
     }
   }
 
-  function handleAudio(file) {
-    if (audioUrl) URL.revokeObjectURL(audioUrl);
-    previewAudio?.pause();
-    audioFile = file || null;
-    audioUrl = audioFile ? URL.createObjectURL(audioFile) : '';
-    previewAudio = audioFile ? new Audio(audioUrl) : null;
-    if (previewAudio) { previewAudio.loop = true; previewAudio.preload = 'metadata'; }
-    elements.audioName.textContent = audioFile ? audioFile.name : 'Thêm tệp âm thanh';
-    elements.soundToggle.setAttribute('aria-pressed', 'false');
-    if (project) project.audioPath = file ? project.audioPath || '' : '';
-    setStatus(audioFile ? 'Đã chọn nhạc nền cục bộ; nhạc sẽ được trộn vào tệp WebM.' : 'Đã gỡ nhạc nền.');
+  async function handleAudio(file) {
+    if (!file) {
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      previewAudio?.pause();
+      audioFile = null;
+      audioUrl = '';
+      previewAudio = null;
+      elements.audioName.textContent = 'Thêm tệp âm thanh';
+      elements.soundToggle.setAttribute('aria-pressed', 'false');
+      if (project) { project.audioPath = ''; saveProject(); }
+      setStatus('Đã gỡ nhạc nền.');
+      return;
+    }
+    const projectAtSelection = project;
+    elements.audioInput.disabled = true;
+    setStatus('Đang kiểm tra định dạng và metadata của âm thanh…');
+    try {
+      await inspectMediaFile(file, 'audio');
+      if (project !== projectAtSelection) return;
+      const nextUrl = URL.createObjectURL(file);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      previewAudio?.pause();
+      audioFile = file;
+      audioUrl = nextUrl;
+      previewAudio = new Audio(audioUrl);
+      previewAudio.loop = true;
+      previewAudio.preload = 'metadata';
+      elements.audioName.textContent = audioFile.name;
+      elements.soundToggle.setAttribute('aria-pressed', 'false');
+      if (project) { project.audioPath = ''; saveProject(); }
+      setStatus('Âm thanh đã được xác thực; bản nhạc sẽ được trộn khi xuất WebM.');
+    } catch (error) {
+      setStatus(error.message || 'Không thể đọc tệp âm thanh này.', true);
+    } finally {
+      elements.audioInput.disabled = false;
+      elements.audioInput.value = '';
+    }
   }
 
   elements.inspectorTitle = $('#inspector-title');

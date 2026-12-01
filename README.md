@@ -18,8 +18,9 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
-- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; tệp không được tải lên máy chủ.
-- Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder.
+- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Tệp không được tải lên máy chủ.
+- Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder; media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ.
+- Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.
 - Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.
 - Admin quản lý khuôn được xuất bản và phân quyền tài khoản qua Supabase.
 
@@ -67,6 +68,6 @@ Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ
 
 ## Giới hạn
 
-Xuất video phụ thuộc hỗ trợ Canvas capture stream và MediaRecorder của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh gốc trong video nguồn chưa được trộn vào bản xuất; có thể thêm một tệp nhạc nền riêng.
+Xuất video phụ thuộc hỗ trợ Canvas capture stream, MediaRecorder và Web Audio của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh nguồn và nhạc nền được trộn khi trình duyệt hỗ trợ; ứng dụng sẽ báo nếu không thể đọc hoặc trộn media của một cảnh.
 
 Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Ứng dụng chưa hỗ trợ xuất MP4.
