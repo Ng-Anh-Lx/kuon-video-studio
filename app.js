@@ -877,11 +877,13 @@
         localMediaSaved: Boolean(localMediaSaved), localMediaKey: localMediaKey || ''
       }))
     };
+    let savedLocally = true;
     try {
       localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata));
       elements.saveLabel.textContent = localMediaError ? 'Media chưa lưu được trên thiết bị' : 'Dự án lưu trên thiết bị';
       elements.editState.textContent = 'Đã lưu';
     } catch {
+      savedLocally = false;
       elements.saveLabel.textContent = 'Không lưu được nội dung';
       elements.editState.textContent = 'Chưa lưu';
     }
@@ -889,6 +891,7 @@
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(() => saveCloudProject(true), 900);
     }
+    return savedLocally;
   }
 
   async function restoreLocalProjectMedia(saved) {
@@ -1067,9 +1070,10 @@
     elements.durationTotal.textContent = formatTime(total);
     elements.totalTime.textContent = formatTime(total);
     elements.sceneCount.textContent = String(project.scenes.length);
-    saveProject();
+    const savedLocally = saveProject();
     elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
     updateHistoryButtons();
+    return savedLocally;
   }
 
   function renderScenes() {
@@ -1257,44 +1261,43 @@
     if (!file || !scene || !project) return;
     const projectAtSelection = project;
     const kind = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name) ? 'image' : 'video';
+    const localMediaKey = `scene:${scene.id}:${crypto.randomUUID()}`;
+    let stored = false;
+    let applied = false;
+    let mediaUrl = '';
     elements.mediaInput.disabled = true;
     setStatus('Đang kiểm tra định dạng và metadata của media…');
     try {
       await inspectMediaFile(file, kind);
       if (project !== projectAtSelection || !project.scenes.includes(scene)) return;
+      await storeLocalMedia(localMediaKey, file);
+      stored = true;
+      if (project !== projectAtSelection || !project.scenes.includes(scene)) return;
+      mediaUrl = URL.createObjectURL(file);
       recordUndo();
-      mediaUrls.delete(scene.id);
-      const mediaUrl = URL.createObjectURL(file);
       ownedMediaUrls.add(mediaUrl);
       mediaUrls.set(scene.id, mediaUrl);
       scene.fileName = file.name;
       scene.pendingFile = file;
-      scene.localMediaSaved = false;
-      scene.localMediaKey = `scene:${scene.id}:${crypto.randomUUID()}`;
+      scene.localMediaSaved = true;
+      scene.localMediaKey = localMediaKey;
       scene.mediaSizeBytes = file.size;
       scene.mediaMissing = false;
-      try {
-        await storeLocalMedia(scene.localMediaKey, file);
-        if (project !== projectAtSelection || !project.scenes.includes(scene) || scene.pendingFile !== file) {
-          removeLocalMedia(scene.localMediaKey).catch((error) => console.warn('Không thể dọn media của cảnh đã bỏ.', error.message));
-          return;
-        }
-        scene.localMediaSaved = true;
-        localMediaError = '';
-      } catch (error) {
-        if (project !== projectAtSelection || !project.scenes.includes(scene) || scene.pendingFile !== file) return;
-        scene.localMediaKey = '';
-        localMediaError = error.message || 'Không thể lưu media vào IndexedDB.';
-      }
+      applied = true;
+      localMediaError = '';
       stopPlayback();
-      renderAll();
+      const savedLocally = renderAll();
       pruneMediaUrls();
-      setStatus(localMediaError
-        ? `Media đang dùng trong phiên này nhưng chưa lưu được để khôi phục. ${localMediaError}`
-        : 'Media đã được xác thực và lưu trên thiết bị.');
+      setStatus(savedLocally
+        ? 'Media đã được xác thực và lưu trên thiết bị.'
+        : 'Media đang dùng trong phiên này nhưng metadata dự án không lưu được. Thay đổi này có thể mất khi tải lại trang.', !savedLocally);
     } catch (error) {
       setStatus(error.message || 'Không thể đọc tệp media này.', true);
     } finally {
+      if (stored && !applied) {
+        removeLocalMedia(localMediaKey).catch((error) => console.warn('Không thể dọn media chưa được thêm vào dự án.', error.message));
+      }
+      if (mediaUrl && !applied) URL.revokeObjectURL(mediaUrl);
       elements.mediaInput.disabled = false;
       elements.mediaInput.value = '';
     }
@@ -1755,20 +1758,25 @@
       return;
     }
     const projectAtSelection = project;
+    const localAudioKeyForFile = `audio:${crypto.randomUUID()}`;
+    let stored = false;
+    let applied = false;
+    let nextUrl = '';
     elements.audioInput.disabled = true;
     setStatus('Đang kiểm tra định dạng và metadata của âm thanh…');
     try {
       await inspectMediaFile(file, 'audio');
       if (project !== projectAtSelection) return;
-      const nextUrl = URL.createObjectURL(file);
+      await storeLocalMedia(localAudioKeyForFile, file);
+      stored = true;
+      if (project !== projectAtSelection) return;
+      nextUrl = URL.createObjectURL(file);
       if (audioUrl) URL.revokeObjectURL(audioUrl);
       previewAudio?.pause();
       audioFile = file;
       audioPendingUpload = true;
-      localAudioSaved = false;
-      const previousLocalAudioKey = localAudioKey;
-      const nextLocalAudioKey = `audio:${crypto.randomUUID()}`;
-      localAudioKey = nextLocalAudioKey;
+      localAudioSaved = true;
+      localAudioKey = localAudioKeyForFile;
       audioUrl = nextUrl;
       previewAudio = new Audio(audioUrl);
       previewAudio.loop = true;
@@ -1777,31 +1785,19 @@
       elements.soundToggle.setAttribute('aria-pressed', 'false');
       if (project) project.audioPath = '';
       if (project) project.audioSizeBytes = file.size;
-      try {
-        await storeLocalMedia(nextLocalAudioKey, file);
-        if (project !== projectAtSelection || localAudioKey !== nextLocalAudioKey || audioFile !== file) {
-          removeLocalMedia(nextLocalAudioKey).catch((error) => console.warn('Không thể dọn nhạc nền đã bỏ.', error.message));
-          return;
-        }
-        localAudioSaved = true;
-        localMediaError = '';
-      } catch (error) {
-        if (project !== projectAtSelection || localAudioKey !== nextLocalAudioKey || audioFile !== file) return;
-        localAudioKey = '';
-        localMediaError = error.message || 'Không thể lưu nhạc nền vào IndexedDB.';
-      }
-      if (previousLocalAudioKey && previousLocalAudioKey !== localAudioKey) {
-        removeLocalMedia(previousLocalAudioKey).catch((error) => {
-          localMediaError = error.message || 'Không thể dọn nhạc nền cũ khỏi IndexedDB.';
-        });
-      }
-      if (project) saveProject();
-      setStatus(localMediaError
-        ? `Nhạc nền đang dùng trong phiên này nhưng chưa lưu được để khôi phục. ${localMediaError}`
-        : 'Nhạc nền đã được xác thực và lưu trên thiết bị.');
+      applied = true;
+      localMediaError = '';
+      const savedLocally = project ? saveProject() : true;
+      setStatus(savedLocally
+        ? 'Nhạc nền đã được xác thực và lưu trên thiết bị.'
+        : 'Nhạc nền đang dùng trong phiên này nhưng metadata dự án không lưu được. Thay đổi này có thể mất khi tải lại trang.', !savedLocally);
     } catch (error) {
       setStatus(error.message || 'Không thể đọc tệp âm thanh này.', true);
     } finally {
+      if (stored && !applied) {
+        removeLocalMedia(localAudioKeyForFile).catch((error) => console.warn('Không thể dọn nhạc nền chưa được thêm vào dự án.', error.message));
+      }
+      if (nextUrl && !applied) URL.revokeObjectURL(nextUrl);
       elements.audioInput.disabled = false;
       elements.audioInput.value = '';
     }
