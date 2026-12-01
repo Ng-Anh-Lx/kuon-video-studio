@@ -90,6 +90,9 @@
 .session-signout:hover:not(:disabled){border-color:#8ee3c1;color:#b8f1d8}
 .session-signout:disabled{opacity:.55;cursor:wait}
 .password-strength{display:grid;gap:7px;margin-top:3px}
+.account-captcha{display:grid;gap:8px;margin:13px 0}
+.account-captcha[hidden]{display:none!important}
+.account-captcha p{margin:0;color:#aaa5b7;font-size:11px;line-height:1.5}
 .password-strength[hidden],.email-action-panel[hidden]{display:none!important}
 .password-strength-heading{display:flex;align-items:center;justify-content:space-between;color:#aaa5b7;font-size:11px}
 .password-strength-heading strong{color:#ded8e8}

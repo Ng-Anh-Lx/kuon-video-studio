@@ -53,6 +53,15 @@ Sau đó đăng nhập lại. Tài khoản admin sẽ vào `admin.html`; các t�
 
 Để bật quản lý khuôn và tài khoản, chạy thêm `supabase/admin-features.sql` trong SQL Editor. Trang admin sau đó cho phép thêm/sửa/xóa và xuất bản khuôn; xem tài khoản và đổi vai trò của người khác. Chỉ khuôn đã xuất bản mới xuất hiện trong phòng dựng. Bảng tài khoản và các thao tác đổi vai trò được giới hạn cho admin ở phía cơ sở dữ liệu.
 
+### Checklist bảo mật khi triển khai
+
+- **CAPTCHA:** ứng dụng hỗ trợ Cloudflare Turnstile cho đăng nhập, đăng ký, khôi phục mật khẩu và gửi lại email. Tạo widget cho hostname production, điền site key công khai vào `turnstileSiteKey` trong `supabase-config.js`, rồi bật CAPTCHA trong Supabase Dashboard → Authentication → Bot and Abuse Protection và lưu Turnstile secret ở đó. Không đưa secret vào JavaScript hoặc Git. Để tắt CAPTCHA, để site key rỗng; nếu đã bật Supabase CAPTCHA, cấu hình cả hai phía trước khi phát hành. Xem [hướng dẫn CAPTCHA của Supabase](https://supabase.com/docs/guides/auth/auth-captcha).
+- **Giới hạn Auth:** kiểm tra định kỳ các giới hạn trong Supabase Dashboard → Authentication → Rate Limits, gồm đăng nhập, đăng ký và các yêu cầu gửi email/khôi phục. Giới hạn cụ thể phụ thuộc cấu hình và gói Supabase; frontend không phải cơ chế rate limit đáng tin cậy. Tham khảo [tài liệu rate limits](https://supabase.com/docs/guides/auth/rate-limits).
+- **Email:** bật xác nhận email theo chính sách tài khoản của dự án, kiểm tra template xác nhận và khôi phục cùng Redirect URLs. Với production, cấu hình SMTP riêng đã xác thực domain (SPF/DKIM) và kiểm tra giới hạn gửi email; SMTP mặc định của Supabase chỉ dành cho thử nghiệm. Không thể xác nhận trạng thái Dashboard chỉ từ mã nguồn. Xem [hướng dẫn SMTP](https://supabase.com/docs/guides/auth/auth-smtp).
+- **MFA admin:** MFA chưa được tích hợp hoặc bắt buộc trong ứng dụng. Trước khi yêu cầu admin dùng TOTP, cần triển khai enrollment/challenge và cưỡng chế `aal2` trong các chính sách/API phía server; chỉ thêm giao diện challenge là chưa đủ. Xem [tài liệu Supabase MFA](https://supabase.com/docs/guides/auth/auth-mfa).
+- **HTTP headers:** `vercel.json` thiết lập CSP, HSTS và chống nhúng trang. CSP cho phép các nguồn hiện dùng (Supabase, jsDelivr, Google Fonts và Turnstile); nếu đổi Supabase project hoặc thêm dịch vụ bên thứ ba, cập nhật allowlist và kiểm tra lại trên deployment.
+- **Supabase JS:** dùng phiên bản `2.120.0` được ghim cùng SRI. Khi nâng cấp, lấy hash mới đúng với tệp UMD đã ghim và kiểm tra lại luồng Auth trước khi phát hành.
+
 ## Công cụ AI
 
 Các giao diện AI hiện được ẩn và endpoint bị tắt mặc định. Khi muốn dùng lại, bỏ thuộc tính `hidden` khỏi khu vực AI trong `admin.html` và nút trợ lý trong `index.html`, rồi đặt `AI_FEATURES_ENABLED=true` trong Vercel. Trang quản trị có AI tạo khuôn edit từ mô tả; người quản trị xem lại và lưu thành bản nháp trước khi xuất bản. Phòng dựng có trợ lý gợi ý cách dựng và sửa chữ cho cảnh đang chọn. Cả hai yêu cầu đăng nhập; tính năng tạo khuôn chỉ dành cho admin. Mỗi tài khoản có tối đa 20 yêu cầu AI mỗi ngày theo UTC.
