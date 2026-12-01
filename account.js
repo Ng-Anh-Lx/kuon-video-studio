@@ -10,7 +10,14 @@
   const confirmPassword = $('#confirm-password');
   const notice = $('#account-notice');
   const submitButton = $('#account-submit');
+  const accountTabs = $('.account-tabs');
+  const accountSession = $('#account-session');
+  const sessionEmail = $('#session-email');
+  const signOutButton = $('#signout-button');
+  const connectionNotice = $('#connection-notice');
   let mode = 'signin';
+  let hasActiveSession = false;
+  let reconnectTimeout;
   const config = window.VIDEO_STUDIO_SUPABASE;
   const hasConfig = Boolean(
     config?.url &&
@@ -26,6 +33,46 @@
     notice.textContent = message;
     notice.dataset.state = state;
     notice.hidden = false;
+  }
+
+  function showOfflineNotice() {
+    window.clearTimeout(reconnectTimeout);
+    connectionNotice.textContent = 'Bạn đang ngoại tuyến. Hãy kết nối mạng để sử dụng tài khoản.';
+    connectionNotice.dataset.state = 'error';
+    connectionNotice.hidden = false;
+  }
+
+  window.addEventListener('offline', showOfflineNotice);
+  window.addEventListener('online', () => {
+    window.clearTimeout(reconnectTimeout);
+    connectionNotice.textContent = 'Kết nối mạng đã được khôi phục.';
+    connectionNotice.dataset.state = 'success';
+    connectionNotice.hidden = false;
+    reconnectTimeout = window.setTimeout(() => {
+      if (navigator.onLine) connectionNotice.hidden = true;
+    }, 4000);
+  });
+  if (!navigator.onLine) showOfflineNotice();
+
+  function setSessionState(session) {
+    const user = session?.user;
+    const active = Boolean(user);
+    accountSession.hidden = !active;
+    accountTabs.hidden = active;
+    form.hidden = active;
+
+    if (active) {
+      $('#account-title').innerHTML = 'Bạn đã <span>đăng nhập.</span>';
+      $('.account-intro').textContent = 'Phiên tài khoản đang hoạt động. Bạn có thể tiếp tục vào phòng dựng.';
+      sessionEmail.textContent = user.email || 'Email không khả dụng';
+      notice.hidden = true;
+    } else if (hasActiveSession) {
+      $('#account-title').innerHTML = 'Chào bạn <span>quay lại.</span>';
+      $('.account-intro').textContent = 'Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.';
+      setMode('signin');
+    }
+
+    hasActiveSession = active;
   }
 
   function clearErrors() {
@@ -122,7 +169,8 @@
     if (error?.code === 'email_not_confirmed') return 'Bạn cần xác nhận email trước khi đăng nhập.';
     if (error?.code === 'weak_password') return 'Mật khẩu chưa đủ mạnh. Hãy chọn mật khẩu khác.';
     if (error?.code === 'user_already_exists') return 'Email này đã được đăng ký. Hãy đăng nhập.';
-    if (error?.name === 'TypeError') return 'Không kết nối được dịch vụ tài khoản. Hãy kiểm tra mạng và cấu hình Supabase.';
+    if (!navigator.onLine) return 'Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.';
+    if (error?.name === 'TypeError') return 'Không kết nối được dịch vụ tài khoản. Hãy kiểm tra kết nối mạng hoặc thử lại sau.';
     return error?.message || 'Không thể xử lý yêu cầu. Hãy thử lại.';
   }
 
@@ -148,7 +196,13 @@
   async function submitAuth() {
     if (!validate()) return;
     if (!client) {
-      showNotice('Chưa kết nối Supabase. Hãy điền URL dự án và publishable key trong supabase-config.js.', 'error');
+      if (!navigator.onLine) {
+        showNotice('Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.', 'error');
+      } else if (!hasConfig) {
+        showNotice('Chưa kết nối Supabase. Hãy điền URL dự án và publishable key trong supabase-config.js.', 'error');
+      } else {
+        showNotice('Không tải được thư viện xác thực. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error');
+      }
       return;
     }
 
@@ -203,6 +257,20 @@
   $('#password-toggle').addEventListener('click', (event) => showPassword(password, event.currentTarget));
   $('#confirm-toggle').addEventListener('click', (event) => showPassword(confirmPassword, event.currentTarget));
   $('#forgot-password').addEventListener('click', () => setMode('reset'));
+  signOutButton.addEventListener('click', async () => {
+    if (!client) return;
+    signOutButton.disabled = true;
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+      setSessionState(null);
+      showNotice('Bạn đã đăng xuất khỏi tài khoản.', 'success');
+    } catch (error) {
+      showNotice(authErrorMessage(error), 'error');
+    } finally {
+      signOutButton.disabled = false;
+    }
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     submitAuth();
@@ -216,15 +284,36 @@
   });
 
   setMode('signin');
-  client?.auth.onAuthStateChange((event) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      setMode('update');
-      showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
-    }
-  });
-  if (!client) {
+  if (client) {
+    let authEventReceived = false;
+    client.auth.onAuthStateChange((event, session) => {
+      authEventReceived = true;
+      if (event === 'PASSWORD_RECOVERY') {
+        setSessionState(null);
+        setMode('update');
+        showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
+        return;
+      }
+      if (mode !== 'update') setSessionState(session);
+    });
+    client.auth.getSession().then(({ data, error }) => {
+      if (authEventReceived) return;
+      if (error) {
+        showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
+        return;
+      }
+      setSessionState(data.session);
+    }).catch((error) => {
+      if (!authEventReceived) {
+        showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
+      }
+    });
+  } else if (!hasConfig) {
     showNotice('Để bật tài khoản, hãy cấu hình URL dự án và publishable key trong supabase-config.js.', 'error');
-  } else if (window.location.search.includes('password-reset=1')) {
+  } else {
+    showNotice('Không tải được thư viện xác thực. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error');
+  }
+  if (client && window.location.search.includes('password-reset=1')) {
     showNotice('Mở liên kết trong email để đặt lại mật khẩu. Nếu chưa thấy biểu mẫu, hãy mở lại liên kết.', 'info');
   }
 })();

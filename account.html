@@ -33,6 +33,17 @@
       </div>
       <h1 id="account-title">Chào bạn <span>quay lại.</span></h1>
       <p class="account-intro">Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.</p>
+      <div class="account-connection" id="connection-notice" role="status" aria-live="polite" hidden></div>
+
+      <section class="account-session" id="account-session" aria-labelledby="account-session-title" hidden>
+        <span class="session-status"><i aria-hidden="true"></i> PHIÊN ĐANG HOẠT ĐỘNG</span>
+        <h2 id="account-session-title">Bạn đã đăng nhập.</h2>
+        <p class="session-account"><span>Tài khoản</span><strong id="session-email"></strong></p>
+        <div class="session-actions">
+          <a class="account-submit" href="index.html">Vào phòng dựng <span aria-hidden="true">→</span></a>
+          <button class="session-signout" id="signout-button" type="button">Đăng xuất</button>
+        </div>
+      </section>
 
       <div class="account-tabs">
         <button id="signin-tab" type="button" aria-pressed="true">Đăng nhập</button>
