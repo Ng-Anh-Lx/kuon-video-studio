@@ -13,10 +13,17 @@
   const accountTabs = $('.account-tabs');
   const accountSession = $('#account-session');
   const sessionEmail = $('#session-email');
+  const sessionHomeLink = $('#session-home-link');
   const signOutButton = $('#signout-button');
+  const roleRetryButton = $('#role-retry');
+  const forgotPasswordButton = $('#forgot-password');
   const connectionNotice = $('#connection-notice');
+  const isPasswordRecovery = window.location.search.includes('password-reset=1');
   let mode = 'signin';
   let hasActiveSession = false;
+  let activeUser = null;
+  let roleResolutionId = 0;
+  let roleCheckInProgress = false;
   let reconnectTimeout;
   const config = window.VIDEO_STUDIO_SUPABASE;
   const hasConfig = Boolean(
@@ -57,6 +64,15 @@
   function setSessionState(session) {
     const user = session?.user;
     const active = Boolean(user);
+    if (
+      hasActiveSession &&
+      (!active || activeUser?.id !== user.id)
+    ) {
+      roleResolutionId += 1;
+      roleCheckInProgress = false;
+      roleRetryButton.disabled = false;
+    }
+    activeUser = active ? user : null;
     accountSession.hidden = !active;
     accountTabs.hidden = active;
     form.hidden = active;
@@ -65,10 +81,16 @@
       $('#account-title').innerHTML = 'Bạn đã <span>đăng nhập.</span>';
       $('.account-intro').textContent = 'Phiên tài khoản đang hoạt động. Bạn có thể tiếp tục vào phòng dựng.';
       sessionEmail.textContent = user.email || 'Email không khả dụng';
-      notice.hidden = true;
+      if (!hasActiveSession) {
+        sessionHomeLink.hidden = true;
+        roleRetryButton.hidden = true;
+        notice.hidden = true;
+      }
     } else if (hasActiveSession) {
       $('#account-title').innerHTML = 'Chào bạn <span>quay lại.</span>';
       $('.account-intro').textContent = 'Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.';
+      sessionHomeLink.hidden = true;
+      roleRetryButton.hidden = true;
       setMode('signin');
     }
 
@@ -119,6 +141,13 @@
     if (mode === 'reset') emailInput.focus();
     else if (mode === 'signin') signInTab.focus();
     else emailInput.focus();
+  }
+
+  function setAuthBusy(busy) {
+    signInTab.disabled = busy;
+    registerTab.disabled = busy;
+    forgotPasswordButton.disabled = busy;
+    form.setAttribute('aria-busy', String(busy));
   }
 
   function validate() {
@@ -174,22 +203,60 @@
     return error?.message || 'Không thể xử lý yêu cầu. Hãy thử lại.';
   }
 
+  function showRoleResolutionError(error) {
+    if (error?.code === 'profile_missing') {
+      showNotice('Đăng nhập thành công nhưng chưa tìm thấy hồ sơ trong profiles. Hãy kiểm tra hoặc chạy supabase/setup.sql; bạn có thể thử lại hoặc đăng xuất.', 'error');
+    } else if (error?.code === 'invalid_profile_role') {
+      showNotice('Hồ sơ có quyền không hợp lệ. Hãy nhờ quản trị viên kiểm tra role trong profiles; bạn có thể thử lại hoặc đăng xuất.', 'error');
+    } else {
+      showNotice(`Đăng nhập thành công nhưng chưa xác định được quyền tài khoản. Bạn có thể thử lại hoặc đăng xuất. ${authErrorMessage(error)}`, 'error');
+    }
+    roleRetryButton.hidden = false;
+  }
+
   async function getUserRole(userId) {
     const { data, error } = await client
       .from('profiles')
       .select('role')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
     if (error) throw error;
+    if (!data) {
+      const missingProfileError = new Error('No profile exists for this account.');
+      missingProfileError.code = 'profile_missing';
+      throw missingProfileError;
+    }
+    if (!['admin', 'user'].includes(data.role)) {
+      const invalidRoleError = new Error('The account profile has an unsupported role.');
+      invalidRoleError.code = 'invalid_profile_role';
+      throw invalidRoleError;
+    }
     return data.role;
   }
 
   async function continueAfterSignIn(user) {
+    if (!user?.id || roleCheckInProgress) return;
+    const requestId = ++roleResolutionId;
+    roleCheckInProgress = true;
+    sessionHomeLink.hidden = true;
+    roleRetryButton.hidden = true;
+    roleRetryButton.disabled = true;
+    showNotice('Đang kiểm tra quyền tài khoản…', 'info');
     try {
       const role = await getUserRole(user.id);
-      window.location.assign(role === 'admin' ? 'admin.html' : 'index.html');
+      if (requestId !== roleResolutionId || activeUser?.id !== user.id) return;
+      const destination = role === 'admin' ? 'admin.html' : 'index.html';
+      sessionHomeLink.href = destination;
+      sessionHomeLink.hidden = false;
+      window.location.assign(destination);
     } catch (error) {
-      showNotice(`Đăng nhập thành công nhưng chưa đọc được quyền tài khoản. Hãy kiểm tra SQL Supabase đã được cài đặt. ${authErrorMessage(error)}`, 'error');
+      if (requestId !== roleResolutionId || activeUser?.id !== user.id) return;
+      showRoleResolutionError(error);
+    } finally {
+      if (requestId === roleResolutionId) {
+        roleCheckInProgress = false;
+        roleRetryButton.disabled = false;
+      }
     }
   }
 
@@ -208,6 +275,7 @@
 
     const originalLabel = submitButton.innerHTML;
     submitButton.disabled = true;
+    setAuthBusy(true);
     submitButton.textContent = 'Đang xử lý…';
     try {
       const email = emailInput.value.trim().toLowerCase();
@@ -248,6 +316,7 @@
       showNotice(authErrorMessage(error), 'error');
     } finally {
       submitButton.disabled = false;
+      setAuthBusy(false);
       if (submitButton.textContent === 'Đang xử lý…') submitButton.innerHTML = originalLabel;
     }
   }
@@ -256,7 +325,10 @@
   registerTab.addEventListener('click', () => setMode('register'));
   $('#password-toggle').addEventListener('click', (event) => showPassword(password, event.currentTarget));
   $('#confirm-toggle').addEventListener('click', (event) => showPassword(confirmPassword, event.currentTarget));
-  $('#forgot-password').addEventListener('click', () => setMode('reset'));
+  forgotPasswordButton.addEventListener('click', () => setMode('reset'));
+  roleRetryButton.addEventListener('click', () => {
+    if (activeUser) continueAfterSignIn(activeUser);
+  });
   signOutButton.addEventListener('click', async () => {
     if (!client) return;
     signOutButton.disabled = true;
@@ -286,6 +358,7 @@
   setMode('signin');
   if (client) {
     let authEventReceived = false;
+    let sessionInitializationHandled = false;
     client.auth.onAuthStateChange((event, session) => {
       authEventReceived = true;
       if (event === 'PASSWORD_RECOVERY') {
@@ -294,15 +367,32 @@
         showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
         return;
       }
+      if (event === 'INITIAL_SESSION') {
+        if (sessionInitializationHandled) return;
+        sessionInitializationHandled = true;
+        if (isPasswordRecovery || mode === 'update') {
+          setSessionState(null);
+          return;
+        }
+        setSessionState(session);
+        if (session?.user) continueAfterSignIn(session.user);
+        return;
+      }
       if (mode !== 'update') setSessionState(session);
     });
     client.auth.getSession().then(({ data, error }) => {
-      if (authEventReceived) return;
+      if (authEventReceived || sessionInitializationHandled) return;
+      sessionInitializationHandled = true;
       if (error) {
         showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
         return;
       }
+      if (isPasswordRecovery) {
+        setSessionState(null);
+        return;
+      }
       setSessionState(data.session);
+      if (data.session?.user) continueAfterSignIn(data.session.user);
     }).catch((error) => {
       if (!authEventReceived) {
         showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
@@ -313,7 +403,8 @@
   } else {
     showNotice('Không tải được thư viện xác thực. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error');
   }
-  if (client && window.location.search.includes('password-reset=1')) {
-    showNotice('Mở liên kết trong email để đặt lại mật khẩu. Nếu chưa thấy biểu mẫu, hãy mở lại liên kết.', 'info');
+  if (client && isPasswordRecovery) {
+    setMode('update');
+    showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
   }
 })();

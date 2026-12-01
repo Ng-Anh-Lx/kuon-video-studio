@@ -40,7 +40,8 @@
         <h2 id="account-session-title">Bạn đã đăng nhập.</h2>
         <p class="session-account"><span>Tài khoản</span><strong id="session-email"></strong></p>
         <div class="session-actions">
-          <a class="account-submit" href="index.html">Vào phòng dựng <span aria-hidden="true">→</span></a>
+          <a class="account-submit" id="session-home-link" href="index.html" hidden>Vào phòng dựng <span aria-hidden="true">→</span></a>
+          <button class="session-retry" id="role-retry" type="button" hidden>Thử tải lại quyền</button>
           <button class="session-signout" id="signout-button" type="button">Đăng xuất</button>
         </div>
       </section>
