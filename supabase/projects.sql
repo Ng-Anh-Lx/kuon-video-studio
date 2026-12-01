@@ -5,12 +5,32 @@ create table if not exists public.projects (
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
   template_id text not null,
+  template_snapshot jsonb,
   format text not null default 'portrait',
   scenes jsonb not null default '[]'::jsonb,
   audio_path text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Safe to rerun on projects tables created before template snapshots were added.
+alter table public.projects add column if not exists template_snapshot jsonb;
+
+-- Preserve the current template definition for existing projects when it is still available.
+update public.projects as project
+set template_snapshot = jsonb_build_object(
+  'id', template.id,
+  'name', template.name,
+  'tag', template.tag,
+  'description', template.description,
+  'category', template.category,
+  'visual', template.visual,
+  'art', template.art,
+  'scenes', template.scenes
+)
+from public.templates as template
+where project.template_snapshot is null
+  and project.template_id = template.id;
 
 alter table public.projects enable row level security;
 revoke all on table public.projects from anon, authenticated;

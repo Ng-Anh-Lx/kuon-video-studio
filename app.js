@@ -20,7 +20,52 @@
     saveCloud: $('#save-cloud-project'), projectList: $('#project-list'), cloudProjectLink: $('#cloud-project-link')
   };
 
-  let templates = [];
+  const BUILT_IN_TEMPLATES = [
+    { id: 'birthday', category: 'studio', name: 'Birthday Edit', tag: 'MẪU 01 · 9:16', description: 'Một lời chúc, vài khoảnh khắc đáng nhớ.', visual: 'visual-birthday', art: 'art-1', scenes: [
+      ['A LITTLE CELEBRATION', 'Ngày đặc biệt\ncủa bạn', 'Bắt đầu bằng một khoảnh khắc thật đẹp.', 3],
+      ['MAKE A WISH', 'Ước điều\nbạn muốn', 'Điều tuyệt vời đang ở phía trước.', 3],
+      ['HERE’S TO YOU', 'Happy Birthday', 'Chúc bạn một tuổi mới thật rực rỡ.', 4]
+    ] },
+    { id: 'travel', category: 'studio', name: 'Travel Diary', tag: 'MẪU 02 · 9:16', description: 'Gom chuyến đi thành một đoạn phim.', visual: 'visual-travel', art: 'art-2', scenes: [
+      ['POSTCARD FROM', 'Một nơi\nđể nhớ', 'Chuyến đi bắt đầu từ đây.', 3],
+      ['SLOW MOMENTS', 'Đi thật xa', 'Và giữ lại những điều nhỏ bé.', 4],
+      ['UNTIL NEXT TIME', 'Hẹn gặp lại', 'Một hành trình, thật nhiều kỷ niệm.', 3]
+    ] },
+    { id: 'memory', category: 'studio', name: 'Memory Recap', tag: 'MẪU 03 · 1:1', description: 'Những tấm hình thành một câu chuyện.', visual: 'visual-memory', art: 'art-3', scenes: [
+      ['LITTLE MOMENTS', 'Có những ngày\nmuốn nhớ mãi', 'Một nụ cười cũng đủ làm nên kỷ niệm.', 3],
+      ['TOGETHER', 'Ở bên nhau', 'Thời gian trôi, khoảnh khắc còn lại.', 4],
+      ['THE GOOD TIMES', 'Điều đẹp đẽ\nluôn ở đây', 'Lưu lại để một ngày cùng xem.', 3]
+    ] },
+    { id: 'lien-quan', category: 'game', name: 'Liên Quân Highlight', tag: 'LIÊN QUÂN · 9:16', description: 'Intro neon, khoe tướng và highlight combat.', visual: 'visual-lienquan', art: 'art-game', scenes: [
+      ['NEON ARENA · INTRO', 'TÊN / TAG\nCỦA BẠN', 'Thay bằng tên game hoặc câu intro ngắn.', 3],
+      ['HERO SHOWCASE', 'CHỌN TƯỚNG\nYÊU THÍCH', 'Thay cảnh này bằng video giới thiệu tướng.', 4],
+      ['COMBAT HIGHLIGHT', 'PENTA KILL?\nĐẾN LƯỢT BẠN', 'Thay bằng video combat hoặc pha xử lý.', 4],
+      ['END CARD · GG', 'GG WP', 'Tên người chơi · Tướng yêu thích · Mùa giải', 3]
+    ] }
+  ];
+  const TEMPLATE_CACHE_KEY = 'kuon-video-templates-v1';
+  const normalizeScene = (scene) => Array.isArray(scene)
+    ? [String(scene[0] || ''), String(scene[1] || ''), String(scene[2] || ''), Number(scene[3]) || 3]
+    : [String(scene?.kicker || ''), String(scene?.title || ''), String(scene?.caption || ''), Number(scene?.duration) || 3];
+  const normalizeTemplate = (template) => ({
+    id: String(template?.id || ''), name: String(template?.name || 'Khuôn video'),
+    tag: String(template?.tag || ''), description: String(template?.description || ''),
+    category: template?.category === 'game' ? 'game' : 'studio',
+    visual: /^[a-z0-9-]+$/i.test(template?.visual || '') ? template.visual : 'visual-birthday',
+    art: /^[a-z0-9-]+$/i.test(template?.art || '') ? template.art : 'art-1',
+    scenes: Array.isArray(template?.scenes) ? template.scenes.slice(0, 12).map(normalizeScene) : []
+  });
+  const templateSnapshot = (template) => normalizeTemplate(template);
+  function readTemplateCache() {
+    try {
+      const cached = JSON.parse(localStorage.getItem(TEMPLATE_CACHE_KEY) || 'null');
+      return Array.isArray(cached) ? cached.map(normalizeTemplate).filter((item) => item.id && item.scenes.length) : null;
+    } catch { return null; }
+  }
+  function writeTemplateCache(items) {
+    try { localStorage.setItem(TEMPLATE_CACHE_KEY, JSON.stringify(items.map(templateSnapshot))); } catch { /* cache is optional */ }
+  }
+  let templates = readTemplateCache() || BUILT_IN_TEMPLATES.map(normalizeTemplate);
 
   let project = null;
   let activeSceneId = null;
@@ -55,17 +100,27 @@
   async function loadPublishedTemplates() {
     const config = window.VIDEO_STUDIO_SUPABASE;
     if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) {
-      setStatus('Chưa kết nối cơ sở dữ liệu. Hãy cấu hình Supabase.', true);
+      setStatus('Đang dùng thư viện đã lưu trên thiết bị.');
       return;
     }
-    cloudClient = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
-    window.VIDEO_STUDIO_SUPABASE_CLIENT = cloudClient;
-    const { data: sessionData } = await cloudClient.auth.getSession();
-    currentUser = sessionData?.session?.user || null;
-    if (currentUser) {
-      elements.cloudProjectLink.textContent = currentUser.email || 'Tài khoản đã đăng nhập';
-      elements.cloudProjectLink.href = 'account.html';
-      await loadCloudProjects();
+    try {
+      cloudClient = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
+      window.VIDEO_STUDIO_SUPABASE_CLIENT = cloudClient;
+    } catch (error) {
+      console.warn('Không khởi tạo được Supabase.', error.message);
+      setStatus('Không kết nối được thư viện trực tuyến. Đang dùng bản trên thiết bị.');
+      return;
+    }
+    try {
+      const { data: sessionData } = await cloudClient.auth.getSession();
+      currentUser = sessionData?.session?.user || null;
+      if (currentUser) {
+        elements.cloudProjectLink.textContent = currentUser.email || 'Tài khoản đã đăng nhập';
+        elements.cloudProjectLink.href = 'account.html';
+        await loadCloudProjects();
+      }
+    } catch (error) {
+      console.warn('Không kiểm tra được phiên Supabase.', error.message);
     }
     let data;
     try {
@@ -78,15 +133,13 @@
       data = result.data;
     } catch (error) {
       console.warn('Không tải được khuôn từ Supabase.', error.message);
-      setStatus('Không tải được khuôn. Hãy kiểm tra kết nối và cấu hình dự án.', true);
+      setStatus('Không kết nối được thư viện trực tuyến. Đang dùng bản đã lưu trên thiết bị.');
       return;
     }
-    templates = (data || []).map((template) => ({
-      ...template,
-      scenes: Array.isArray(template.scenes) ? template.scenes.map((scene) => [
-        scene.kicker || '', scene.title || '', scene.caption || '', Number(scene.duration) || 3
-      ]) : []
-    }));
+    templates = (data || []).map(normalizeTemplate).filter((template) => template.id && template.scenes.length);
+    writeTemplateCache(templates);
+    renderTemplateCards();
+    setStatus(templates.length ? 'Thư viện khuôn đã được đồng bộ.' : 'Chưa có khuôn nào được xuất bản.');
   }
 
   async function uploadProjectMedia(projectId) {
@@ -128,15 +181,23 @@
         user_id: currentUser.id,
         name: project.name,
         template_id: project.templateId,
+        template_snapshot: templateSnapshot(project.templateSnapshot),
         format: project.format,
         scenes,
         audio_path: project.audioPath || null
       };
       const { error } = await cloudClient.from('projects').upsert(record);
-      if (error) throw error;
+      let snapshotSaved = true;
+      if (error && /template_snapshot|schema cache/i.test(error.message || '')) {
+        const compatibleRecord = { ...record };
+        delete compatibleRecord.template_snapshot;
+        const retry = await cloudClient.from('projects').upsert(compatibleRecord);
+        if (retry.error) throw retry.error;
+        snapshotSaved = false;
+      } else if (error) throw error;
       elements.saveLabel.textContent = 'Đã lưu dự án trực tuyến';
       elements.saveCloud.textContent = 'Đã lưu';
-      setStatus('Dự án đã được lưu trên tài khoản.');
+      setStatus(snapshotSaved ? 'Dự án đã được lưu trên tài khoản.' : 'Dự án đã lưu. Chạy supabase/projects.sql để lưu kèm khuôn.');
       await loadCloudProjects();
       setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
     } catch (error) {
@@ -185,10 +246,12 @@
     cloudProjectId = data.id;
     const saved = {
       templateId: data.template_id,
+      name: data.name,
+      templateSnapshot: data.template_snapshot || null,
       format: data.format,
       scenes: Array.isArray(data.scenes) ? data.scenes : []
     };
-    openTemplate(saved.templateId, saved);
+    if (!openTemplate(saved.templateId, saved, saved.templateSnapshot)) return;
     project.name = data.name;
     project.audioPath = data.audio_path || '';
     for (const scene of project.scenes) {
@@ -217,7 +280,7 @@
 
   function saveProject() {
     if (!project) return;
-    const metadata = { templateId: project.templateId, format: project.format, scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName }) => ({ id, kicker, title, caption, duration, fileName })) };
+    const metadata = { templateId: project.templateId, name: project.name, templateSnapshot: templateSnapshot(project.templateSnapshot), format: project.format, scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName }) => ({ id, kicker, title, caption, duration, fileName })) };
     try { localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata)); elements.saveLabel.textContent = 'Đã lưu nội dung trên thiết bị'; }
     catch { elements.saveLabel.textContent = 'Không lưu được nội dung'; }
     if (currentUser && cloudClient) {
@@ -234,10 +297,10 @@
         <span class="template-arrow" aria-hidden="true">↗</span>
         <span class="template-info"><span class="template-tag">${escapeHtml(template.tag)}</span><h3>${escapeHtml(template.name)}</h3><p>${escapeHtml(template.description)}</p></span>
       </button>`).join('') : '<p class="template-empty">Chưa có khuôn nào được xuất bản.</p>';
-    elements.templateGrid.addEventListener('click', (event) => {
+    elements.templateGrid.onclick = (event) => {
       const card = event.target.closest('[data-template]');
       if (card) openTemplate(card.dataset.template);
-    });
+    };
     const gameGrid = $('#game-template-grid');
     if (gameGrid) {
       const gameTemplates = templates.filter((item) => item.category === 'game');
@@ -246,23 +309,30 @@
         <span class="template-arrow" aria-hidden="true">↗</span>
         <span class="template-info"><span class="template-tag">${escapeHtml(game.tag)}</span><h3>${escapeHtml(game.name)}</h3><p>${escapeHtml(game.description)}</p></span>
       </button>`).join('') : '<p class="template-empty">Chưa có khuôn game nào được xuất bản.</p>';
-      gameGrid.addEventListener('click', (event) => {
+      gameGrid.onclick = (event) => {
         const card = event.target.closest('[data-template]');
         if (card) openTemplate(card.dataset.template);
-      });
+      };
     }
   }
 
-  function openTemplate(id, saved = null) {
-    const template = templates.find((item) => item.id === id);
-    if (!template) return;
+  function openTemplate(id, saved = null, snapshot = null) {
+    const currentTemplate = templates.find((item) => item.id === id);
+    let template = normalizeTemplate(snapshot || saved?.templateSnapshot || currentTemplate || {
+      id, name: saved?.name || 'Dự án đã lưu', category: id === 'lien-quan' ? 'game' : 'studio',
+      visual: id === 'lien-quan' ? 'visual-lienquan' : 'visual-birthday', art: id === 'lien-quan' ? 'art-game' : 'art-1',
+      scenes: saved?.scenes || []
+    });
+    if (!template.id) return false;
+    if (!template.scenes.length && saved?.scenes?.length) template = normalizeTemplate({ ...template, scenes: saved.scenes });
+    if (!template.scenes.length) template.scenes = normalizeTemplate(BUILT_IN_TEMPLATES.find((item) => item.id === id) || BUILT_IN_TEMPLATES[0]).scenes;
     stopPlayback();
     releaseMediaUrls();
     const ratioLabel = String(template.tag || '').match(/(?:9:16|1:1|16:9)/)?.[0];
     const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
-    project = { templateId: id, name: template.name, category: template.category, format: saved?.format || templateFormat, scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
+    project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
       const prior = saved?.scenes?.[index];
-      return { id: prior?.id || uid(), kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaMissing: Boolean(prior?.fileName) };
+      return { id: prior?.id || uid(), kicker: prior?.kicker ?? kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '', mediaMissing: Boolean(prior?.fileName) };
     }) };
     elements.editor.dataset.category = template.category || 'studio';
     if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => project.scenes.push({ ...scene, kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName) }));
@@ -278,6 +348,7 @@
     setStatus('Khuôn đã sẵn sàng. Thêm media để cá nhân hóa video của bạn.');
     renderAll();
     elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
   }
 
   function goBack() {
@@ -515,7 +586,7 @@
   }
 
   async function drawScene(ctx, scene, width, height, elapsed, prepared = null, fade = 1) {
-    const template = templates.find((item) => item.id === project.templateId);
+    const template = project.templateSnapshot || templates.find((item) => item.id === project.templateId);
     const game = template?.category === 'game';
     const gradients = game ? ['#070b20', '#0e1338', '#050713'] : {
       'visual-birthday': ['#39283f', '#201c34', '#12111c'],
@@ -722,11 +793,13 @@
   const mediaStyle = document.createElement('style');
   mediaStyle.textContent = '.local-preview-video{display:block;width:100%;height:100%;object-fit:cover;opacity:.78}';
   document.head.append(mediaStyle);
-  loadPublishedTemplates().finally(() => {
-    renderTemplateCards();
-    try {
-      const saved = JSON.parse(localStorage.getItem(PROJECT_KEY) || 'null');
-      if (saved?.templateId && templates.some((item) => item.id === saved.templateId)) openTemplate(saved.templateId, saved);
-    } catch { localStorage.removeItem(PROJECT_KEY); }
+  renderTemplateCards();
+  try {
+    const saved = JSON.parse(localStorage.getItem(PROJECT_KEY) || 'null');
+    if (saved?.templateId) openTemplate(saved.templateId, saved, saved.templateSnapshot);
+  } catch { localStorage.removeItem(PROJECT_KEY); }
+  loadPublishedTemplates().catch((error) => {
+    console.warn('Không tải được dữ liệu Supabase.', error.message);
+    setStatus('Không kết nối được dịch vụ trực tuyến. Đang dùng dữ liệu trên thiết bị.');
   });
 })();

@@ -56,6 +56,12 @@ Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. M
 
 Để lưu dự án và media trực tuyến, chạy thêm `supabase/projects.sql` trong SQL Editor. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản.
 
+### Thư viện và dự án đã lưu
+
+Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ trình duyệt. Khi chưa có bản cache, ứng dụng dùng các khuôn dựng sẵn; nếu Supabase tạm thời không truy cập được, khuôn đã lưu vẫn dùng được. Cache chỉ có trên thiết bị/trình duyệt đó.
+
+Để dự án trực tuyến giữ nguyên thiết kế khuôn khi khuôn bị gỡ xuất bản hoặc xóa, chạy lại `supabase/projects.sql` sau `supabase/setup.sql` và `supabase/admin-features.sql`. Migration bổ sung `template_snapshot` và tự sao chép dữ liệu cho dự án cũ nếu khuôn tương ứng vẫn còn trong `public.templates`. Với dự án cũ đã mất khuôn, ứng dụng vẫn mở các cảnh đã lưu bằng giao diện dự phòng.
+
 ## Giới hạn
 
 Xuất video phụ thuộc hỗ trợ Canvas capture stream và MediaRecorder của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh gốc trong video nguồn chưa được trộn vào bản xuất; có thể thêm một tệp nhạc nền riêng.
