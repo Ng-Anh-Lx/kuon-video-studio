@@ -640,7 +640,7 @@
     if (/redirect|url_not_allowed|redirect_uri/.test(`${code} ${details}`)) {
       return 'Liên kết quay về địa chỉ chưa được cho phép trong Supabase. Hãy kiểm tra Redirect URLs hoặc yêu cầu liên kết mới sau khi cấu hình.';
     }
-    if (/otp_expired|expired|has been used|already used/.test(`${code} ${details}`)) {
+    if (/otp_expired|expired|has been used|already been used|already used/.test(`${code} ${details}`)) {
       return 'Liên kết khôi phục đã hết hạn hoặc đã được sử dụng. Hãy nhập email để yêu cầu liên kết mới.';
     }
     if (/flow_state_not_found|session_not_found|token_not_found|invalid|bad_jwt|access_denied/.test(`${code} ${details}`)) {
