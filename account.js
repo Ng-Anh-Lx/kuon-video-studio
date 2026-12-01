@@ -54,6 +54,8 @@
   let confirmationEmailAddress = '';
   let resendCooldown = 0;
   let resendCooldownTimer;
+  let resetRequestCooldown = 0;
+  let resetRequestCooldownTimer;
   let resendInProgress = false;
   let emailActionType = '';
   let hasRecoverySession = false;
@@ -281,6 +283,28 @@
     }, 1000);
   }
 
+  function updateResetRequestControls() {
+    if (mode !== 'reset') return;
+    const remaining = Math.max(0, Math.ceil((resetRequestCooldown - Date.now()) / 1000));
+    submitButton.disabled = remaining > 0 || form.getAttribute('aria-busy') === 'true';
+    submitButton.innerHTML = remaining
+      ? `Gửi lại sau ${remaining} giây`
+      : 'Gửi liên kết <span aria-hidden="true">→</span>';
+  }
+
+  function startResetRequestCooldown(seconds) {
+    window.clearInterval(resetRequestCooldownTimer);
+    resetRequestCooldown = Date.now() + seconds * 1000;
+    updateResetRequestControls();
+    resetRequestCooldownTimer = window.setInterval(() => {
+      updateResetRequestControls();
+      if (resetRequestCooldown <= Date.now()) {
+        window.clearInterval(resetRequestCooldownTimer);
+        resetRequestCooldownTimer = undefined;
+      }
+    }, 1000);
+  }
+
   function resetEmailAction() {
     confirmationPanel.hidden = true;
     confirmationEmailAddress = '';
@@ -339,6 +363,7 @@
     const requestCaptchaOptions = captchaOptions(captchaToken);
     resendInProgress = true;
     startResendCooldown(60);
+    if (emailActionType === 'recovery') startResetRequestCooldown(60);
     confirmationNotice.textContent = emailActionType === 'recovery'
       ? 'Đang gửi lại liên kết khôi phục…'
       : 'Đang gửi lại email xác nhận…';
@@ -461,6 +486,7 @@
     submitButton.innerHTML = `${copy[2]} <span aria-hidden="true">→</span>`;
     notice.hidden = true;
     clearErrors();
+    updateResetRequestControls();
 
     if (mode === 'reset') emailInput.focus();
     else if (mode === 'signin') signInTab.focus();
@@ -688,6 +714,12 @@
   }
 
   async function submitAuth() {
+    if (mode === 'reset' && resetRequestCooldown > Date.now()) {
+      const remaining = Math.ceil((resetRequestCooldown - Date.now()) / 1000);
+      updateResetRequestControls();
+      showNotice(`Vui lòng đợi ${remaining} giây trước khi gửi yêu cầu khôi phục tiếp theo.`, 'info');
+      return;
+    }
     if (mode === 'update' && (!hasRecoverySession || !recoverySession?.user?.id)) {
       showRecoveryLinkError();
       return;
@@ -743,6 +775,7 @@
           showEmailAction('signup', recipient);
         }
       } else if (mode === 'reset') {
+        startResetRequestCooldown(60);
         const { error } = await client.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`,
           ...captchaRequestOptions
@@ -810,6 +843,7 @@
     } finally {
       submitButton.disabled = false;
       setAuthBusy(false);
+      updateResetRequestControls();
       if (submitButton.textContent === 'Đang xử lý…') submitButton.innerHTML = originalLabel;
       if (captchaProtectedAction) resetCaptcha();
     }
