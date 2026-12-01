@@ -36,10 +36,23 @@ test('glitch adds a brief horizontal displacement only at scene edges', () => {
   assert.equal(middle.translateX, 0);
 });
 
-test('transition settings are bounded and invalid direction is normalized', () => {
+test('settings are bounded and invalid direction is normalized', () => {
   assert.deepEqual(transitions.normalizeTransition({
     type: 'slide', duration: 20, direction: 'in', easing: 'invalid', intensity: 3
   }), {
     type: 'slide', duration: 1.5, direction: 'left', easing: 'ease-in-out', intensity: 1
   });
+});
+
+test('legacy transition types normalize to configurable settings', () => {
+  assert.equal(transitions.normalizeTransition('slide').type, 'slide');
+  assert.equal(transitions.normalizeTransition('slide').duration, 0.5);
+  assert.equal(transitions.normalizeTransition('cut').type, 'cut');
+  assert.equal(transitions.evaluateTransition('cross-dissolve', 0, 3).alpha, 0);
+  assert.equal(transitions.normalizeTransition('unknown').type, 'fade');
+});
+
+test('legacy transition opacity preserves non-fade transitions', () => {
+  assert.equal(transitions.sceneOpacity(0.5, 3, 'slide', false, 'fade'), 1);
+  assert.ok(Math.abs(transitions.sceneOpacity(2.9, 3, 'fade', false, 'cut') - 0.285714285714286) < 1e-12);
 });

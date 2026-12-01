@@ -6,7 +6,10 @@
     root.VideoStudioTransitions = transitions;
   }
 }(globalThis, function () {
-  const TYPES = ['none', 'fade', 'zoom', 'slide', 'whip', 'blur', 'glitch'];
+  const DEFAULT_TRANSITION = 'fade';
+  const TRANSITION_DURATION = 0.5;
+  const FADE_DURATION = 0.35;
+  const TYPES = Object.freeze(['none', 'fade', 'cut', 'cross-dissolve', 'zoom', 'slide', 'whip', 'blur', 'glitch']);
   const EASINGS = ['linear', 'ease-in', 'ease-out', 'ease-in-out'];
   const DIRECTIONS = ['left', 'right', 'up', 'down'];
   const clamp = (value, minimum, maximum, fallback) => {
@@ -14,16 +17,20 @@
     return Number.isFinite(number) ? Math.min(maximum, Math.max(minimum, number)) : fallback;
   };
 
-  function normalizeTransition(transition = {}) {
-    const type = TYPES.includes(transition?.type) ? transition.type : 'fade';
+  function normalizeTransition(input = {}) {
+    const legacy = typeof input === 'string';
+    const value = legacy ? { type: input } : input || {};
+    const type = TYPES.includes(value.type) ? value.type : DEFAULT_TRANSITION;
     const directionOptions = type === 'zoom' ? ['in', 'out'] : DIRECTIONS;
-    const defaultDirection = type === 'zoom' || type === 'fade' || type === 'blur' ? 'in' : 'left';
+    const defaultDirection = type === 'zoom' || type === 'fade' || type === 'blur' || type === 'cross-dissolve'
+      ? 'in'
+      : 'left';
     return {
       type,
-      duration: clamp(transition?.duration, 0.1, 1.5, 0.35),
-      easing: EASINGS.includes(transition?.easing) ? transition.easing : 'ease-in-out',
-      direction: directionOptions.includes(transition?.direction) ? transition.direction : defaultDirection,
-      intensity: clamp(transition?.intensity, 0.1, 1, type === 'fade' ? 1 : 0.5)
+      duration: clamp(value.duration, 0.1, 1.5, legacy ? TRANSITION_DURATION : 0.35),
+      easing: EASINGS.includes(value.easing) ? value.easing : 'ease-in-out',
+      direction: directionOptions.includes(value.direction) ? value.direction : defaultDirection,
+      intensity: clamp(value.intensity, 0.1, 1, type === 'fade' || type === 'cross-dissolve' ? 1 : 0.5)
     };
   }
 
@@ -49,7 +56,7 @@
       blur: 0,
       glitch: 0
     };
-    if (transition.type === 'none' || !(sceneDuration > 0)) return state;
+    if (transition.type === 'none' || transition.type === 'cut' || !(sceneDuration > 0)) return state;
 
     const duration = Math.min(transition.duration, sceneDuration / 2);
     const time = Math.max(0, Math.min(sceneDuration, Number(elapsed) || 0));
@@ -63,7 +70,7 @@
 
     const edge = 1 - state.progress;
     const exitSign = state.phase === 'out' ? -1 : 1;
-    if (transition.type === 'fade') {
+    if (transition.type === 'fade' || transition.type === 'cross-dissolve') {
       state.alpha = 1 - (1 - state.progress) * transition.intensity;
     } else if (transition.type === 'zoom') {
       const startScale = transition.direction === 'in'
@@ -92,5 +99,41 @@
     return state;
   }
 
-  return Object.freeze({ normalizeTransition, evaluateTransition });
+  function progress(elapsed, duration = TRANSITION_DURATION) {
+    const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : TRANSITION_DURATION;
+    return Math.max(0, Math.min(1, (Number(elapsed) || 0) / safeDuration));
+  }
+
+  function frameState(input, elapsed, width, duration) {
+    const config = normalizeTransition(input);
+    const state = evaluateTransition({ ...config, duration: duration || config.duration }, elapsed, (duration || config.duration) * 2, width, width);
+    return {
+      type: config.type,
+      progress: state.progress,
+      opacity: state.alpha,
+      scale: state.scale,
+      translateX: state.translateX,
+      glitchIntensity: state.glitch
+    };
+  }
+
+  function sceneOpacity(elapsed, duration, nextTransition, isLastScene, transitionIn) {
+    const entering = normalizeTransition(transitionIn).type === 'fade'
+      ? progress(elapsed, FADE_DURATION)
+      : 1;
+    const shouldFadeOut = isLastScene || normalizeTransition(nextTransition).type === 'fade';
+    const exiting = shouldFadeOut ? progress(duration - elapsed, FADE_DURATION) : 1;
+    return Math.min(entering, exiting);
+  }
+
+  return Object.freeze({
+    DEFAULT_TRANSITION,
+    TRANSITION_DURATION,
+    TYPES,
+    normalizeTransition,
+    evaluateTransition,
+    progress,
+    frameState,
+    sceneOpacity
+  });
 }));

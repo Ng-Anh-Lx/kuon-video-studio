@@ -1,0 +1,8 @@
+.video-trim-controls,.volume-control{display:grid;gap:12px;margin-top:12px}
+.video-trim-controls[hidden]{display:none}
+.video-trim-controls input[type=number]{width:100%;min-height:40px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:#14131c;color:#f5f2fa;font:inherit}
+.video-trim-controls input[type=number]:focus-visible,#scene-transition:focus-visible{outline:2px solid #78e5c1;outline-offset:2px}
+#scene-transition{width:100%;min-height:40px;padding:8px 10px;border:1px solid rgba(255,255,255,.12);border-radius:9px;background:#14131c;color:#f5f2fa;font:inherit}
+.volume-control{gap:6px;margin-top:10px}
+.volume-control input[type=range]{width:100%;accent-color:#78e5c1}
+.volume-control output{color:#b9f4df;font-size:.78rem}

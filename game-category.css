@@ -54,23 +54,10 @@
 .art-game .preview-sun { background: radial-gradient(circle at 40% 35%, #c9fbff, #38bfff 34%, #665bff 68%, transparent 74%); filter: drop-shadow(0 0 28px rgba(31, 174, 255, .65)); }
 .art-game .preview-copy span { color: #80edff; }
 .game-template-grid .template-info { background: linear-gradient(transparent, rgba(5, 8, 20, .95) 44%); }
-.art-game.game-intro-beat .preview-sun { animation: arena-emblem 2.1s cubic-bezier(.2,.72,.25,1) infinite; }
-.art-game.game-combat-beat .preview-sun { animation: arena-strike 1.35s ease-in-out infinite; }
-.art-game.game-intro-beat .preview-orbit { animation: arena-spin 9s linear infinite; }
-@keyframes arena-emblem { 0%,100% { transform: scale(.9) rotate(-7deg); filter: drop-shadow(0 0 18px rgba(31,174,255,.45)); } 50% { transform: scale(1.08) rotate(5deg); filter: drop-shadow(0 0 36px rgba(31,214,255,.8)); } }
-@keyframes arena-strike { 0%,100% { transform: scale(.93); } 42% { transform: scale(1.13); } 48% { opacity: .65; } 54% { opacity: 1; } }
-@keyframes arena-spin { to { transform: rotate(329deg); } }
-
 @media (max-width: 700px) {
   .game-library { padding-top: 14px; padding-bottom: 40px; }
   .game-library-heading { align-items: start; }
   .game-library-heading p { max-width: 28ch; }
   .game-template-grid { grid-template-columns: 1fr; }
   .game-template-grid .game-feature-card { min-height: 210px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .art-game.game-intro-beat .preview-sun,
-  .art-game.game-combat-beat .preview-sun,
-  .art-game.game-intro-beat .preview-orbit { animation-duration: 12s; }
 }
