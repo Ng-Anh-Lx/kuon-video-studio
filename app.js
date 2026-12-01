@@ -5,6 +5,10 @@
   if (!sceneManager) throw new Error('Không tải được mô-đun quản lý cảnh.');
   const exportQuality = window.VideoStudioExportQuality;
   if (!exportQuality) throw new Error('Không tải được mô-đun theo dõi chất lượng xuất.');
+  const mediaCrop = window.VideoStudioMediaCrop;
+  if (!mediaCrop) throw new Error('Không tải được mô-đun căn chỉnh media.');
+  const textLayout = window.VideoStudioTextLayout;
+  if (!textLayout) throw new Error('Không tải được mô-đun bố cục chữ.');
   const $ = (selector) => document.querySelector(selector);
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
@@ -18,6 +22,10 @@
     previewKicker: $('#preview-kicker'), previewLabel: $('#preview-scene-label'),
     previewCounter: $('#preview-counter'), format: $('#format-select'),
     mediaInput: $('#media-input'), mediaStatus: $('#media-status'), removeMedia: $('#remove-media'),
+    mediaCropControls: $('#media-crop-controls'), mediaPositionX: $('#media-position-x'),
+    mediaPositionXOutput: $('#media-position-x-output'), mediaPositionY: $('#media-position-y'),
+    mediaPositionYOutput: $('#media-position-y-output'), mediaScale: $('#media-scale'),
+    mediaScaleOutput: $('#media-scale-output'),
     audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
     soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
     currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
@@ -93,6 +101,7 @@
   let cloudSaveQueued = false;
   const cloudRevisionCache = new Map();
   let mediaUrls = new Map();
+  let textMeasurementContext = null;
   let playing = false;
   let playStarted = 0;
   let raf = 0;
@@ -155,8 +164,8 @@
       `Cảnh ${index + 1} (${width}×${height})`);
     if (lowResolution.length > sources.length) sources.push(`và ${lowResolution.length - sources.length} cảnh khác`);
     const [lowerWidth, lowerHeight] = outputDimensions(project.format, 720);
-    const allFit720 = lowResolution.every(({ width, height }) =>
-      exportQuality.coverScale(width, height, lowerWidth, lowerHeight) <= 1.01);
+    const allFit720 = lowResolution.every(({ scene, width, height }) =>
+      exportQuality.coverScale(width, height, lowerWidth, lowerHeight, scene.mediaScale) <= 1.01);
     const recommendation = resolution === 1080
       ? allFit720
         ? 'Nên chọn 720p để tránh phóng lớn nguồn.'
@@ -590,10 +599,15 @@
           : previous?.audio_path ? Number(previous.audio_size_bytes) || MAX_MEDIA_BYTES : Number(project.audioSizeBytes) || 0
       };
       const uploaded = await uploadProjectMedia(cloudProjectId, previous, previousRevisions || []);
-      const scenes = project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaPath, mediaSizeBytes, mediaWidth, mediaHeight }) => ({
-        id, kicker, title, caption, duration, fileName: fileName || '', mediaPath: mediaPath || '', mediaSizeBytes: Number(mediaSizeBytes) || 0,
-        mediaWidth: Number(mediaWidth) || 0, mediaHeight: Number(mediaHeight) || 0
-      }));
+      const scenes = project.scenes.map((scene) => {
+        const crop = mediaCrop.normalizeCropSettings(scene);
+        return {
+          id: scene.id, kicker: scene.kicker, title: scene.title, caption: scene.caption, duration: scene.duration,
+          fileName: scene.fileName || '', mediaPath: scene.mediaPath || '', mediaSizeBytes: Number(scene.mediaSizeBytes) || 0,
+          mediaWidth: Number(scene.mediaWidth) || 0, mediaHeight: Number(scene.mediaHeight) || 0,
+          mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale
+        };
+      });
       const record = {
         id: cloudProjectId,
         user_id: currentUser.id,
@@ -903,11 +917,16 @@
       localAudioSaved,
       localAudioKey,
       localMediaSceneIds: project.scenes.filter((scene) => scene.localMediaSaved).map((scene) => scene.id),
-      scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaSizeBytes, mediaWidth, mediaHeight, localMediaSaved, localMediaKey }) => ({
-        id, kicker, title, caption, duration, fileName, mediaSizeBytes: mediaSizeBytes || 0,
-        mediaWidth: Number(mediaWidth) || 0, mediaHeight: Number(mediaHeight) || 0,
-        localMediaSaved: Boolean(localMediaSaved), localMediaKey: localMediaKey || ''
-      }))
+      scenes: project.scenes.map((scene) => {
+        const crop = mediaCrop.normalizeCropSettings(scene);
+        return {
+          id: scene.id, kicker: scene.kicker, title: scene.title, caption: scene.caption, duration: scene.duration,
+          fileName: scene.fileName || '', mediaSizeBytes: Number(scene.mediaSizeBytes) || 0,
+          mediaWidth: Number(scene.mediaWidth) || 0, mediaHeight: Number(scene.mediaHeight) || 0,
+          mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+          localMediaSaved: Boolean(scene.localMediaSaved), localMediaKey: scene.localMediaKey || ''
+        };
+      })
     };
     let savedLocally = true;
     try {
@@ -1049,10 +1068,23 @@
     const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
     project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
       const prior = saved?.scenes?.[index];
-      return { id: prior?.id || uid(), kicker: prior?.kicker ?? kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '', mediaSizeBytes: Number(prior?.mediaSizeBytes) || 0, mediaWidth: Number(prior?.mediaWidth) || 0, mediaHeight: Number(prior?.mediaHeight) || 0, mediaMissing: Boolean(prior?.fileName) };
+      const crop = mediaCrop.normalizeCropSettings(prior);
+      return {
+        id: prior?.id || uid(), kicker: prior?.kicker ?? kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption,
+        duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '',
+        mediaSizeBytes: Number(prior?.mediaSizeBytes) || 0, mediaWidth: Number(prior?.mediaWidth) || 0,
+        mediaHeight: Number(prior?.mediaHeight) || 0, mediaPositionX: crop.x, mediaPositionY: crop.y,
+        mediaScale: crop.scale, mediaMissing: Boolean(prior?.fileName)
+      };
     }) };
     elements.editor.dataset.category = template.category || 'studio';
-    if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => project.scenes.push({ ...scene, kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName) }));
+    if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => {
+      const crop = mediaCrop.normalizeCropSettings(scene);
+      project.scenes.push({
+        ...scene, mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+        kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName)
+      });
+    });
     activeSceneId = project.scenes[0].id;
     elements.library.classList.add('is-hidden');
     elements.editor.classList.remove('is-hidden');
@@ -1136,31 +1168,57 @@
     updateOutputQualityWarning();
   }
 
+  function applyPreviewCrop(scene) {
+    const crop = mediaCrop.normalizeCropSettings(scene);
+    const hasMedia = Boolean(mediaUrls.get(scene.id) && scene.fileName && !scene.mediaMissing);
+    elements.mediaLayer.style.backgroundPosition = `${crop.x}% ${crop.y}%`;
+    elements.mediaLayer.style.transformOrigin = `${crop.x}% ${crop.y}%`;
+    elements.mediaLayer.style.transform = hasMedia ? `scale(${crop.scale})` : '';
+    elements.mediaLayer.style.setProperty('--media-position-x', `${crop.x}%`);
+    elements.mediaLayer.style.setProperty('--media-position-y', `${crop.y}%`);
+    if (elements.mediaLayer.firstElementChild) {
+      elements.mediaLayer.firstElementChild.style.objectPosition = `${crop.x}% ${crop.y}%`;
+    }
+  }
+
   function renderActiveScene() {
     const scene = activeScene();
     if (!scene) return;
     const index = project.scenes.indexOf(scene);
+    const crop = mediaCrop.normalizeCropSettings(scene);
+    const url = mediaUrls.get(scene.id);
+    const hasMedia = Boolean(url && scene.fileName && !scene.mediaMissing);
     elements.title.value = scene.title;
     elements.caption.value = scene.caption;
     elements.duration.value = scene.duration;
+    elements.mediaPositionX.value = String(crop.x);
+    elements.mediaPositionXOutput.textContent = `${crop.x}%`;
+    elements.mediaPositionY.value = String(crop.y);
+    elements.mediaPositionYOutput.textContent = `${crop.y}%`;
+    elements.mediaScale.value = String(Math.round(crop.scale * 100));
+    elements.mediaScaleOutput.textContent = `${Math.round(crop.scale * 100)}%`;
+    elements.mediaCropControls.hidden = !hasMedia;
     elements.durationOutput.textContent = `${scene.duration} giây`;
     elements.inspectorTitle.textContent = `Cảnh ${String(index + 1).padStart(2, '0')}`;
     elements.previewLabel.textContent = `CẢNH ${String(index + 1).padStart(2, '0')} · XEM TRƯỚC`;
-    elements.previewKicker.textContent = scene.kicker;
-    elements.previewTitle.textContent = scene.title;
-    elements.previewCaption.textContent = scene.caption;
     elements.previewArt.classList.toggle('game-intro-beat', project.category === 'game' && index === 0);
     elements.previewArt.classList.toggle('game-combat-beat', project.category === 'game' && index === 2);
     elements.previewCounter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
-    const url = mediaUrls.get(scene.id);
     elements.mediaLayer.replaceChildren();
     elements.mediaLayer.classList.remove('visible');
-    if (url && scene.fileName) {
+    elements.mediaLayer.style.backgroundImage = 'none';
+    if (hasMedia) {
       if (/\.(png|jpe?g|webp|gif)$/i.test(scene.fileName)) {
-        elements.mediaLayer.style.backgroundImage = `url("${url}")`;
+        const image = document.createElement('img');
+        image.src = url;
+        image.alt = '';
+        image.draggable = false;
+        image.className = 'local-preview-image';
+        image.addEventListener('load', () =>
+          recordSceneMediaDimensions(scene, url, image.naturalWidth, image.naturalHeight), { once: true });
+        elements.mediaLayer.append(image);
         elements.mediaLayer.classList.add('visible');
       } else {
-        elements.mediaLayer.style.backgroundImage = 'none';
         const video = document.createElement('video');
         video.src = url;
         video.muted = true;
@@ -1174,19 +1232,14 @@
         elements.mediaLayer.classList.add('visible');
         video.play().catch(() => {});
       }
-      if ((!scene.mediaWidth || !scene.mediaHeight) && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName)) {
-        const probe = new Image();
-        probe.onload = () => recordSceneMediaDimensions(scene, url, probe.naturalWidth, probe.naturalHeight);
-        probe.src = url;
-      }
       elements.mediaStatus.textContent = `Đang dùng: ${scene.fileName}`;
       elements.removeMedia.classList.remove('is-hidden');
     } else {
-      elements.mediaLayer.style.backgroundImage = '';
       elements.mediaStatus.textContent = 'Đang dùng hình minh họa của khuôn.';
       elements.removeMedia.classList.add('is-hidden');
       if (scene.mediaMissing) elements.mediaStatus.textContent = `Cần chọn lại: ${scene.fileName}`;
     }
+    applyPreviewCrop(scene);
     updatePreviewRenderVariables(scene);
   }
 
@@ -1199,25 +1252,35 @@
     const scaleX = displayWidth / width;
     const scaleY = displayHeight / height;
     const game = project.category === 'game';
-    const titleFontSize = width * (game ? .072 : .078) * scaleX;
-    const kickerFontSize = width * .027 * scaleX;
-    const captionFontSize = width * .031 * scaleX;
-    const titleLineCount = scene.title.split('\n').slice(0, 3).length;
-    const captionBaseline = Math.min(height * .85, height * .68 + titleLineCount * width * .09 + width * .02);
+    const layout = textLayout.layoutSceneText(getTextMeasurementContext(), scene, width, height, game);
     const style = elements.previewArt.style;
-    style.setProperty('--scene-kicker-size', `${Math.round(kickerFontSize)}px`);
-    style.setProperty('--scene-title-size', `${Math.round(titleFontSize)}px`);
-    style.setProperty('--scene-title-leading', `${width * .09 * scaleY}px`);
-    style.setProperty('--scene-caption-size', `${Math.round(captionFontSize)}px`);
-    style.setProperty('--scene-kicker-top', `${height * .6 * scaleY - kickerFontSize * .8}px`);
-    style.setProperty('--scene-title-top', `${height * .68 * scaleY - titleFontSize * .8}px`);
-    style.setProperty('--scene-caption-top', `${captionBaseline * scaleY - captionFontSize * .8}px`);
+    const applyLayout = (name, block) => {
+      style.setProperty(`--scene-${name}-size`, `${block.fontSize * scaleX}px`);
+      style.setProperty(`--scene-${name}-top`, `${(block.baselineY - block.fontSize * .8) * scaleY}px`);
+      style.setProperty(`--scene-${name}-spacing`, `${block.letterSpacing * scaleX}px`);
+    };
+    elements.previewKicker.textContent = layout.kicker.lines.map((line) => line.text).join('\n');
+    elements.previewTitle.textContent = layout.title.lines.map((line) => line.text).join('\n');
+    elements.previewCaption.textContent = layout.caption.lines.map((line) => line.text).join('\n');
+    applyLayout('kicker', layout.kicker);
+    applyLayout('title', layout.title);
+    applyLayout('caption', layout.caption);
+    style.setProperty('--scene-title-leading', `${layout.title.lineHeight * scaleY}px`);
+    style.setProperty('--scene-caption-leading', `${layout.caption.lineHeight * scaleY}px`);
     style.setProperty('--scene-kicker-color', game ? '#83eeff' : '#ffd9c9');
     style.setProperty('--scene-title-color', game ? '#f0fbff' : '#fff7f4');
     style.setProperty('--scene-caption-color', game ? '#bad9ff' : '#e8dce8');
     style.setProperty('--scene-counter-right', `${width * .08 * scaleX}px`);
     style.setProperty('--scene-counter-bottom', `${height * .045 * scaleY}px`);
     style.setProperty('--scene-counter-size', `${Math.round(width * .023 * scaleX)}px`);
+  }
+
+  function getTextMeasurementContext() {
+    if (!textMeasurementContext) {
+      textMeasurementContext = document.createElement('canvas').getContext('2d');
+      if (!textMeasurementContext) throw new Error('Không tạo được vùng đo bố cục chữ.');
+    }
+    return textMeasurementContext;
   }
 
   function escapeHtml(value) {
@@ -1228,7 +1291,11 @@
     if (!project || exportBusy || project.scenes.length >= 12) return;
     stopPlayback();
     const index = project.scenes.length + 1;
-    const scene = { id: uid(), kicker: 'A MOMENT TO KEEP', title: `Khoảnh khắc\n${String(index).padStart(2, '0')}`, caption: 'Thêm lời nhắn của bạn tại đây.', duration: 3, fileName: '' };
+    const scene = {
+      id: uid(), kicker: 'A MOMENT TO KEEP', title: `Khoảnh khắc\n${String(index).padStart(2, '0')}`,
+      caption: 'Thêm lời nhắn của bạn tại đây.', duration: 3, fileName: '',
+      mediaPositionX: 50, mediaPositionY: 50, mediaScale: 1
+    };
     recordUndo();
     project.scenes.push(scene);
     activeSceneId = scene.id;
@@ -1335,6 +1402,9 @@
       scene.mediaSizeBytes = file.size;
       scene.mediaWidth = dimensions.width;
       scene.mediaHeight = dimensions.height;
+      scene.mediaPositionX = 50;
+      scene.mediaPositionY = 50;
+      scene.mediaScale = 1;
       scene.mediaMissing = false;
       applied = true;
       localMediaError = '';
@@ -1367,6 +1437,9 @@
     scene.mediaSizeBytes = 0;
     scene.mediaWidth = 0;
     scene.mediaHeight = 0;
+    scene.mediaPositionX = 50;
+    scene.mediaPositionY = 50;
+    scene.mediaScale = 1;
     scene.localMediaSaved = false;
     scene.localMediaKey = '';
     delete scene.pendingFile;
@@ -1402,6 +1475,26 @@
     if (field === 'caption') scene.caption = elements.caption.value;
     if (field === 'duration') scene.duration = Number(elements.duration.value);
     renderAll();
+  }
+
+  function updateMediaCrop(field) {
+    const scene = activeScene();
+    if (!scene || !scene.fileName || scene.mediaMissing) return;
+    if (exportBusy) {
+      const crop = mediaCrop.normalizeCropSettings(scene);
+      elements[field].value = String(field === 'mediaScale' ? Math.round(crop.scale * 100) : crop[field === 'mediaPositionX' ? 'x' : 'y']);
+      return;
+    }
+    recordUndo(`field:${field}`);
+    const value = Number(elements[field].value);
+    scene[field] = field === 'mediaScale' ? value / 100 : value;
+    const crop = mediaCrop.normalizeCropSettings(scene);
+    elements.mediaPositionXOutput.textContent = `${crop.x}%`;
+    elements.mediaPositionYOutput.textContent = `${crop.y}%`;
+    elements.mediaScaleOutput.textContent = `${Math.round(crop.scale * 100)}%`;
+    applyPreviewCrop(scene);
+    updateOutputQualityWarning();
+    saveProject();
   }
 
   function stopPlayback() {
@@ -1450,13 +1543,15 @@
     ctx.arcTo(x, y, x + width, y, r); ctx.closePath();
   }
 
-  function drawCover(ctx, image, width, height, alpha = 1) {
+  function drawCover(ctx, image, width, height, alpha = 1, cropSettings = {}) {
     const iw = image.videoWidth || image.naturalWidth || image.width, ih = image.videoHeight || image.naturalHeight || image.height;
     if (!iw || !ih) return;
-    const scale = Math.max(width / iw, height / ih);
-    const sw = width / scale, sh = height / scale;
-    ctx.save(); ctx.globalAlpha = alpha;
-    ctx.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, width, height); ctx.restore();
+    const crop = mediaCrop.coverCrop(iw, ih, width, height, cropSettings);
+    if (!crop) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(image, crop.x, crop.y, crop.width, crop.height, 0, 0, width, height);
+    ctx.restore();
   }
 
   async function drawScene(ctx, scene, width, height, elapsed, prepared = null, fade = 1) {
@@ -1475,7 +1570,7 @@
     ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
 
     const source = prepared?.video || prepared?.image;
-    if (source) { try { drawCover(ctx, source, width, height, MEDIA_OVERLAY_OPACITY); } catch { /* use the generated scene background */ } }
+    if (source) { try { drawCover(ctx, source, width, height, MEDIA_OVERLAY_OPACITY, scene); } catch { /* use the generated scene background */ } }
 
     const pulse = 1 + Math.sin(elapsed * (game ? 4.2 : 1.5)) * (game ? .035 : .018);
     ctx.save(); ctx.translate(width / 2, height * .37); ctx.scale(pulse, pulse);
@@ -1490,32 +1585,22 @@
     ctx.restore();
 
     ctx.save();
-    ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(10,8,16,.6)'; ctx.shadowBlur = 16;
-    ctx.fillStyle = game ? '#83eeff' : '#ffd9c9'; ctx.font = `600 ${Math.round(width * .027)}px "DM Sans", sans-serif`;
+    const layout = textLayout.layoutSceneText(ctx, scene, width, height, game);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.shadowColor = 'rgba(10,8,16,.6)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = game ? '#83eeff' : '#ffd9c9';
     if (game) { ctx.shadowColor = '#26beff'; ctx.shadowBlur = 18; }
-    ctx.fillText(scene.kicker.toUpperCase(), width / 2, height * .6);
-    ctx.fillStyle = game ? '#f0fbff' : '#fff7f4'; ctx.font = `600 ${Math.round(width * (game ? .072 : .078))}px "Space Grotesk", sans-serif`;
+    textLayout.drawText(ctx, layout.kicker);
+    ctx.fillStyle = game ? '#f0fbff' : '#fff7f4';
     if (game) { ctx.shadowColor = '#337aff'; ctx.shadowBlur = 25; }
-    const lines = scene.title.split('\n').slice(0, 3); let y = height * .68;
-    for (const line of lines) { ctx.fillText(line, width / 2, y, width * .82); y += width * .09; }
-    ctx.fillStyle = game ? '#bad9ff' : '#e8dce8'; ctx.font = `${Math.round(width * .031)}px "DM Sans", sans-serif`;
-    wrapText(ctx, scene.caption, width / 2, Math.min(height * .85, y + width * .02), width * .78, width * .045, 2);
+    textLayout.drawText(ctx, layout.title);
+    ctx.fillStyle = game ? '#bad9ff' : '#e8dce8';
+    textLayout.drawText(ctx, layout.caption);
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `${Math.round(width * .023)}px "DM Sans", sans-serif`;
     const index = project.scenes.indexOf(scene) + 1;
     ctx.fillText(`${String(index).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`, width - width * .08, height - height * .045);
     if (fade < 1) { ctx.fillStyle = game ? `rgba(184,244,255,${(1 - fade) * .72})` : `rgba(16,14,24,${1 - fade})`; ctx.fillRect(0, 0, width, height); }
-  }
-
-  function wrapText(ctx, text, centerX, y, maxWidth, lineHeight, maxLines) {
-    const words = text.split(/\s+/); let line = ''; let lines = [];
-    for (const word of words) {
-      const test = line ? `${line} ${word}` : word;
-      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = word; } else line = test;
-    }
-    if (line) lines.push(line);
-    lines = lines.slice(0, maxLines);
-    lines.forEach((value, index) => ctx.fillText(value, centerX, y + index * lineHeight, maxWidth));
   }
 
   function waitForMediaEvent(media, successEvent, timeoutMs, timeoutMessage, signal, start) {
@@ -1703,6 +1788,7 @@
     elements.exportResolution.disabled = true;
     elements.exportFps.disabled = true;
     elements.exportBitrate.disabled = true;
+    [elements.mediaPositionX, elements.mediaPositionY, elements.mediaScale].forEach((input) => { input.disabled = true; });
     elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">◌</span> Đang xuất…'; });
     elements.exportHint.textContent = `Đang dựng WebM ${ratio[0]}×${ratio[1]} · ${fps} FPS. Giữ trang mở và ở nền trước.`;
     setStatus('Đang dựng các cảnh và mã hóa tệp WebM…');
@@ -1840,6 +1926,7 @@
       elements.exportResolution.disabled = false;
       elements.exportFps.disabled = false;
       elements.exportBitrate.disabled = false;
+      [elements.mediaPositionX, elements.mediaPositionY, elements.mediaScale].forEach((input) => { input.disabled = false; });
       toggleExport(true);
     }
   }
@@ -1985,6 +2072,9 @@
   elements.title.addEventListener('input', () => updateField('title'));
   elements.caption.addEventListener('input', () => updateField('caption'));
   elements.duration.addEventListener('input', () => updateField('duration'));
+  elements.mediaPositionX.addEventListener('input', () => updateMediaCrop('mediaPositionX'));
+  elements.mediaPositionY.addEventListener('input', () => updateMediaCrop('mediaPositionY'));
+  elements.mediaScale.addEventListener('input', () => updateMediaCrop('mediaScale'));
   elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
   elements.removeMedia.addEventListener('click', removeSceneMedia);
   elements.audioInput.addEventListener('change', () => handleAudio(elements.audioInput.files?.[0]));
@@ -2027,9 +2117,40 @@
     if (restoreButton) restoreCloudRevision(restoreButton.dataset.restoreRevision);
   });
   const mediaStyle = document.createElement('style');
-  mediaStyle.textContent = `.media-layer{background-position:center}.media-layer.visible{opacity:${MEDIA_OVERLAY_OPACITY};mix-blend-mode:normal}.local-preview-video{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 50%;opacity:1}.preview-copy{inset:0;top:0;left:0;right:0}.preview-copy span{position:absolute;top:var(--scene-kicker-top);left:0;right:0;margin:0;font:600 var(--scene-kicker-size) 'DM Sans',sans-serif;line-height:1;letter-spacing:.19em;color:var(--scene-kicker-color);transform:none}.preview-copy strong{position:absolute;top:var(--scene-title-top);left:9%;right:9%;font:600 var(--scene-title-size)/var(--scene-title-leading) 'Space Grotesk',sans-serif;letter-spacing:-.045em;color:var(--scene-title-color)}.preview-copy small{position:absolute;top:var(--scene-caption-top);left:11%;right:11%;margin:0;font:400 var(--scene-caption-size)/calc(var(--scene-caption-size) * 1.45) 'DM Sans',sans-serif;color:var(--scene-caption-color);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.preview-counter{right:var(--scene-counter-right);bottom:var(--scene-counter-bottom);font-size:var(--scene-counter-size)}`;
+  mediaStyle.textContent = `
+    .media-layer { background-position: center; transition: opacity .3s, transform .08s ease-out; }
+    .media-layer.visible { opacity: 1; mix-blend-mode: normal; }
+    .media-crop-controls:not([hidden]) { display: grid; gap: 14px; padding-top: 8px; }
+    .local-preview-image, .local-preview-video {
+      display: block; width: 100%; height: 100%; object-fit: cover;
+      object-position: var(--media-position-x, 50%) var(--media-position-y, 50%);
+      opacity: ${MEDIA_OVERLAY_OPACITY};
+    }
+    .preview-copy { inset: 0; top: 0; left: 0; right: 0; }
+    .preview-copy span {
+      position: absolute; top: var(--scene-kicker-top); left: 0; right: 0; margin: 0;
+      font: 600 var(--scene-kicker-size) 'DM Sans', sans-serif; line-height: 1;
+      letter-spacing: var(--scene-kicker-spacing); white-space: pre;
+      color: var(--scene-kicker-color); transform: none;
+    }
+    .preview-copy strong {
+      position: absolute; top: var(--scene-title-top); left: 9%; right: 9%;
+      font: 600 var(--scene-title-size)/var(--scene-title-leading) 'Space Grotesk', sans-serif;
+      letter-spacing: var(--scene-title-spacing); white-space: pre; color: var(--scene-title-color);
+    }
+    .preview-copy small {
+      position: absolute; top: var(--scene-caption-top); left: 11%; right: 11%; margin: 0;
+      font: 400 var(--scene-caption-size)/var(--scene-caption-leading) 'DM Sans', sans-serif;
+      letter-spacing: var(--scene-caption-spacing); white-space: pre;
+      color: var(--scene-caption-color); display: block;
+    }
+    .preview-counter { right: var(--scene-counter-right); bottom: var(--scene-counter-bottom); font-size: var(--scene-counter-size); }
+  `;
   document.head.append(mediaStyle);
   renderTemplateCards();
+  document.fonts?.ready.then(() => {
+    if (project) updatePreviewRenderVariables();
+  });
   try {
     const saved = JSON.parse(localStorage.getItem(PROJECT_KEY) || 'null');
     if (saved?.templateId && openTemplate(saved.templateId, saved, saved.templateSnapshot)) {

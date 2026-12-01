@@ -19,6 +19,8 @@
   <script src="supabase-config.js" defer></script>
   <script src="src/editor/scene-manager.js" defer></script>
   <script src="src/renderer/export-quality.js" defer></script>
+  <script src="src/renderer/media-crop.js" defer></script>
+  <script src="src/renderer/text-layout.js" defer></script>
   <script src="app.js" defer></script>
   <script src="ai-tools.js" defer></script>
 </head>
@@ -97,7 +99,13 @@
             <div class="field"><label for="scene-title">Tiêu đề trên video</label><input id="scene-title" maxlength="70" placeholder="Nhập tiêu đề"></div>
             <div class="field"><label for="scene-caption">Dòng mô tả</label><textarea id="scene-caption" rows="3" maxlength="140" placeholder="Viết một câu ngắn"></textarea></div>
             <div class="field"><div class="field-label-row"><label for="scene-duration">Thời lượng cảnh</label><output id="duration-output" for="scene-duration">3 giây</output></div><input id="scene-duration" type="range" min="2" max="8" value="3"></div>
-            <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button></div>
+            <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button>
+              <div class="media-crop-controls" id="media-crop-controls" hidden>
+                <div class="field"><div class="field-label-row"><label for="media-position-x">Điểm lấy nét ngang</label><output id="media-position-x-output" for="media-position-x">50%</output></div><input id="media-position-x" type="range" min="0" max="100" step="1" value="50"><small class="hint">0% trái · 50% giữa · 100% phải</small></div>
+                <div class="field"><div class="field-label-row"><label for="media-position-y">Điểm lấy nét dọc</label><output id="media-position-y-output" for="media-position-y">50%</output></div><input id="media-position-y" type="range" min="0" max="100" step="1" value="50"><small class="hint">0% trên · 50% giữa · 100% dưới</small></div>
+                <div class="field"><div class="field-label-row"><label for="media-scale">Thu phóng</label><output id="media-scale-output" for="media-scale">100%</output></div><input id="media-scale" type="range" min="100" max="300" step="1" value="100"></div>
+              </div>
+            </div>
             <div class="field music-field"><div class="field-label-row"><span class="field-label">Nhạc nền tùy chọn</span><button class="text-button compact" id="clear-audio" type="button">Gỡ</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label><small class="hint">Tệp âm thanh bạn chọn chỉ dùng cục bộ; âm thanh gốc trong video nguồn cũng được trộn khi xuất.</small></div>
           </div>
           <button class="ai-helper-toggle" id="ai-helper-toggle" type="button" aria-expanded="false" aria-controls="ai-helper-panel" hidden>
