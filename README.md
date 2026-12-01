@@ -17,12 +17,15 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Ba khuôn dựng sẵn: Birthday Edit, Travel Diary và Memory Recap.
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
+- Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan, thu phóng, trượt ngang hoặc glitch. Xem trước và xuất dùng cùng thời lượng chuyển cảnh 0,5 giây.
+- Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, ảnh, video và nhạc sẽ được tải lên Supabase Storage.
 - Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, crop, điểm lấy nét, thu phóng và hiệu ứng được dùng chung giữa xem trước và xuất.
 - Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
 - Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; cảnh báo khi nguồn cần phóng lớn và hiển thị tốc độ vẽ ước tính để nhận biết thiết bị hụt FPS. Bộ lập lịch bám deadline để hạn chế trôi nhịp, nhưng tốc độ vẽ không đảm bảo FPS mã hóa thực tế của MediaRecorder. Có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
-- Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.
+- Chỉnh âm lượng nhạc nền và âm thanh video nguồn riêng; nút nghe thử phát bản phối hoàn chỉnh. Các mức âm lượng được giữ trong dự án cục bộ và trực tuyến.
+- Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
 - Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.
 - Admin quản lý khuôn được xuất bản và phân quyền tài khoản qua Supabase.
 
@@ -76,13 +79,13 @@ Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. M
 
 Chạy `npm test` (Node.js 20 trở lên) để kiểm tra thao tác cảnh và luồng quota AI bằng mock; các bài kiểm thử không gọi Supabase hoặc OpenAI thật. Để kiểm tra RLS với tài khoản anon, user và admin trên Supabase local, áp dụng các SQL setup/migration theo thứ tự `setup.sql`, `admin-features.sql`, `projects.sql`, `ai-features.sql`, rồi chạy `supabase test db`. Các fixture trong `supabase/tests/rls.test.sql` được rollback và không dùng dữ liệu production. `app.js` vẫn giữ vai trò điều phối, còn các thao tác cảnh thuần đã được tách thành mô-đun đầu tiên tại `src/editor/scene-manager.js`.
 
-Để lưu dự án và media trực tuyến, chạy `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB ở phía trình duyệt và giữ tối đa 10 phiên bản dự án; SQL giới hạn từng object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế giới hạn quota thực thi phía máy chủ.
+Để lưu dự án và media trực tuyến, chạy hoặc chạy lại `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Tệp SQL bổ sung các cột mức âm lượng nhạc nền và video nguồn cho các dự án cũ. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB ở phía trình duyệt và giữ tối đa 10 phiên bản dự án; SQL giới hạn từng object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế giới hạn quota thực thi phía máy chủ.
 
 ### Thư viện và dự án đã lưu
 
 Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ trình duyệt. Khi chưa có bản cache, ứng dụng dùng các khuôn dựng sẵn; nếu Supabase tạm thời không truy cập được, khuôn đã lưu vẫn dùng được. Cache chỉ có trên thiết bị/trình duyệt đó.
 
-Để dự án trực tuyến giữ nguyên thiết kế khuôn khi khuôn bị gỡ xuất bản hoặc xóa, chạy `supabase/projects.sql` sau `supabase/setup.sql` và `supabase/admin-features.sql`. Migration bổ sung `template_snapshot`, dung lượng audio, bảng lịch sử có RLS và tự sao chép dữ liệu khuôn cho dự án cũ nếu khuôn tương ứng vẫn còn trong `public.templates`. Với dự án cũ đã mất khuôn, ứng dụng vẫn mở các cảnh đã lưu bằng giao diện dự phòng. Trang admin hỗ trợ xem trước khuôn, nhân bản khuôn, cảnh báo thay đổi chưa lưu và xác nhận xóa.
+Để dự án trực tuyến giữ nguyên thiết kế khuôn khi khuôn bị gỡ xuất bản hoặc xóa, chạy `supabase/projects.sql` sau `supabase/setup.sql` và `supabase/admin-features.sql`. Migration bổ sung `template_snapshot`, dung lượng audio, các mức âm lượng, bảng lịch sử có RLS và tự sao chép dữ liệu khuôn cho dự án cũ nếu khuôn tương ứng vẫn còn trong `public.templates`. Với dự án cũ đã mất khuôn, ứng dụng vẫn mở các cảnh đã lưu bằng giao diện dự phòng. Trang admin hỗ trợ xem trước khuôn, nhân bản khuôn, cảnh báo thay đổi chưa lưu và xác nhận xóa.
 
 ## Giới hạn
 
