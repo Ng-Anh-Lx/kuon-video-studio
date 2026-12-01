@@ -33,8 +33,8 @@ Màn hình tài khoản dùng Supabase Auth; các tệp video vẫn chỉ xử l
 1. Tạo một dự án Supabase, rồi lấy Project URL và publishable key trong phần API của dự án.
 2. Điền hai giá trị đó vào `supabase-config.js`. Chỉ dùng publishable key ở trình duyệt; không đưa `service_role` key hay mật khẩu cơ sở dữ liệu vào mã nguồn.
 3. Chạy nội dung `supabase/setup.sql` một lần trong Supabase Dashboard → SQL Editor.
-4. Trong Authentication → URL Configuration, thêm địa chỉ local và địa chỉ website đã triển khai vào danh sách Redirect URLs. Khi chạy theo hướng dẫn phía trên, địa chỉ tài khoản local là `http://localhost:5173/account.html`.
-5. Khôi phục mật khẩu sẽ quay lại `account.html?password-reset=1`. Trang chỉ cho đặt mật khẩu mới sau khi Supabase xác nhận phiên `PASSWORD_RECOVERY`; nếu liên kết lỗi hoặc hết hạn, người dùng có thể yêu cầu liên kết mới. Thời gian chờ gửi lại 60 giây chỉ áp dụng ở giao diện; hãy cấu hình giới hạn gửi thực tế trong Supabase.
+4. Trong Authentication → URL Configuration, đặt Site URL là website production và thêm đúng các URL mà ứng dụng dùng vào Redirect URLs. Local: `http://localhost:5173/account.html` cho xác nhận email và `http://localhost:5173/account.html?password-reset=1` cho khôi phục mật khẩu. Thay `localhost:5173` bằng origin production tương ứng; ưu tiên URL cụ thể thay vì wildcard rộng. Xem [tài liệu Redirect URLs của Supabase](https://supabase.com/docs/guides/auth/redirect-urls).
+5. Trang chỉ cho đặt mật khẩu mới sau khi Supabase xác nhận phiên `PASSWORD_RECOVERY`; nếu liên kết lỗi hoặc hết hạn, người dùng có thể yêu cầu liên kết mới. Thời gian chờ gửi lại 60 giây chỉ áp dụng ở giao diện; hãy cấu hình giới hạn gửi thực tế trong Supabase.
 6. Đăng ký tài khoản trên trang Tài khoản và xác nhận email. Nếu chưa nhận được thư, màn hình xác nhận cho phép gửi lại sau thời gian chờ 60 giây; Supabase vẫn là nơi thực thi giới hạn gửi thực tế.
 7. Để cấp quyền quản trị ban đầu, thay email trong câu lệnh sau rồi chạy trong SQL Editor:
 
