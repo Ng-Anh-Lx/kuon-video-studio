@@ -18,8 +18,8 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
-- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Tệp không được tải lên máy chủ.
-- Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder; media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, font, tỷ lệ, crop và độ mờ dùng chung các thông số giữa xem trước và xuất.
+- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, các tệp sẽ được tải lên Supabase Storage.
+- Xem trước theo dòng thời gian dùng cùng hàm dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, font, tỷ lệ, crop, hiệu ứng và độ mờ được dùng chung giữa xem trước và xuất.
 - Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
 - Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.
@@ -88,4 +88,4 @@ Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ
 
 Xuất video phụ thuộc hỗ trợ Canvas capture stream, MediaRecorder và Web Audio của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh nguồn và nhạc nền được trộn khi trình duyệt hỗ trợ; ứng dụng sẽ báo nếu không thể đọc hoặc trộn media của một cảnh.
 
-Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Xem trước dùng DOM/CSS, còn xuất dùng Canvas; các thông số dựng chung giúp giảm khác biệt nhưng không đảm bảo hai luồng giống hệt nhau. Ứng dụng chưa hỗ trợ xuất MP4.
+Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Xem trước và xuất dùng chung bộ dựng Canvas để hạn chế khác biệt hình ảnh; một số khác biệt nhỏ vẫn có thể đến từ khả năng giải mã media, font và mã hóa của trình duyệt. Ứng dụng chưa hỗ trợ xuất MP4.
