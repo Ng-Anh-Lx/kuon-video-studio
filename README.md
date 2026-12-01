@@ -54,8 +54,10 @@ Trang quản trị có AI tạo khuôn edit từ mô tả; người quản trị
 
 Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. Máy chủ tĩnh `python -m http.server` chỉ phục vụ tệp giao diện, nên endpoint AI sẽ không hoạt động khi dùng cách đó. Nội dung prompt và chat được gửi tới OpenAI để tạo phản hồi; endpoint yêu cầu không lưu phản hồi hội thoại.
 
+Để lưu dự án và media trực tuyến, chạy thêm `supabase/projects.sql` trong SQL Editor. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản.
+
 ## Giới hạn
 
-Xuất video phụ thuộc hỗ trợ Canvas capture stream và MediaRecorder của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh gốc trong video nguồn chưa được trộn vào bản xuất; có thể thêm một tệp nhạc nền riêng. Các tệp đã chọn chỉ tồn tại trong phiên trình duyệt và không được lưu lâu dài sau khi tải lại trang.
+Xuất video phụ thuộc hỗ trợ Canvas capture stream và MediaRecorder của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh gốc trong video nguồn chưa được trộn vào bản xuất; có thể thêm một tệp nhạc nền riêng.
 
-Đây là MVP phía trình duyệt. Tài khoản Supabase là tùy chọn và cần cấu hình riêng; ứng dụng chưa có lưu dự án trực tuyến, tải media khuôn từ máy chủ hay xuất MP4.
+Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Ứng dụng chưa hỗ trợ xuất MP4.

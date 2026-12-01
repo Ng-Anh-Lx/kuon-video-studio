@@ -38,7 +38,16 @@
         <p>Chọn một nhịp kể chuyện, thêm ảnh và video của bạn, rồi xem thành phẩm ngay trên trình duyệt.</p>
         <div class="hero-meta"><span>01 — 04</span><span class="hero-meta-rule"></span><span>MIỄN PHÍ · XỬ LÝ CỤC BỘ</span></div>
       </div>
-      <div class="template-grid" id="template-grid" aria-label="Các khuôn video có sẵn"></div>
+      <div class="library-main">
+        <section class="cloud-projects" id="cloud-projects" aria-label="Dự án đã lưu">
+          <div class="cloud-projects-heading">
+            <strong>Dự án của tôi</strong>
+            <a href="account.html" id="cloud-project-link">Đăng nhập để lưu</a>
+          </div>
+          <div id="project-list" class="project-list"></div>
+        </section>
+        <div class="template-grid" id="template-grid" aria-label="Các khuôn video có sẵn"></div>
+      </div>
     </section>
 
     <section class="game-library page-section" aria-labelledby="game-library-title">
@@ -110,7 +119,7 @@
           <div class="inspector-footer"><span class="local-lock">⌑ &nbsp;CHỈ LƯU TRÊN MÁY</span><span id="edit-state">Đã lưu</span></div>
         </aside>
       </div>
-      <div class="export-dock"><div><strong>Sẵn sàng cho bản dựng?</strong><span id="export-hint">Video sẽ được dựng ngay trong trình duyệt dưới dạng WebM.</span></div><button class="button button-export" id="export-main" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button></div>
+      <div class="export-dock"><div><strong>Sẵn sàng cho bản dựng?</strong><span id="export-hint">Video sẽ được dựng ngay trong trình duyệt dưới dạng WebM.</span></div><div class="export-actions"><button class="button button-secondary" id="save-cloud-project" type="button">Lưu dự án</button><button class="button button-export" id="export-main" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button></div></div>
       <div class="status-message" id="status-message" role="status" aria-live="polite"></div>
     </section>
   </main>

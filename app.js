@@ -16,32 +16,11 @@
     audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
     soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
     currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
-    exportHint: $('#export-hint'), status: $('#status-message'), saveLabel: $('#save-label'), editState: $('#edit-state')
+    exportHint: $('#export-hint'), status: $('#status-message'), saveLabel: $('#save-label'), editState: $('#edit-state'),
+    saveCloud: $('#save-cloud-project'), projectList: $('#project-list'), cloudProjectLink: $('#cloud-project-link')
   };
 
-  let templates = [
-    { id: 'birthday', category: 'studio', name: 'Birthday Edit', tag: 'MẪU 01 · 9:16', description: 'Một lời chúc, vài khoảnh khắc đáng nhớ.', visual: 'visual-birthday', art: 'art-1', scenes: [
-      ['A LITTLE CELEBRATION', 'Ngày đặc biệt\ncủa bạn', 'Bắt đầu bằng một khoảnh khắc thật đẹp.', 3],
-      ['MAKE A WISH', 'Ước điều\nbạn muốn', 'Điều tuyệt vời đang ở phía trước.', 3],
-      ['HERE’S TO YOU', 'Happy Birthday', 'Chúc bạn một tuổi mới thật rực rỡ.', 4]
-    ] },
-    { id: 'travel', category: 'studio', name: 'Travel Diary', tag: 'MẪU 02 · 9:16', description: 'Gom chuyến đi thành một đoạn phim.', visual: 'visual-travel', art: 'art-2', scenes: [
-      ['POSTCARD FROM', 'Một nơi\nđể nhớ', 'Chuyến đi bắt đầu từ đây.', 3],
-      ['SLOW MOMENTS', 'Đi thật xa', 'Và giữ lại những điều nhỏ bé.', 4],
-      ['UNTIL NEXT TIME', 'Hẹn gặp lại', 'Một hành trình, thật nhiều kỷ niệm.', 3]
-    ] },
-    { id: 'memory', category: 'studio', name: 'Memory Recap', tag: 'MẪU 03 · 1:1', description: 'Những tấm hình thành một câu chuyện.', visual: 'visual-memory', art: 'art-3', scenes: [
-      ['LITTLE MOMENTS', 'Có những ngày\nmuốn nhớ mãi', 'Một nụ cười cũng đủ làm nên kỷ niệm.', 3],
-      ['TOGETHER', 'Ở bên nhau', 'Thời gian trôi, khoảnh khắc còn lại.', 4],
-      ['THE GOOD TIMES', 'Điều đẹp đẽ\nluôn ở đây', 'Lưu lại để một ngày cùng xem.', 3]
-    ] },
-    { id: 'lien-quan', category: 'game', name: 'Liên Quân Highlight', tag: 'LIÊN QUÂN · 9:16', description: 'Intro neon, khoe tướng và highlight combat.', visual: 'visual-lienquan', art: 'art-game', scenes: [
-      ['NEON ARENA · INTRO', 'TÊN / TAG\nCỦA BẠN', 'Thay bằng tên game hoặc câu intro ngắn.', 3],
-      ['HERO SHOWCASE', 'CHỌN TƯỚNG\nYÊU THÍCH', 'Thay cảnh này bằng video giới thiệu tướng.', 4],
-      ['COMBAT HIGHLIGHT', 'PENTA KILL?\nĐẾN LƯỢT BẠN', 'Thay bằng video combat hoặc pha xử lý.', 4],
-      ['END CARD · GG', 'GG WP', 'Tên người chơi · Tướng yêu thích · Mùa giải', 3]
-    ] }
-  ];
+  let templates = [];
 
   let project = null;
   let activeSceneId = null;
@@ -49,6 +28,10 @@
   let audioUrl = '';
   let previewAudio = null;
   const PROJECT_KEY = 'kuon-video-project-v1';
+  let cloudClient = null;
+  let currentUser = null;
+  let cloudProjectId = null;
+  let cloudSaveTimer = 0;
   let mediaUrls = new Map();
   let playing = false;
   let playStarted = 0;
@@ -71,12 +54,22 @@
 
   async function loadPublishedTemplates() {
     const config = window.VIDEO_STUDIO_SUPABASE;
-    if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) return;
-    const client = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
-    window.VIDEO_STUDIO_SUPABASE_CLIENT = client;
+    if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) {
+      setStatus('Chưa kết nối cơ sở dữ liệu. Hãy cấu hình Supabase.', true);
+      return;
+    }
+    cloudClient = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
+    window.VIDEO_STUDIO_SUPABASE_CLIENT = cloudClient;
+    const { data: sessionData } = await cloudClient.auth.getSession();
+    currentUser = sessionData?.session?.user || null;
+    if (currentUser) {
+      elements.cloudProjectLink.textContent = currentUser.email || 'Tài khoản đã đăng nhập';
+      elements.cloudProjectLink.href = 'account.html';
+      await loadCloudProjects();
+    }
     let data;
     try {
-      const result = await client
+      const result = await cloudClient
         .from('templates')
         .select('id, name, tag, description, category, visual, art, scenes')
         .eq('is_published', true)
@@ -84,7 +77,8 @@
       if (result.error) throw result.error;
       data = result.data;
     } catch (error) {
-      console.warn('Không tải được khuôn từ Supabase; dùng khuôn có sẵn.', error.message);
+      console.warn('Không tải được khuôn từ Supabase.', error.message);
+      setStatus('Không tải được khuôn. Hãy kiểm tra kết nối và cấu hình dự án.', true);
       return;
     }
     templates = (data || []).map((template) => ({
@@ -95,11 +89,141 @@
     }));
   }
 
+  async function uploadProjectMedia(projectId) {
+    if (!cloudClient || !currentUser) return;
+    for (const scene of project.scenes) {
+      if (!scene.pendingFile) continue;
+      const extension = scene.pendingFile.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'bin';
+      const path = `${currentUser.id}/${projectId}/${scene.id}.${extension}`;
+      const { error } = await cloudClient.storage.from('project-media').upload(path, scene.pendingFile, { upsert: true, contentType: scene.pendingFile.type });
+      if (error) throw error;
+      scene.mediaPath = path;
+      delete scene.pendingFile;
+    }
+    if (audioFile) {
+      const extension = audioFile.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'audio';
+      const path = `${currentUser.id}/${projectId}/audio.${extension}`;
+      const { error } = await cloudClient.storage.from('project-media').upload(path, audioFile, { upsert: true, contentType: audioFile.type });
+      if (error) throw error;
+      project.audioPath = path;
+    }
+  }
+
+  async function saveCloudProject(isAuto = false) {
+    if (!project) return;
+    if (!currentUser || !cloudClient) {
+      if (!isAuto) window.location.assign('account.html');
+      return;
+    }
+    elements.saveCloud.disabled = true;
+    setStatus(isAuto ? 'Đang tự động lưu dự án lên tài khoản…' : 'Đang lưu dự án lên tài khoản…');
+    try {
+      cloudProjectId ||= crypto.randomUUID();
+      await uploadProjectMedia(cloudProjectId);
+      const scenes = project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaPath }) => ({
+        id, kicker, title, caption, duration, fileName: fileName || '', mediaPath: mediaPath || ''
+      }));
+      const record = {
+        id: cloudProjectId,
+        user_id: currentUser.id,
+        name: project.name,
+        template_id: project.templateId,
+        format: project.format,
+        scenes,
+        audio_path: project.audioPath || null
+      };
+      const { error } = await cloudClient.from('projects').upsert(record);
+      if (error) throw error;
+      elements.saveLabel.textContent = 'Đã lưu dự án trực tuyến';
+      elements.saveCloud.textContent = 'Đã lưu';
+      setStatus('Dự án đã được lưu trên tài khoản.');
+      await loadCloudProjects();
+      setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
+    } catch (error) {
+      console.error(error);
+      setStatus(`Không lưu được dự án trực tuyến. ${error.message || 'Hãy thử lại.'}`, true);
+    } finally {
+      elements.saveCloud.disabled = false;
+    }
+  }
+
+  async function loadCloudProjects() {
+    if (!cloudClient || !currentUser) return;
+    elements.projectList.textContent = 'Đang tải dự án…';
+    const { data, error } = await cloudClient
+      .from('projects')
+      .select('id, name, updated_at')
+      .eq('user_id', currentUser.id)
+      .order('updated_at', { ascending: false });
+    if (error) {
+      elements.projectList.innerHTML = '<span class="project-empty">Chưa thể tải dự án. Hãy chạy supabase/projects.sql.</span>';
+      return;
+    }
+    if (!data?.length) {
+      elements.projectList.innerHTML = '<span class="project-empty">Chưa có dự án trực tuyến.</span>';
+      return;
+    }
+    elements.projectList.innerHTML = data.map((item) => {
+      const date = new Date(item.updated_at);
+      const updated = Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('vi-VN');
+      return `<button class="project-item" type="button" data-project="${escapeHtml(item.id)}"><strong>${escapeHtml(item.name)}</strong><small>Cập nhật ${updated}</small></button>`;
+    }).join('');
+  }
+
+  async function openCloudProject(id) {
+    if (!cloudClient || !currentUser) return;
+    const { data, error } = await cloudClient
+      .from('projects')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', currentUser.id)
+      .single();
+    if (error) {
+      setStatus('Không mở được dự án đã lưu.', true);
+      return;
+    }
+    cloudProjectId = data.id;
+    const saved = {
+      templateId: data.template_id,
+      format: data.format,
+      scenes: Array.isArray(data.scenes) ? data.scenes : []
+    };
+    openTemplate(saved.templateId, saved);
+    project.name = data.name;
+    project.audioPath = data.audio_path || '';
+    for (const scene of project.scenes) {
+      const savedScene = saved.scenes.find((item) => item.id === scene.id);
+      if (savedScene?.mediaPath) {
+        scene.mediaPath = savedScene.mediaPath;
+        const { data: signed } = await cloudClient.storage.from('project-media').createSignedUrl(savedScene.mediaPath, 3600);
+        if (signed?.signedUrl) {
+          scene.fileName = savedScene.fileName || savedScene.mediaPath.split('/').pop();
+          mediaUrls.set(scene.id, signed.signedUrl);
+        }
+      }
+    }
+    if (data.audio_path) {
+      const { data: signed } = await cloudClient.storage.from('project-media').createSignedUrl(data.audio_path, 3600);
+      if (signed?.signedUrl) {
+        previewAudio?.pause();
+        audioUrl = signed.signedUrl;
+        previewAudio = new Audio(audioUrl);
+        previewAudio.loop = true;
+        elements.audioName.textContent = 'Nhạc nền đã lưu';
+      }
+    }
+    renderAll();
+  }
+
   function saveProject() {
     if (!project) return;
     const metadata = { templateId: project.templateId, format: project.format, scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName }) => ({ id, kicker, title, caption, duration, fileName })) };
     try { localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata)); elements.saveLabel.textContent = 'Đã lưu nội dung trên thiết bị'; }
     catch { elements.saveLabel.textContent = 'Không lưu được nội dung'; }
+    if (currentUser && cloudClient) {
+      clearTimeout(cloudSaveTimer);
+      cloudSaveTimer = setTimeout(() => saveCloudProject(true), 900);
+    }
   }
 
   function renderTemplateCards() {
@@ -290,6 +414,7 @@
     if (oldUrl) URL.revokeObjectURL(oldUrl);
     mediaUrls.set(scene.id, URL.createObjectURL(file));
     scene.fileName = file.name;
+    scene.pendingFile = file;
     scene.mediaMissing = false;
     stopPlayback();
     renderAll();
@@ -304,6 +429,8 @@
     if (url) URL.revokeObjectURL(url);
     mediaUrls.delete(scene.id);
     scene.fileName = '';
+    scene.mediaPath = '';
+    delete scene.pendingFile;
     scene.mediaMissing = false;
     renderAll();
     setStatus('Đã bỏ media; cảnh dùng lại hình minh họa của khuôn.');
@@ -556,6 +683,7 @@
     if (previewAudio) { previewAudio.loop = true; previewAudio.preload = 'metadata'; }
     elements.audioName.textContent = audioFile ? audioFile.name : 'Thêm tệp âm thanh';
     elements.soundToggle.setAttribute('aria-pressed', 'false');
+    if (project) project.audioPath = file ? project.audioPath || '' : '';
     setStatus(audioFile ? 'Đã chọn nhạc nền cục bộ; nhạc sẽ được trộn vào tệp WebM.' : 'Đã gỡ nhạc nền.');
   }
 
@@ -586,6 +714,11 @@
   elements.format.addEventListener('change', setFormat);
   elements.play.addEventListener('click', playTimeline);
   elements.exportButtons.forEach((button) => button.addEventListener('click', exportVideo));
+  elements.saveCloud.addEventListener('click', () => saveCloudProject(false));
+  elements.projectList.addEventListener('click', (event) => {
+    const item = event.target.closest('[data-project]');
+    if (item) openCloudProject(item.dataset.project);
+  });
   const mediaStyle = document.createElement('style');
   mediaStyle.textContent = '.local-preview-video{display:block;width:100%;height:100%;object-fit:cover;opacity:.78}';
   document.head.append(mediaStyle);
