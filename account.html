@@ -60,10 +60,15 @@
         <div class="account-field">
           <label for="password">Mật khẩu</label>
           <div class="password-wrap">
-            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required aria-describedby="password-error">
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required aria-describedby="password-error password-strength-message">
             <button class="password-toggle" id="password-toggle" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
           </div>
           <span class="field-error" id="password-error"></span>
+          <div class="password-strength" id="password-strength" hidden>
+            <div class="password-strength-heading"><span>Độ mạnh ước tính</span><strong id="password-strength-label">Chưa nhập</strong></div>
+            <div class="password-strength-meter" id="password-strength-meter" role="meter" aria-label="Độ mạnh mật khẩu" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0" aria-valuetext="Chưa nhập mật khẩu"><span id="password-strength-bar"></span></div>
+            <p class="password-strength-message" id="password-strength-message" aria-live="polite">Dùng ít nhất 8 ký tự; ưu tiên cụm từ dài và khó đoán.</p>
+          </div>
         </div>
         <div class="account-field is-hidden" id="confirm-field">
           <label for="confirm-password">Nhập lại mật khẩu</label>
@@ -79,6 +84,17 @@
         <button class="account-submit" id="account-submit" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
       </form>
       <div class="account-notice" id="account-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <section class="signup-confirmation" id="signup-confirmation" aria-labelledby="confirmation-title" hidden>
+        <span class="session-status"><i aria-hidden="true"></i> XÁC NHẬN EMAIL</span>
+        <h2 id="confirmation-title">Kiểm tra hộp thư của bạn</h2>
+        <p>Email xác nhận đã được gửi đến <strong id="confirmation-email"></strong>.</p>
+        <p class="confirmation-help">Mở liên kết trong email để kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.</p>
+        <div class="confirmation-actions">
+          <button class="account-submit" id="resend-confirmation" type="button">Gửi lại email xác nhận</button>
+          <button class="session-signout" id="confirmation-back-login" type="button">Quay lại đăng nhập</button>
+        </div>
+        <div class="account-notice" id="confirmation-notice" role="status" aria-live="polite" hidden></div>
+      </section>
       <p class="account-disclaimer"><span aria-hidden="true">ⓘ</span> Supabase xử lý tài khoản. Ảnh, video và dự án vẫn chỉ lưu trên thiết bị.</p>
     </section>
 

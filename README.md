@@ -30,7 +30,7 @@ Màn hình tài khoản dùng Supabase Auth; các tệp video vẫn chỉ xử l
 2. Điền hai giá trị đó vào `supabase-config.js`. Chỉ dùng publishable key ở trình duyệt; không đưa `service_role` key hay mật khẩu cơ sở dữ liệu vào mã nguồn.
 3. Chạy nội dung `supabase/setup.sql` một lần trong Supabase Dashboard → SQL Editor.
 4. Trong Authentication → URL Configuration, thêm địa chỉ local và địa chỉ website đã triển khai vào danh sách Redirect URLs. Khi chạy theo hướng dẫn phía trên, địa chỉ tài khoản local là `http://localhost:5173/account.html`.
-5. Đăng ký tài khoản trên trang Tài khoản và xác nhận email.
+5. Đăng ký tài khoản trên trang Tài khoản và xác nhận email. Nếu chưa nhận được thư, màn hình xác nhận cho phép gửi lại sau thời gian chờ 60 giây; Supabase vẫn là nơi thực thi giới hạn gửi thực tế.
 6. Để cấp quyền quản trị ban đầu, thay email trong câu lệnh sau rồi chạy trong SQL Editor:
 
 ```sql
@@ -43,6 +43,8 @@ where id = (
 ```
 
 Sau đó đăng nhập lại. Tài khoản admin sẽ vào `admin.html`; các tài khoản khác vào phòng dựng. Vai trò `admin` không thể tự cấp từ trình duyệt; quyền chỉ được đổi bằng SQL của chủ dự án hoặc công cụ quản trị được bảo vệ.
+
+7. Trong Supabase Dashboard → Authentication settings, đặt độ dài mật khẩu tối thiểu là 8 ký tự để khớp với kiểm tra bắt buộc ở giao diện. Thước đo độ mạnh và cảnh báo mật khẩu phổ biến trên trang chỉ mang tính hướng dẫn; Supabase Auth mới thực thi chính sách. Bật Leaked password protection nếu gói dự án hỗ trợ. Giao diện hiện không bắt buộc nhóm ký tự cụ thể; chỉ bật yêu cầu thêm chữ/số/ký hiệu khi đã cập nhật kiểm tra và hướng dẫn tương ứng. Xem [tài liệu bảo mật mật khẩu Supabase](https://supabase.com/docs/guides/auth/password-security).
 
 Để bật quản lý khuôn và tài khoản, chạy thêm `supabase/admin-features.sql` trong SQL Editor. Trang admin sau đó cho phép thêm/sửa/xóa và xuất bản khuôn; xem tài khoản và đổi vai trò của người khác. Chỉ khuôn đã xuất bản mới xuất hiện trong phòng dựng. Bảng tài khoản và các thao tác đổi vai trò được giới hạn cho admin ở phía cơ sở dữ liệu.
 
