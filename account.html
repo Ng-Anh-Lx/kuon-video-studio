@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e18">
+  <meta name="description" content="Giao diện tài khoản Khuôn Video Studio.">
+  <title>Tài khoản — Khuôn Video Studio</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="account.js" defer></script>
+</head>
+<body class="account-page">
+  <header class="topbar account-topbar">
+    <a class="brand" href="index.html" aria-label="Khuôn Video, về trang dựng video">
+      <span class="brand-mark" aria-hidden="true"><img src="assets/brand/portrait.jpg" alt="" width="32" height="32"></span>
+      <span>KHUÔN<span class="brand-light">VIDEO</span></span>
+    </a>
+    <a class="account-back" href="index.html"><span aria-hidden="true">←</span> Quay lại phòng dựng</a>
+  </header>
+
+  <main class="account-main">
+    <section class="account-card" aria-labelledby="account-title">
+      <div class="account-card-top">
+        <span class="account-eyebrow"><i></i> KHUÔN VIDEO STUDIO</span>
+        <span class="account-lock" aria-hidden="true">◈</span>
+      </div>
+      <h1 id="account-title">Chào bạn <span>quay lại.</span></h1>
+      <p class="account-intro">Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.</p>
+
+      <div class="account-tabs">
+        <button id="signin-tab" type="button" aria-pressed="true">Đăng nhập</button>
+        <button id="register-tab" type="button" aria-pressed="false">Tạo tài khoản</button>
+      </div>
+
+      <form id="account-form" novalidate>
+        <div class="account-field">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="ban@email.com" required aria-describedby="email-error">
+          <span class="field-error" id="email-error"></span>
+        </div>
+        <div class="account-field">
+          <label for="password">Mật khẩu</label>
+          <div class="password-wrap">
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required aria-describedby="password-error">
+            <button class="password-toggle" id="password-toggle" type="button" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+          </div>
+          <span class="field-error" id="password-error"></span>
+        </div>
+        <div class="account-field is-hidden" id="confirm-field">
+          <label for="confirm-password">Nhập lại mật khẩu</label>
+          <div class="password-wrap">
+            <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" placeholder="Nhập lại mật khẩu" aria-describedby="confirm-error">
+            <button class="password-toggle" id="confirm-toggle" type="button" aria-label="Hiện mật khẩu xác nhận" aria-pressed="false">Hiện</button>
+          </div>
+          <span class="field-error" id="confirm-error"></span>
+        </div>
+        <div class="account-options" id="signin-options">
+          <button class="forgot-link" id="forgot-password" type="button">Quên mật khẩu?</button>
+        </div>
+        <button class="account-submit" id="account-submit" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
+      </form>
+      <div class="account-notice" id="account-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <p class="account-disclaimer"><span aria-hidden="true">ⓘ</span> Supabase xử lý tài khoản. Ảnh, video và dự án vẫn chỉ lưu trên thiết bị.</p>
+    </section>
+
+    <aside class="account-aside" aria-label="Thông tin về tài khoản">
+      <div class="aside-orbit orbit-a"></div><div class="aside-orbit orbit-b"></div>
+      <span class="aside-kicker">TẠO THEO CÁCH CỦA BẠN</span>
+      <div class="aside-play" aria-hidden="true"><span></span></div>
+      <h2>Mỗi khoảnh khắc<br>đều có nhịp riêng.</h2>
+      <p>Khuôn Video giúp bạn kể lại bằng hình ảnh, chuyển động và dấu ấn của chính mình.</p>
+      <div class="aside-meta"><span>01</span><i></i><span>STUDIO SÁNG TẠO</span></div>
+    </aside>
+  </main>
+  <footer class="account-footer"><span>KHUÔN VIDEO <i>·</i> STUDIO SÁNG TẠO</span><a href="index.html">Về trang chủ</a></footer>
+</body>
+</html>

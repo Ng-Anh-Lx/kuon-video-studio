@@ -1,0 +1,230 @@
+(() => {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const form = $('#account-form');
+  const signInTab = $('#signin-tab');
+  const registerTab = $('#register-tab');
+  const emailInput = $('#email');
+  const password = $('#password');
+  const confirmPassword = $('#confirm-password');
+  const notice = $('#account-notice');
+  const submitButton = $('#account-submit');
+  let mode = 'signin';
+  const config = window.VIDEO_STUDIO_SUPABASE;
+  const hasConfig = Boolean(
+    config?.url &&
+    /^https:\/\//i.test(config.url) &&
+    config.publishableKey &&
+    !/YOUR_|PLACEHOLDER/i.test(`${config.url} ${config.publishableKey}`)
+  );
+  const client = hasConfig && window.supabase?.createClient
+    ? window.supabase.createClient(config.url, config.publishableKey)
+    : null;
+
+  function showNotice(message, state = 'info') {
+    notice.textContent = message;
+    notice.dataset.state = state;
+    notice.hidden = false;
+  }
+
+  function clearErrors() {
+    ['email', 'password', 'confirm'].forEach((field) => {
+      const input = field === 'confirm' ? confirmPassword : $(`#${field}`);
+      const error = $(`#${field}-error`);
+      if (!input || !error) return;
+      input.removeAttribute('aria-invalid');
+      error.textContent = '';
+    });
+  }
+
+  function setError(input, message, errorElement) {
+    input.setAttribute('aria-invalid', 'true');
+    errorElement.textContent = message;
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    const registering = mode === 'register';
+    const changingPassword = mode === 'update';
+    const showingConfirm = registering || changingPassword;
+    signInTab.setAttribute('aria-pressed', String(mode === 'signin'));
+    registerTab.setAttribute('aria-pressed', String(registering));
+    signInTab.classList.toggle('is-hidden', mode === 'update');
+    registerTab.classList.toggle('is-hidden', mode === 'update');
+    $('#confirm-field').classList.toggle('is-hidden', !showingConfirm);
+    $('#signin-options').classList.toggle('is-hidden', mode !== 'signin');
+    password.closest('.account-field').classList.toggle('is-hidden', mode === 'reset');
+    password.autocomplete = showingConfirm ? 'new-password' : 'current-password';
+
+    const copy = {
+      signin: ['Chào bạn <span>quay lại.</span>', 'Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.', 'Đăng nhập'],
+      register: ['Bắt đầu <span>tạo video.</span>', 'Tạo tài khoản để chuẩn bị cho không gian sáng tạo của bạn.', 'Tạo tài khoản'],
+      reset: ['Khôi phục <span>tài khoản.</span>', 'Nhập email để nhận liên kết đặt lại mật khẩu.', 'Gửi liên kết'],
+      update: ['Đặt lại <span>mật khẩu.</span>', 'Chọn mật khẩu mới cho tài khoản của bạn.', 'Cập nhật mật khẩu']
+    }[mode];
+    $('#account-title').innerHTML = copy[0];
+    $('.account-intro').textContent = copy[1];
+    submitButton.innerHTML = `${copy[2]} <span aria-hidden="true">→</span>`;
+    notice.hidden = true;
+    clearErrors();
+
+    if (mode === 'reset') emailInput.focus();
+    else if (mode === 'signin') signInTab.focus();
+    else emailInput.focus();
+  }
+
+  function validate() {
+    clearErrors();
+    let valid = true;
+    const emailError = $('#email-error');
+    if (!emailInput.value.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailInput.value.trim())) {
+      setError(emailInput, 'Nhập địa chỉ email hợp lệ.', emailError);
+      valid = false;
+    }
+
+    if (mode !== 'reset') {
+      const passwordError = $('#password-error');
+      if (!password.value) {
+        setError(password, 'Nhập mật khẩu để tiếp tục.', passwordError);
+        valid = false;
+      } else if ((mode === 'register' || mode === 'update') && password.value.length < 8) {
+        setError(password, 'Mật khẩu cần có ít nhất 8 ký tự.', passwordError);
+        valid = false;
+      }
+    }
+
+    if (mode === 'register' || mode === 'update') {
+      const confirmError = $('#confirm-error');
+      if (!confirmPassword.value) {
+        setError(confirmPassword, 'Hãy nhập lại mật khẩu.', confirmError);
+        valid = false;
+      } else if (confirmPassword.value !== password.value) {
+        setError(confirmPassword, 'Hai mật khẩu chưa khớp.', confirmError);
+        valid = false;
+      }
+    }
+
+    form.querySelector('[aria-invalid="true"]')?.focus();
+    return valid;
+  }
+
+  function showPassword(input, button) {
+    const visible = input.type === 'password';
+    input.type = visible ? 'text' : 'password';
+    button.textContent = visible ? 'Ẩn' : 'Hiện';
+    button.setAttribute('aria-pressed', String(visible));
+    button.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  }
+
+  function authErrorMessage(error) {
+    if (error?.code === 'invalid_credentials') return 'Email hoặc mật khẩu chưa đúng.';
+    if (error?.code === 'email_not_confirmed') return 'Bạn cần xác nhận email trước khi đăng nhập.';
+    if (error?.code === 'weak_password') return 'Mật khẩu chưa đủ mạnh. Hãy chọn mật khẩu khác.';
+    if (error?.code === 'user_already_exists') return 'Email này đã được đăng ký. Hãy đăng nhập.';
+    if (error?.name === 'TypeError') return 'Không kết nối được dịch vụ tài khoản. Hãy kiểm tra mạng và cấu hình Supabase.';
+    return error?.message || 'Không thể xử lý yêu cầu. Hãy thử lại.';
+  }
+
+  async function getUserRole(userId) {
+    const { data, error } = await client
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single();
+    if (error) throw error;
+    return data.role;
+  }
+
+  async function continueAfterSignIn(user) {
+    try {
+      const role = await getUserRole(user.id);
+      window.location.assign(role === 'admin' ? 'admin.html' : 'index.html');
+    } catch (error) {
+      showNotice(`Đăng nhập thành công nhưng chưa đọc được quyền tài khoản. Hãy kiểm tra SQL Supabase đã được cài đặt. ${authErrorMessage(error)}`, 'error');
+    }
+  }
+
+  async function submitAuth() {
+    if (!validate()) return;
+    if (!client) {
+      showNotice('Chưa kết nối Supabase. Hãy điền URL dự án và publishable key trong supabase-config.js.', 'error');
+      return;
+    }
+
+    const originalLabel = submitButton.innerHTML;
+    submitButton.disabled = true;
+    submitButton.textContent = 'Đang xử lý…';
+    try {
+      const email = emailInput.value.trim().toLowerCase();
+
+      if (mode === 'signin') {
+        const { data, error } = await client.auth.signInWithPassword({ email, password: password.value });
+        if (error) throw error;
+        await continueAfterSignIn(data.user);
+      } else if (mode === 'register') {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password: password.value,
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+        });
+        if (error) throw error;
+        if (data.session && data.user) {
+          showNotice('Tài khoản đã được tạo. Đang mở Khuôn Video Studio…', 'success');
+          await continueAfterSignIn(data.user);
+        } else {
+          showNotice('Đã gửi email xác nhận. Mở liên kết trong email để kích hoạt tài khoản.', 'success');
+          form.reset();
+        }
+      } else if (mode === 'reset') {
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`
+        });
+        if (error) throw error;
+        showNotice('Nếu email này có tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến hộp thư.', 'success');
+      } else if (mode === 'update') {
+        const { error } = await client.auth.updateUser({ password: password.value });
+        if (error) throw error;
+        await client.auth.signOut();
+        form.reset();
+        setMode('signin');
+        showNotice('Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.', 'success');
+      }
+    } catch (error) {
+      showNotice(authErrorMessage(error), 'error');
+    } finally {
+      submitButton.disabled = false;
+      if (submitButton.textContent === 'Đang xử lý…') submitButton.innerHTML = originalLabel;
+    }
+  }
+
+  signInTab.addEventListener('click', () => setMode('signin'));
+  registerTab.addEventListener('click', () => setMode('register'));
+  $('#password-toggle').addEventListener('click', (event) => showPassword(password, event.currentTarget));
+  $('#confirm-toggle').addEventListener('click', (event) => showPassword(confirmPassword, event.currentTarget));
+  $('#forgot-password').addEventListener('click', () => setMode('reset'));
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submitAuth();
+  });
+  form.addEventListener('input', (event) => {
+    const error = event.target.id && $(`#${event.target.id}-error`);
+    if (error && event.target.getAttribute('aria-invalid') === 'true') {
+      event.target.removeAttribute('aria-invalid');
+      error.textContent = '';
+    }
+  });
+
+  setMode('signin');
+  client?.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') {
+      setMode('update');
+      showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
+    }
+  });
+  if (!client) {
+    showNotice('Để bật tài khoản, hãy cấu hình URL dự án và publishable key trong supabase-config.js.', 'error');
+  } else if (window.location.search.includes('password-reset=1')) {
+    showNotice('Mở liên kết trong email để đặt lại mật khẩu. Nếu chưa thấy biểu mẫu, hãy mở lại liên kết.', 'info');
+  }
+})();

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e18">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Quản lý khuôn video và tài khoản Khuôn Video Studio.">
+  <title>Quản trị — Khuôn Video Studio</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="admin.js" defer></script>
+</head>
+<body class="account-page admin-page">
+  <header class="topbar account-topbar admin-topbar">
+    <a class="brand" href="index.html" aria-label="Khuôn Video, về trang chủ">
+      <span class="brand-mark" aria-hidden="true"><img src="assets/brand/portrait.jpg" alt="" width="32" height="32"></span>
+      <span>KHUÔN<span class="brand-light">VIDEO</span></span>
+    </a>
+    <div class="admin-topbar-actions">
+      <a class="account-back" href="index.html"><span aria-hidden="true">←</span> Về phòng dựng</a>
+      <button class="admin-signout" id="admin-signout" type="button" disabled>Đăng xuất <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main class="admin-main">
+    <section class="account-card admin-gate" id="admin-gate" aria-labelledby="gate-title">
+      <div class="account-card-top">
+        <span class="account-eyebrow"><i></i> KHUÔN VIDEO STUDIO</span>
+        <span class="account-lock" aria-hidden="true">◈</span>
+      </div>
+      <h1 id="gate-title">Khu vực <span>quản trị.</span></h1>
+      <p class="account-intro" id="admin-intro">Đang kiểm tra phiên đăng nhập và quyền quản trị…</p>
+      <div class="account-notice" id="admin-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
+      <a class="admin-return is-hidden" id="admin-return" href="account.html">Đến trang đăng nhập</a>
+    </section>
+
+    <section class="admin-dashboard is-hidden" id="admin-dashboard" aria-labelledby="admin-title">
+      <div class="admin-heading">
+        <div>
+          <div class="account-eyebrow"><i></i> KHÔNG GIAN QUẢN TRỊ</div>
+          <h1 id="admin-title">Điều khiển <span>studio.</span></h1>
+          <p>Quản lý những khuôn kể chuyện và quyền truy cập của bạn.</p>
+        </div>
+        <div class="admin-identity">
+          <span class="admin-role"><i></i> QUẢN TRỊ VIÊN</span>
+          <strong id="admin-email"></strong>
+        </div>
+      </div>
+
+      <div class="admin-notice" id="dashboard-notice" role="status" aria-live="polite" hidden></div>
+
+      <div class="admin-tabs" role="tablist" aria-label="Khu vực quản trị">
+        <button class="admin-tab is-active" id="templates-tab" role="tab" type="button" aria-selected="true" aria-controls="templates-panel" tabindex="0">
+          <span class="admin-tab-index">01</span> Khuôn video <span class="admin-tab-count" id="template-count">—</span>
+        </button>
+        <button class="admin-tab" id="users-tab" role="tab" type="button" aria-selected="false" aria-controls="users-panel" tabindex="-1">
+          <span class="admin-tab-index">02</span> Tài khoản <span class="admin-tab-count" id="user-count">—</span>
+        </button>
+      </div>
+
+      <section class="admin-panel" id="templates-panel" role="tabpanel" aria-labelledby="templates-tab">
+        <div class="admin-section-heading">
+          <div>
+            <span class="admin-section-kicker">THƯ VIỆN NỘI DUNG</span>
+            <h2>Khuôn video</h2>
+            <p>Chỉnh sửa cảnh mẫu và chọn khuôn nào sẽ xuất hiện trong studio.</p>
+          </div>
+          <button class="admin-primary" id="new-template" type="button"><span aria-hidden="true">＋</span> Tạo khuôn</button>
+        </div>
+
+        <div class="admin-inline-status" id="template-status" role="status" aria-live="polite" hidden></div>
+
+        <form class="template-editor is-hidden" id="template-form" novalidate>
+          <div class="editor-topline">
+            <div>
+              <span class="admin-section-kicker" id="editor-mode">KHUÔN MỚI</span>
+              <h3 id="editor-title">Tạo khuôn video</h3>
+            </div>
+            <button class="admin-icon-button" id="cancel-template" type="button" aria-label="Đóng biểu mẫu">×</button>
+          </div>
+          <input id="template-id" name="id" type="hidden">
+          <div class="template-fields">
+            <div class="admin-field">
+              <label for="template-name">Tên khuôn <span aria-hidden="true">*</span></label>
+              <input id="template-name" name="name" maxlength="70" required placeholder="Ví dụ: Summer Memories">
+            </div>
+            <div class="admin-field">
+              <label for="template-tag">Nhãn hiển thị</label>
+              <input id="template-tag" name="tag" maxlength="40" placeholder="MẪU 04 · 9:16">
+            </div>
+            <div class="admin-field field-wide">
+              <label for="template-description">Mô tả ngắn</label>
+              <textarea id="template-description" name="description" rows="2" maxlength="180" placeholder="Mô tả nội dung khuôn video"></textarea>
+            </div>
+            <div class="admin-field">
+              <label for="template-category">Khu vực</label>
+              <select id="template-category" name="category">
+                <option value="studio">Studio chính</option>
+                <option value="game">Liên Quân Mobile</option>
+              </select>
+            </div>
+            <div class="admin-field">
+              <label for="template-visual">Hình thẻ khuôn</label>
+              <select id="template-visual" name="visual">
+                <option value="visual-birthday">Lễ hội</option>
+                <option value="visual-travel">Du lịch</option>
+                <option value="visual-memory">Kỷ niệm</option>
+                <option value="visual-lienquan">Neon game</option>
+              </select>
+            </div>
+            <div class="admin-field">
+              <label for="template-art">Hình nền xem trước</label>
+              <select id="template-art" name="art">
+                <option value="art-1">Ánh hồng</option>
+                <option value="art-2">Phong cảnh</option>
+                <option value="art-3">Hoài niệm</option>
+                <option value="art-game">Neon game</option>
+              </select>
+            </div>
+            <label class="admin-publish-toggle" for="template-published">
+              <input id="template-published" name="is_published" type="checkbox" checked>
+              <span class="toggle-mark" aria-hidden="true"></span>
+              <span><strong>Hiển thị trong studio</strong><small>Khuôn đã xuất bản sẽ hiện với mọi khách truy cập.</small></span>
+            </label>
+          </div>
+
+          <div class="scene-editor-heading">
+            <div>
+              <span class="admin-section-kicker">DÒNG KỂ CHUYỆN</span>
+              <h3>Các cảnh <span id="scene-editor-count">0</span></h3>
+            </div>
+            <button class="admin-secondary" id="add-template-scene" type="button">＋ Thêm cảnh</button>
+          </div>
+          <div class="scene-editor-list" id="scene-editor-list"></div>
+          <div class="template-editor-footer">
+            <span class="editor-help">Mỗi khuôn cần ít nhất một cảnh, tối đa 12 cảnh.</span>
+            <div class="editor-actions">
+              <button class="admin-secondary" id="cancel-template-footer" type="button">Hủy</button>
+              <button class="admin-primary" id="save-template" type="submit">Lưu khuôn</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="template-list" id="template-list" aria-live="polite">
+          <div class="admin-loading"><span class="loading-orbit" aria-hidden="true"></span> Đang tải khuôn…</div>
+        </div>
+      </section>
+
+      <section class="admin-panel is-hidden" id="users-panel" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
+        <div class="admin-section-heading">
+          <div>
+            <span class="admin-section-kicker">QUYỀN TRUY CẬP</span>
+            <h2>Tài khoản</h2>
+            <p>Xem thành viên và phân quyền quản trị cho những người cần thiết.</p>
+          </div>
+          <button class="admin-secondary" id="refresh-users" type="button"><span aria-hidden="true">↻</span> Làm mới</button>
+        </div>
+        <div class="admin-inline-status" id="users-status" role="status" aria-live="polite" hidden></div>
+        <div class="user-table-wrap">
+          <table class="user-table">
+            <thead><tr><th scope="col">Tài khoản</th><th scope="col">Ngày tạo</th><th scope="col">Quyền</th><th scope="col"><span class="visually-hidden">Lưu thay đổi</span></th></tr></thead>
+            <tbody id="user-list"><tr><td class="table-loading" colspan="4">Đang tải tài khoản…</td></tr></tbody>
+          </table>
+        </div>
+        <p class="user-table-note"><span aria-hidden="true">◈</span> Bạn không thể thay đổi quyền của chính mình. Cấp quyền admin chỉ cho người bạn tin cậy.</p>
+      </section>
+    </section>
+  </main>
+
+  <footer class="account-footer admin-footer"><span>KHUÔN VIDEO <i>·</i> STUDIO QUẢN TRỊ</span><a href="index.html">Về phòng dựng</a></footer>
+</body>
+</html>

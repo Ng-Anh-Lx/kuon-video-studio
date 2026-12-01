@@ -1,0 +1,595 @@
+(() => {
+  'use strict';
+
+  const $ = (selector) => document.querySelector(selector);
+  const elements = {
+    library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
+    back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
+    sceneCount: $('#scene-count'), addScene: $('#add-scene'), deleteScene: $('#delete-scene'),
+    title: $('#scene-title'), caption: $('#scene-caption'), duration: $('#scene-duration'),
+    durationOutput: $('#duration-output'), durationTotal: $('#duration-total'),
+    previewFrame: $('#preview-frame'), previewArt: $('#preview-art'), mediaLayer: $('#media-layer'),
+    previewTitle: $('#preview-title'), previewCaption: $('#preview-caption'),
+    previewKicker: $('#preview-kicker'), previewLabel: $('#preview-scene-label'),
+    previewCounter: $('#preview-counter'), format: $('#format-select'),
+    mediaInput: $('#media-input'), mediaStatus: $('#media-status'), removeMedia: $('#remove-media'),
+    audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
+    soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
+    currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
+    exportHint: $('#export-hint'), status: $('#status-message'), saveLabel: $('#save-label'), editState: $('#edit-state')
+  };
+
+  let templates = [
+    { id: 'birthday', category: 'studio', name: 'Birthday Edit', tag: 'MẪU 01 · 9:16', description: 'Một lời chúc, vài khoảnh khắc đáng nhớ.', visual: 'visual-birthday', art: 'art-1', scenes: [
+      ['A LITTLE CELEBRATION', 'Ngày đặc biệt\ncủa bạn', 'Bắt đầu bằng một khoảnh khắc thật đẹp.', 3],
+      ['MAKE A WISH', 'Ước điều\nbạn muốn', 'Điều tuyệt vời đang ở phía trước.', 3],
+      ['HERE’S TO YOU', 'Happy Birthday', 'Chúc bạn một tuổi mới thật rực rỡ.', 4]
+    ] },
+    { id: 'travel', category: 'studio', name: 'Travel Diary', tag: 'MẪU 02 · 9:16', description: 'Gom chuyến đi thành một đoạn phim.', visual: 'visual-travel', art: 'art-2', scenes: [
+      ['POSTCARD FROM', 'Một nơi\nđể nhớ', 'Chuyến đi bắt đầu từ đây.', 3],
+      ['SLOW MOMENTS', 'Đi thật xa', 'Và giữ lại những điều nhỏ bé.', 4],
+      ['UNTIL NEXT TIME', 'Hẹn gặp lại', 'Một hành trình, thật nhiều kỷ niệm.', 3]
+    ] },
+    { id: 'memory', category: 'studio', name: 'Memory Recap', tag: 'MẪU 03 · 1:1', description: 'Những tấm hình thành một câu chuyện.', visual: 'visual-memory', art: 'art-3', scenes: [
+      ['LITTLE MOMENTS', 'Có những ngày\nmuốn nhớ mãi', 'Một nụ cười cũng đủ làm nên kỷ niệm.', 3],
+      ['TOGETHER', 'Ở bên nhau', 'Thời gian trôi, khoảnh khắc còn lại.', 4],
+      ['THE GOOD TIMES', 'Điều đẹp đẽ\nluôn ở đây', 'Lưu lại để một ngày cùng xem.', 3]
+    ] },
+    { id: 'lien-quan', category: 'game', name: 'Liên Quân Highlight', tag: 'LIÊN QUÂN · 9:16', description: 'Intro neon, khoe tướng và highlight combat.', visual: 'visual-lienquan', art: 'art-game', scenes: [
+      ['NEON ARENA · INTRO', 'TÊN / TAG\nCỦA BẠN', 'Thay bằng tên game hoặc câu intro ngắn.', 3],
+      ['HERO SHOWCASE', 'CHỌN TƯỚNG\nYÊU THÍCH', 'Thay cảnh này bằng video giới thiệu tướng.', 4],
+      ['COMBAT HIGHLIGHT', 'PENTA KILL?\nĐẾN LƯỢT BẠN', 'Thay bằng video combat hoặc pha xử lý.', 4],
+      ['END CARD · GG', 'GG WP', 'Tên người chơi · Tướng yêu thích · Mùa giải', 3]
+    ] }
+  ];
+
+  let project = null;
+  let activeSceneId = null;
+  let audioFile = null;
+  let audioUrl = '';
+  let previewAudio = null;
+  const PROJECT_KEY = 'kuon-video-project-v1';
+  let mediaUrls = new Map();
+  let playing = false;
+  let playStarted = 0;
+  let raf = 0;
+  let sceneTimer = 0;
+  let exportBusy = false;
+
+  const uid = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const formatTime = (seconds) => {
+    const safe = Math.max(0, Math.floor(seconds || 0));
+    return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`;
+  };
+  const activeScene = () => project?.scenes.find((scene) => scene.id === activeSceneId) || null;
+  const totalDuration = () => project?.scenes.reduce((sum, scene) => sum + Number(scene.duration), 0) || 0;
+  const setStatus = (message, error = false) => {
+    elements.status.textContent = message;
+    elements.status.classList.toggle('error', error);
+  };
+  const toggleExport = (enabled) => elements.exportButtons.forEach((button) => { button.disabled = !enabled || exportBusy; });
+
+  async function loadPublishedTemplates() {
+    const config = window.VIDEO_STUDIO_SUPABASE;
+    if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) return;
+    const client = window.supabase.createClient(config.url, config.publishableKey);
+    let data;
+    try {
+      const result = await client
+        .from('templates')
+        .select('id, name, tag, description, category, visual, art, scenes')
+        .eq('is_published', true)
+        .order('created_at', { ascending: true });
+      if (result.error) throw result.error;
+      data = result.data;
+    } catch (error) {
+      console.warn('Không tải được khuôn từ Supabase; dùng khuôn có sẵn.', error.message);
+      return;
+    }
+    templates = (data || []).map((template) => ({
+      ...template,
+      scenes: Array.isArray(template.scenes) ? template.scenes.map((scene) => [
+        scene.kicker || '', scene.title || '', scene.caption || '', Number(scene.duration) || 3
+      ]) : []
+    }));
+  }
+
+  function saveProject() {
+    if (!project) return;
+    const metadata = { templateId: project.templateId, format: project.format, scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName }) => ({ id, kicker, title, caption, duration, fileName })) };
+    try { localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata)); elements.saveLabel.textContent = 'Đã lưu nội dung trên thiết bị'; }
+    catch { elements.saveLabel.textContent = 'Không lưu được nội dung'; }
+  }
+
+  function renderTemplateCards() {
+    const studioTemplates = templates.filter((template) => template.category !== 'game');
+    elements.templateGrid.innerHTML = studioTemplates.length ? studioTemplates.map((template) => `
+      <button class="template-card" type="button" data-template="${escapeHtml(template.id)}" aria-label="Dùng khuôn ${escapeHtml(template.name)}">
+        <span class="template-visual ${escapeHtml(template.visual)}" aria-hidden="true"><i class="visual-shape shape-a"></i><i class="visual-shape shape-b"></i><i class="visual-shape shape-c"></i></span>
+        <span class="template-arrow" aria-hidden="true">↗</span>
+        <span class="template-info"><span class="template-tag">${escapeHtml(template.tag)}</span><h3>${escapeHtml(template.name)}</h3><p>${escapeHtml(template.description)}</p></span>
+      </button>`).join('') : '<p class="template-empty">Chưa có khuôn nào được xuất bản.</p>';
+    elements.templateGrid.addEventListener('click', (event) => {
+      const card = event.target.closest('[data-template]');
+      if (card) openTemplate(card.dataset.template);
+    });
+    const gameGrid = $('#game-template-grid');
+    if (gameGrid) {
+      const gameTemplates = templates.filter((item) => item.category === 'game');
+      gameGrid.innerHTML = gameTemplates.length ? gameTemplates.map((game) => `<button class="template-card game-feature-card" type="button" data-template="${escapeHtml(game.id)}" aria-label="Dùng khuôn ${escapeHtml(game.name)}">
+        <span class="template-visual ${escapeHtml(game.visual)}" aria-hidden="true"><i class="visual-shape shape-a"></i><i class="visual-shape shape-b"></i><i class="visual-shape shape-c"></i></span>
+        <span class="template-arrow" aria-hidden="true">↗</span>
+        <span class="template-info"><span class="template-tag">${escapeHtml(game.tag)}</span><h3>${escapeHtml(game.name)}</h3><p>${escapeHtml(game.description)}</p></span>
+      </button>`).join('') : '<p class="template-empty">Chưa có khuôn game nào được xuất bản.</p>';
+      gameGrid.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-template]');
+        if (card) openTemplate(card.dataset.template);
+      });
+    }
+  }
+
+  function openTemplate(id, saved = null) {
+    const template = templates.find((item) => item.id === id);
+    if (!template) return;
+    stopPlayback();
+    releaseMediaUrls();
+    project = { templateId: id, name: template.name, category: template.category, format: saved?.format || (id === 'memory' ? 'square' : 'portrait'), scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
+      const prior = saved?.scenes?.[index];
+      return { id: prior?.id || uid(), kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaMissing: Boolean(prior?.fileName) };
+    }) };
+    if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => project.scenes.push({ ...scene, kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName) }));
+    activeSceneId = project.scenes[0].id;
+    elements.library.classList.add('is-hidden');
+    elements.editor.classList.remove('is-hidden');
+    elements.editorTitle.textContent = `${template.name} — chỉnh sửa khuôn`;
+    elements.previewArt.className = `preview-art ${template.art}`;
+    elements.format.value = project.format;
+    elements.previewFrame.classList.remove('ratio-square', 'ratio-landscape');
+    elements.previewFrame.classList.add(`ratio-${project.format}`);
+    toggleExport(true);
+    setStatus('Khuôn đã sẵn sàng. Thêm media để cá nhân hóa video của bạn.');
+    renderAll();
+    elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function goBack() {
+    stopPlayback();
+    releaseMediaUrls();
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    audioUrl = '';
+    audioFile = null;
+    previewAudio?.pause();
+    previewAudio = null;
+    project = null;
+    elements.editor.classList.add('is-hidden');
+    elements.library.classList.remove('is-hidden');
+    elements.mediaInput.value = '';
+    elements.audioInput.value = '';
+    elements.audioName.textContent = 'Thêm tệp âm thanh';
+    elements.soundToggle.setAttribute('aria-pressed', 'false');
+    elements.library.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderAll() {
+    if (!project) return;
+    renderScenes();
+    renderActiveScene();
+    const total = totalDuration();
+    elements.durationTotal.textContent = formatTime(total);
+    elements.totalTime.textContent = formatTime(total);
+    elements.sceneCount.textContent = String(project.scenes.length);
+    saveProject();
+    elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
+  }
+
+  function renderScenes() {
+    elements.sceneList.innerHTML = project.scenes.map((scene, index) => {
+      const url = mediaUrls.get(scene.id);
+      const thumb = url && scene.fileName && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName) ? `style="background-image:url('${url}')"` : '';
+      return `<button class="scene-item ${scene.id === activeSceneId ? 'active' : ''}" type="button" data-scene="${scene.id}" aria-pressed="${scene.id === activeSceneId}">
+        <span class="scene-thumb ${thumb ? 'has-media' : ''}" ${thumb}></span><span class="scene-description"><strong>${escapeHtml(scene.title.replace(/\n/g, ' ')) || `Cảnh ${index + 1}`}</strong><small>Cảnh ${String(index + 1).padStart(2, '0')}</small></span><span class="scene-duration">${scene.duration}s</span></button>`;
+    }).join('');
+    elements.sceneList.querySelectorAll('[data-scene]').forEach((button) => button.addEventListener('click', () => {
+      activeSceneId = button.dataset.scene;
+      renderAll();
+    }));
+    elements.deleteScene.disabled = project.scenes.length <= 1;
+  }
+
+  function renderActiveScene() {
+    const scene = activeScene();
+    if (!scene) return;
+    const index = project.scenes.indexOf(scene);
+    elements.title.value = scene.title;
+    elements.caption.value = scene.caption;
+    elements.duration.value = scene.duration;
+    elements.durationOutput.textContent = `${scene.duration} giây`;
+    elements.inspectorTitle.textContent = `Cảnh ${String(index + 1).padStart(2, '0')}`;
+    elements.previewLabel.textContent = `CẢNH ${String(index + 1).padStart(2, '0')} · XEM TRƯỚC`;
+    elements.previewKicker.textContent = scene.kicker;
+    elements.previewTitle.textContent = scene.title;
+    elements.previewCaption.textContent = scene.caption;
+    elements.previewArt.classList.toggle('game-intro-beat', project.category === 'game' && index === 0);
+    elements.previewArt.classList.toggle('game-combat-beat', project.category === 'game' && index === 2);
+    elements.previewCounter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
+    const url = mediaUrls.get(scene.id);
+    elements.mediaLayer.replaceChildren();
+    elements.mediaLayer.classList.remove('visible');
+    if (url && scene.fileName) {
+      if (/\.(png|jpe?g|webp|gif)$/i.test(scene.fileName)) {
+        elements.mediaLayer.style.backgroundImage = `url("${url}")`;
+        elements.mediaLayer.classList.add('visible');
+      } else {
+        elements.mediaLayer.style.backgroundImage = 'none';
+        const video = document.createElement('video');
+        video.src = url;
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.autoplay = true;
+        video.className = 'local-preview-video';
+        elements.mediaLayer.append(video);
+        elements.mediaLayer.classList.add('visible');
+        video.play().catch(() => {});
+      }
+      elements.mediaStatus.textContent = `Đang dùng: ${scene.fileName}`;
+      elements.removeMedia.classList.remove('is-hidden');
+    } else {
+      elements.mediaLayer.style.backgroundImage = '';
+      elements.mediaStatus.textContent = 'Đang dùng hình minh họa của khuôn.';
+      elements.removeMedia.classList.add('is-hidden');
+      if (scene.mediaMissing) elements.mediaStatus.textContent = `Cần chọn lại: ${scene.fileName}`;
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
+  function addScene() {
+    if (!project || project.scenes.length >= 12) return;
+    stopPlayback();
+    const index = project.scenes.length + 1;
+    const scene = { id: uid(), kicker: 'A MOMENT TO KEEP', title: `Khoảnh khắc\n${String(index).padStart(2, '0')}`, caption: 'Thêm lời nhắn của bạn tại đây.', duration: 3, fileName: '' };
+    project.scenes.push(scene);
+    activeSceneId = scene.id;
+    renderAll();
+    setStatus('Đã thêm cảnh mới.');
+  }
+
+  function deleteScene() {
+    if (!project || project.scenes.length <= 1) return;
+    stopPlayback();
+    const index = project.scenes.findIndex((scene) => scene.id === activeSceneId);
+    const [removed] = project.scenes.splice(index, 1);
+    const url = mediaUrls.get(removed.id);
+    if (url) URL.revokeObjectURL(url);
+    mediaUrls.delete(removed.id);
+    activeSceneId = project.scenes[Math.max(0, index - 1)].id;
+    renderAll();
+    setStatus('Đã xóa cảnh.');
+  }
+
+  function setSceneMedia(file) {
+    if (!file || !activeScene()) return;
+    if (file.size > 100 * 1024 * 1024) {
+      setStatus('Tệp quá lớn. Hãy chọn tệp nhỏ hơn 100 MB.', true);
+      elements.mediaInput.value = '';
+      return;
+    }
+    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+      setStatus('Tệp này không phải ảnh hoặc video được hỗ trợ.', true);
+      return;
+    }
+    const scene = activeScene();
+    const oldUrl = mediaUrls.get(scene.id);
+    if (oldUrl) URL.revokeObjectURL(oldUrl);
+    mediaUrls.set(scene.id, URL.createObjectURL(file));
+    scene.fileName = file.name;
+    scene.mediaMissing = false;
+    stopPlayback();
+    renderAll();
+    setStatus('Media đã được nạp cục bộ trên thiết bị này.');
+    elements.mediaInput.value = '';
+  }
+
+  function removeSceneMedia() {
+    const scene = activeScene();
+    if (!scene) return;
+    const url = mediaUrls.get(scene.id);
+    if (url) URL.revokeObjectURL(url);
+    mediaUrls.delete(scene.id);
+    scene.fileName = '';
+    scene.mediaMissing = false;
+    renderAll();
+    setStatus('Đã bỏ media; cảnh dùng lại hình minh họa của khuôn.');
+  }
+
+  function releaseMediaUrls() {
+    mediaUrls.forEach((url) => URL.revokeObjectURL(url));
+    mediaUrls = new Map();
+  }
+
+  function setFormat() {
+    if (!project) return;
+    project.format = elements.format.value;
+    elements.previewFrame.classList.remove('ratio-portrait', 'ratio-square', 'ratio-landscape');
+    elements.previewFrame.classList.add(`ratio-${project.format}`);
+    saveProject();
+  }
+
+  function updateField(field) {
+    const scene = activeScene();
+    if (!scene) return;
+    if (field === 'title') scene.title = elements.title.value;
+    if (field === 'caption') scene.caption = elements.caption.value;
+    if (field === 'duration') scene.duration = Number(elements.duration.value);
+    renderAll();
+    elements.editState.textContent = 'Đã cập nhật';
+  }
+
+  function stopPlayback() {
+    playing = false;
+    clearTimeout(sceneTimer);
+    cancelAnimationFrame(raf);
+    elements.play.textContent = '▶';
+    elements.play.setAttribute('aria-label', 'Phát xem trước');
+    elements.progress.style.width = '0%';
+    elements.currentTime.textContent = '00:00';
+  }
+
+  function playTimeline() {
+    if (!project) return;
+    if (playing) { stopPlayback(); return; }
+    playing = true;
+    elements.play.textContent = 'Ⅱ';
+    elements.play.setAttribute('aria-label', 'Tạm dừng xem trước');
+    playStarted = performance.now();
+    let index = project.scenes.findIndex((scene) => scene.id === activeSceneId);
+    if (index < 0) index = 0;
+    let elapsedBefore = project.scenes.slice(0, index).reduce((sum, scene) => sum + scene.duration, 0);
+    const frame = (now) => {
+      if (!playing) return;
+      const elapsed = (now - playStarted) / 1000;
+      const absolute = elapsedBefore + elapsed;
+      if (absolute >= totalDuration()) { stopPlayback(); activeSceneId = project.scenes[0].id; renderAll(); return; }
+      elements.currentTime.textContent = formatTime(absolute);
+      elements.progress.style.width = `${(absolute / totalDuration()) * 100}%`;
+      const nextIndex = project.scenes.findIndex((scene) => absolute < project.scenes.slice(0, project.scenes.indexOf(scene) + 1).reduce((sum, item) => sum + item.duration, 0));
+      if (nextIndex >= 0 && project.scenes[nextIndex].id !== activeSceneId) { activeSceneId = project.scenes[nextIndex].id; renderAll(); }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+  }
+
+  function supportedMimeType() {
+    if (!window.MediaRecorder) return '';
+    return ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type)) || '';
+  }
+
+  function roundedRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r); ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r); ctx.closePath();
+  }
+
+  function drawCover(ctx, image, width, height, alpha = 1) {
+    const iw = image.videoWidth || image.naturalWidth, ih = image.videoHeight || image.naturalHeight;
+    if (!iw || !ih) return;
+    const scale = Math.max(width / iw, height / ih);
+    const sw = width / scale, sh = height / scale;
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.drawImage(image, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, width, height); ctx.restore();
+  }
+
+  async function drawScene(ctx, scene, width, height, elapsed, prepared = null, fade = 1) {
+    const template = templates.find((item) => item.id === project.templateId);
+    const game = template?.category === 'game';
+    const gradients = game ? ['#070b20', '#0e1338', '#050713'] : {
+      'visual-birthday': ['#39283f', '#201c34', '#12111c'],
+      'visual-travel': ['#59776a', '#263f46', '#171723'],
+      'visual-memory': ['#745358', '#423146', '#171520']
+    }[template?.visual] || ['#39283f', '#201c34', '#12111c'];
+    const background = ctx.createLinearGradient(0, 0, width * .8, height);
+    background.addColorStop(0, gradients[0]); background.addColorStop(.58, gradients[1]); background.addColorStop(1, gradients[2]);
+    ctx.fillStyle = background; ctx.fillRect(0, 0, width, height);
+    const glow = ctx.createRadialGradient(width * .65, height * .3, 2, width * .65, height * .3, width * .68);
+    glow.addColorStop(0, game ? 'rgba(25,180,255,.44)' : template?.visual === 'visual-travel' ? 'rgba(244,206,158,.35)' : 'rgba(255,152,166,.36)'); glow.addColorStop(1, 'transparent');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
+
+    const source = prepared?.video || prepared?.image;
+    if (source) { try { drawCover(ctx, source, width, height, .66); } catch { /* use the generated scene background */ } }
+
+    const pulse = 1 + Math.sin(elapsed * (game ? 4.2 : 1.5)) * (game ? .035 : .018);
+    ctx.save(); ctx.translate(width / 2, height * .37); ctx.scale(pulse, pulse);
+    ctx.beginPath(); ctx.arc(0, 0, width * .2, 0, Math.PI * 2);
+    const orb = ctx.createRadialGradient(-width * .06, -width * .07, width * .01, 0, 0, width * .21);
+    orb.addColorStop(0, game ? '#d9fcff' : '#ffe8cf'); orb.addColorStop(.42, game ? '#37c3ff' : project.templateId === 'travel' ? '#f2b88e' : '#f394a0'); orb.addColorStop(1, game ? 'rgba(89,74,255,0)' : 'rgba(198,133,184,0)');
+    ctx.fillStyle = orb; ctx.shadowColor = game ? '#20bfff' : '#f49bb0'; ctx.shadowBlur = game ? 54 : 35; ctx.fill();
+    if (game) {
+      ctx.strokeStyle = 'rgba(80,224,255,.82)'; ctx.lineWidth = Math.max(2, width * .004); ctx.shadowBlur = 22;
+      ctx.beginPath(); ctx.ellipse(0, 0, width * (.26 + Math.sin(elapsed * 3) * .015), width * .11, elapsed * .16, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.shadowColor = 'rgba(10,8,16,.6)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = game ? '#83eeff' : '#ffd9c9'; ctx.font = `600 ${Math.round(width * .027)}px Arial, sans-serif`;
+    if (game) { ctx.shadowColor = '#26beff'; ctx.shadowBlur = 18; }
+    ctx.fillText(scene.kicker.toUpperCase(), width / 2, height * .6);
+    ctx.fillStyle = game ? '#f0fbff' : '#fff7f4'; ctx.font = `bold ${Math.round(width * (game ? .072 : .078))}px Arial, sans-serif`;
+    if (game) { ctx.shadowColor = '#337aff'; ctx.shadowBlur = 25; }
+    const lines = scene.title.split('\n').slice(0, 3); let y = height * .68;
+    for (const line of lines) { ctx.fillText(line, width / 2, y, width * .82); y += width * .09; }
+    ctx.fillStyle = game ? '#bad9ff' : '#e8dce8'; ctx.font = `${Math.round(width * .031)}px Arial, sans-serif`;
+    wrapText(ctx, scene.caption, width / 2, Math.min(height * .85, y + width * .02), width * .78, width * .045, 2);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `${Math.round(width * .023)}px Arial, sans-serif`;
+    const index = project.scenes.indexOf(scene) + 1;
+    ctx.fillText(`${String(index).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`, width - width * .08, height - height * .045);
+    if (fade < 1) { ctx.fillStyle = game ? `rgba(184,244,255,${(1 - fade) * .72})` : `rgba(16,14,24,${1 - fade})`; ctx.fillRect(0, 0, width, height); }
+  }
+
+  function wrapText(ctx, text, centerX, y, maxWidth, lineHeight, maxLines) {
+    const words = text.split(/\s+/); let line = ''; let lines = [];
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) { lines.push(line); line = word; } else line = test;
+    }
+    if (line) lines.push(line);
+    lines = lines.slice(0, maxLines);
+    lines.forEach((value, index) => ctx.fillText(value, centerX, y + index * lineHeight, maxWidth));
+  }
+
+  async function prepareSceneMedia() {
+    return Promise.all(project.scenes.map(async (scene) => {
+      const url = mediaUrls.get(scene.id);
+      if (!url || scene.mediaMissing) return null;
+      if (/\.(mp4|webm|mov)$/i.test(scene.fileName)) {
+        const video = document.createElement('video');
+        video.src = url; video.muted = true; video.playsInline = true; video.loop = true; video.preload = 'auto';
+        await new Promise((resolve) => { video.onloadedmetadata = resolve; video.onerror = resolve; });
+        return video.videoWidth ? { video } : null;
+      }
+      const image = new Image(); image.src = url;
+      await new Promise((resolve) => { if (image.complete) resolve(); else { image.onload = resolve; image.onerror = resolve; } });
+      return image.naturalWidth ? { image } : null;
+    }));
+  }
+
+  async function exportVideo() {
+    if (!project || exportBusy) return;
+    const mimeType = supportedMimeType();
+    if (!mimeType) { setStatus('Trình duyệt này chưa hỗ trợ xuất WebM bằng MediaRecorder. Hãy thử Chrome hoặc Edge mới.', true); return; }
+    const canvas = document.createElement('canvas');
+    const ratio = project.format === 'landscape' ? [1280, 720] : project.format === 'square' ? [900, 900] : [720, 1280];
+    canvas.width = ratio[0]; canvas.height = ratio[1];
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { setStatus('Không khởi tạo được vùng dựng video trên trình duyệt này.', true); return; }
+    const preparedMedia = await prepareSceneMedia();
+    const stream = canvas.captureStream(30);
+    let audioContext = null, audioElement = null;
+    if (audioFile) {
+      try {
+        audioContext = new AudioContext();
+        audioElement = new Audio(audioUrl); audioElement.loop = true;
+        const source = audioContext.createMediaElementSource(audioElement);
+        const destination = audioContext.createMediaStreamDestination();
+        source.connect(destination); source.connect(audioContext.destination);
+        destination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+        await audioContext.resume(); await audioElement.play();
+      } catch { setStatus('Không phát được nhạc nền; video sẽ được xuất không có âm thanh.', true); }
+    }
+    const chunks = [];
+    let recorder;
+    try { recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5_000_000 }); }
+    catch { stream.getTracks().forEach((track) => track.stop()); setStatus('Không thể bắt đầu xuất video trên trình duyệt này.', true); return; }
+    recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+    const completed = new Promise((resolve, reject) => {
+      recorder.onerror = () => reject(new Error('Lỗi trong khi mã hóa video.'));
+      recorder.onstop = resolve;
+    });
+    exportBusy = true; toggleExport(true);
+    elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">◌</span> Đang xuất…'; });
+    elements.exportHint.textContent = `Đang dựng ${formatTime(totalDuration())} video trong trình duyệt. Đừng đóng trang.`;
+    setStatus('Đang dựng các cảnh và mã hóa tệp WebM…');
+    const originalId = activeSceneId;
+    try {
+      recorder.start(250);
+      const started = performance.now();
+      let elapsedAll = 0;
+      for (let sceneIndex = 0; sceneIndex < project.scenes.length; sceneIndex++) {
+        const scene = project.scenes[sceneIndex];
+        const media = preparedMedia[sceneIndex];
+        const sceneVideo = media?.video;
+        if (sceneVideo) { sceneVideo.currentTime = 0; await sceneVideo.play().catch(() => {}); }
+        const sceneStart = performance.now();
+        while (performance.now() - sceneStart < scene.duration * 1000) {
+          const elapsed = (performance.now() - sceneStart) / 1000;
+          const fade = Math.min(1, elapsed / .35, (scene.duration - elapsed) / .35);
+          await drawScene(ctx, scene, canvas.width, canvas.height, elapsed, media, Math.max(0, fade));
+          const overall = elapsedAll + elapsed;
+          elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
+          elements.currentTime.textContent = formatTime(overall);
+          await new Promise((resolve) => setTimeout(resolve, 1000 / 30));
+        }
+        if (sceneVideo) sceneVideo.pause();
+        elapsedAll += scene.duration;
+      }
+      if (recorder.state !== 'inactive') recorder.stop();
+      await completed;
+      const blob = new Blob(chunks, { type: mimeType });
+      if (!blob.size) throw new Error('Tệp video được tạo nhưng không có dữ liệu.');
+      const downloadUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = downloadUrl; link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}.webm`;
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.`);
+      elements.exportHint.textContent = 'Hoàn tất. Tệp WebM đã được tải xuống thiết bị của bạn.';
+      elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
+    } catch (error) {
+      if (recorder.state !== 'inactive') recorder.stop();
+      setStatus(error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', true);
+    } finally {
+      if (audioElement) { audioElement.pause(); audioElement.src = ''; }
+      if (audioContext) await audioContext.close().catch(() => {});
+      stream.getTracks().forEach((track) => track.stop());
+      preparedMedia.forEach((media) => { if (media?.video) { media.video.pause(); media.video.removeAttribute('src'); media.video.load(); } });
+      activeSceneId = originalId; renderAll();
+      exportBusy = false; elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">↧</span> Xuất video'; });
+      toggleExport(true);
+    }
+  }
+
+  function handleAudio(file) {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    previewAudio?.pause();
+    audioFile = file || null;
+    audioUrl = audioFile ? URL.createObjectURL(audioFile) : '';
+    previewAudio = audioFile ? new Audio(audioUrl) : null;
+    if (previewAudio) { previewAudio.loop = true; previewAudio.preload = 'metadata'; }
+    elements.audioName.textContent = audioFile ? audioFile.name : 'Thêm tệp âm thanh';
+    elements.soundToggle.setAttribute('aria-pressed', 'false');
+    setStatus(audioFile ? 'Đã chọn nhạc nền cục bộ; nhạc sẽ được trộn vào tệp WebM.' : 'Đã gỡ nhạc nền.');
+  }
+
+  elements.inspectorTitle = $('#inspector-title');
+  elements.templateGrid.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') event.target.closest('[data-template]')?.click();
+  });
+  elements.back.addEventListener('click', goBack);
+  elements.addScene.addEventListener('click', addScene);
+  elements.deleteScene.addEventListener('click', deleteScene);
+  elements.title.addEventListener('input', () => updateField('title'));
+  elements.caption.addEventListener('input', () => updateField('caption'));
+  elements.duration.addEventListener('input', () => updateField('duration'));
+  elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
+  elements.removeMedia.addEventListener('click', removeSceneMedia);
+  elements.audioInput.addEventListener('change', () => handleAudio(elements.audioInput.files?.[0]));
+  elements.clearAudio.addEventListener('click', () => { elements.audioInput.value = ''; handleAudio(null); });
+  elements.soundToggle.addEventListener('click', () => {
+    if (audioFile && previewAudio) {
+      const enabled = elements.soundToggle.getAttribute('aria-pressed') !== 'true';
+      elements.soundToggle.setAttribute('aria-pressed', String(enabled));
+      if (enabled) previewAudio.play().then(() => setStatus('Đang phát thử nhạc nền.')).catch(() => setStatus('Không phát được tệp nhạc này.', true));
+      else { previewAudio.pause(); previewAudio.currentTime = 0; setStatus('Đã tắt nghe thử nhạc nền.'); }
+      return;
+    }
+    elements.audioInput.click();
+  });
+  elements.format.addEventListener('change', setFormat);
+  elements.play.addEventListener('click', playTimeline);
+  elements.exportButtons.forEach((button) => button.addEventListener('click', exportVideo));
+  const mediaStyle = document.createElement('style');
+  mediaStyle.textContent = '.local-preview-video{display:block;width:100%;height:100%;object-fit:cover;opacity:.78}';
+  document.head.append(mediaStyle);
+  loadPublishedTemplates().finally(() => {
+    renderTemplateCards();
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROJECT_KEY) || 'null');
+      if (saved?.templateId && templates.some((item) => item.id === saved.templateId)) openTemplate(saved.templateId, saved);
+    } catch { localStorage.removeItem(PROJECT_KEY); }
+  });
+})();

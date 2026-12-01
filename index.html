@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e18">
+  <meta name="description" content="Khuôn Video — tạo video ngắn từ ảnh, video và lời nhắn của bạn ngay trên thiết bị.">
+  <title>Khuôn Video — Studio sáng tạo</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="game-category.css">
+  <link rel="stylesheet" href="account.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="supabase-config.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#home" aria-label="Khuôn Video, về trang mẫu">
+      <span class="brand-mark" aria-hidden="true" style="width:32px;height:32px;padding:0;border:0;display:block;overflow:hidden;border-radius:10px"><img src="assets/brand/portrait.jpg" alt="" width="32" height="32" style="display:block;width:100%;height:100%;object-fit:cover;object-position:center 48%;border-radius:inherit"></span>
+      <span>KHUÔN<span class="brand-light">VIDEO</span></span>
+    </a>
+    <div class="topbar-center"><span class="live-dot"></span><span id="save-label">Dự án lưu trên thiết bị</span></div>
+    <a class="account-link" href="account.html">Tài khoản <span aria-hidden="true">↗</span></a>
+    <button class="button button-export" id="export-top" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button>
+  </header>
+
+  <main id="home">
+    <section class="library page-section" id="library" aria-labelledby="library-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="eyebrow-line"></span> Ý tưởng của bạn, thành video</div>
+        <h1 id="library-title">Chọn khuôn.<br><span>Thay chất riêng.</span></h1>
+        <p>Chọn một nhịp kể chuyện, thêm ảnh và video của bạn, rồi xem thành phẩm ngay trên trình duyệt.</p>
+        <div class="hero-meta"><span>01 — 04</span><span class="hero-meta-rule"></span><span>MIỄN PHÍ · XỬ LÝ CỤC BỘ</span></div>
+      </div>
+      <div class="template-grid" id="template-grid" aria-label="Các khuôn video có sẵn"></div>
+    </section>
+
+    <section class="game-library page-section" aria-labelledby="game-library-title">
+      <div class="game-library-heading">
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> KHU VỰC EDIT RIÊNG</div>
+          <h2 id="game-library-title">Liên Quân Mobile</h2>
+          <p>Khuôn dành cho highlight, combat và những pha xử lý đáng nhớ.</p>
+        </div>
+        <span class="coming-soon-tag">1 KHUÔN SẴN CÓ</span>
+      </div>
+      <div class="game-template-grid" id="game-template-grid" aria-label="Khuôn edit Liên Quân Mobile"></div>
+    </section>
+
+    <section class="editor page-section is-hidden" id="editor" aria-labelledby="editor-title">
+      <div class="section-heading">
+        <div><div class="eyebrow"><span class="eyebrow-line"></span> PHÒNG DỰNG CỦA BẠN</div><h2 id="editor-title">Biến khuôn thành câu chuyện</h2></div>
+        <button class="text-button" id="back-to-library" type="button">← Chọn khuôn khác</button>
+      </div>
+
+      <div class="studio-layout">
+        <aside class="scene-rail panel" aria-label="Danh sách cảnh">
+          <div class="panel-heading"><div><span class="overline">DÒNG THỜI GIAN</span><h3>Các cảnh <span class="count-badge" id="scene-count">0</span></h3></div><button class="icon-button" id="add-scene" type="button" title="Thêm cảnh" aria-label="Thêm cảnh">＋</button></div>
+          <div class="scene-list" id="scene-list"></div>
+          <div class="rail-footer"><span class="mini-note">Kéo thứ tự chưa hỗ trợ</span><span class="duration-total" id="duration-total">00:00</span></div>
+        </aside>
+
+        <section class="preview-column" aria-label="Khu vực xem trước">
+          <div class="preview-toolbar"><div class="preview-label"><span class="rec-dot"></span><span id="preview-scene-label">XEM TRƯỚC</span></div><label class="format-control">TỈ LỆ <select id="format-select" aria-label="Chọn tỉ lệ khung hình"><option value="portrait">9:16 Dọc</option><option value="square">1:1 Vuông</option><option value="landscape">16:9 Ngang</option></select></label></div>
+          <div class="preview-stage"><div class="preview-frame ratio-portrait" id="preview-frame" aria-label="Khung xem trước video"><div class="preview-art art-1" id="preview-art"><div class="preview-orbit orbit-one"></div><div class="preview-orbit orbit-two"></div><div class="preview-sun"></div><div class="preview-copy"><span id="preview-kicker">KHOẢNH KHẮC CỦA BẠN</span><strong id="preview-title">Một câu chuyện<br>đang chờ kể</strong><small id="preview-caption">Thêm hình ảnh của bạn để bắt đầu</small></div><div class="media-layer" id="media-layer"></div><span class="preview-counter" id="preview-counter">01 / 04</span></div></div></div>
+          <div class="preview-controls"><button class="play-button" id="play-button" type="button" aria-label="Phát xem trước" disabled>▶</button><div class="play-progress"><div class="progress-track"><span id="preview-progress"></span></div><div class="time-row"><span id="current-time">00:00</span><span id="total-time">00:00</span></div></div><button class="sound-button" id="sound-toggle" type="button" aria-pressed="false" title="Bật hoặc tắt nhạc nền">♫</button></div>
+          <div class="local-note"><span aria-hidden="true">◈</span> Ảnh và video chỉ được xử lý trên thiết bị này.</div>
+        </section>
+
+        <aside class="inspector panel" aria-label="Chỉnh sửa cảnh">
+          <div class="panel-heading"><div><span class="overline">CHỈNH SỬA</span><h3 id="inspector-title">Cảnh 01</h3></div><button class="icon-button delete-scene" id="delete-scene" type="button" title="Xóa cảnh" aria-label="Xóa cảnh">⌫</button></div>
+          <div class="inspector-body">
+            <div class="field"><label for="scene-title">Tiêu đề trên video</label><input id="scene-title" maxlength="70" placeholder="Nhập tiêu đề"></div>
+            <div class="field"><label for="scene-caption">Dòng mô tả</label><textarea id="scene-caption" rows="3" maxlength="140" placeholder="Viết một câu ngắn"></textarea></div>
+            <div class="field"><div class="field-label-row"><label for="scene-duration">Thời lượng cảnh</label><output id="duration-output" for="scene-duration">3 giây</output></div><input id="scene-duration" type="range" min="2" max="8" value="3"></div>
+            <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button></div>
+            <div class="field music-field"><div class="field-label-row"><span class="field-label">Nhạc nền tùy chọn</span><button class="text-button compact" id="clear-audio" type="button">Gỡ</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label><small class="hint">Tệp âm thanh bạn chọn chỉ dùng cục bộ. Âm thanh gốc trong video nguồn không được trộn vào bản xuất.</small></div>
+          </div>
+          <div class="inspector-footer"><span class="local-lock">⌑ &nbsp;CHỈ LƯU TRÊN MÁY</span><span id="edit-state">Đã lưu</span></div>
+        </aside>
+      </div>
+      <div class="export-dock"><div><strong>Sẵn sàng cho bản dựng?</strong><span id="export-hint">Video sẽ được dựng ngay trong trình duyệt dưới dạng WebM.</span></div><button class="button button-export" id="export-main" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button></div>
+      <div class="status-message" id="status-message" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+  <footer class="footer"><span>KHUÔN VIDEO <span class="footer-dot">●</span> STUDIO BẢN DÙNG THỬ</span><span>Không tải tệp lên máy chủ · Không cần tài khoản</span></footer>
+</body>
+</html>

@@ -1,0 +1,76 @@
+.game-library {
+  padding-top: 22px;
+  padding-bottom: 62px;
+  scroll-margin-top: 85px;
+}
+
+.game-library-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+}
+
+.game-library-heading h2 {
+  margin: 7px 0 4px;
+  font: 600 clamp(26px, 3vw, 36px)/1.1 var(--display);
+  letter-spacing: -.045em;
+}
+
+.game-library-heading p,
+.game-empty-state p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.coming-soon-tag {
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 118, 111, .25);
+  border-radius: 5px;
+  padding: 6px 9px;
+  color: #ffaaa4;
+  background: rgba(255, 118, 111, .08);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .11em;
+}
+
+.game-template-grid { display: grid; grid-template-columns: minmax(260px, 460px); margin-top: 16px; }
+.game-template-grid .game-feature-card { grid-row: auto; min-height: 244px; border-color: rgba(83, 203, 255, .25); }
+.game-template-grid .game-feature-card:hover,
+.game-template-grid .game-feature-card:focus-visible { border-color: rgba(83, 203, 255, .8); box-shadow: 0 15px 42px rgba(12, 141, 255, .2); }
+.visual-lienquan { background: radial-gradient(ellipse at 76% 19%, rgba(31, 151, 255, .45), transparent 36%), linear-gradient(145deg, #080c22, #10143b 50%, #080b18); }
+.visual-lienquan:after { content: "LIÊN QUÂN"; position: absolute; left: 7%; top: 14%; color: rgba(166, 224, 255, .15); font: 700 clamp(30px, 6vw, 66px)/1 var(--display); letter-spacing: .08em; }
+.visual-lienquan .shape-a { width: 180px; height: 230px; top: -15px; right: 15%; border: 1px solid rgba(36, 194, 255, .6); border-radius: 52% 48% 44% 56%; transform: rotate(35deg); box-shadow: inset 0 0 35px rgba(52, 112, 255, .32), 0 0 35px rgba(31, 177, 255, .25); }
+.visual-lienquan .shape-b { width: 160px; height: 160px; right: 19%; bottom: 6%; border-radius: 50%; background: radial-gradient(circle, rgba(53, 201, 255, .72), rgba(80, 76, 255, .2) 40%, transparent 72%); filter: blur(4px); }
+.visual-lienquan .shape-c { width: 2px; height: 90%; top: 5%; left: 17%; background: linear-gradient(transparent, #33d4ff, transparent); transform: rotate(28deg); box-shadow: 65px 60px 0 rgba(95, 102, 255, .75), 130px -10px 0 rgba(30, 220, 255, .55); }
+.art-game { background: radial-gradient(ellipse at 50% 37%, rgba(20, 135, 255, .35), transparent 38%), linear-gradient(155deg, #070b1e, #101038 53%, #080b18); }
+.art-game:before { background: radial-gradient(circle at 50% 40%, rgba(20, 171, 255, .45), rgba(89, 75, 255, .1) 52%, transparent 69%); }
+.art-game .preview-orbit { border-color: rgba(44, 205, 255, .38); box-shadow: 0 0 15px rgba(36, 161, 255, .17); }
+.art-game .orbit-two { border-color: rgba(133, 93, 255, .34); }
+.art-game .preview-sun { background: radial-gradient(circle at 40% 35%, #c9fbff, #38bfff 34%, #665bff 68%, transparent 74%); filter: drop-shadow(0 0 28px rgba(31, 174, 255, .65)); }
+.art-game .preview-copy span { color: #80edff; }
+.game-template-grid .template-info { background: linear-gradient(transparent, rgba(5, 8, 20, .95) 44%); }
+.art-game.game-intro-beat .preview-sun { animation: arena-emblem 2.1s cubic-bezier(.2,.72,.25,1) infinite; }
+.art-game.game-combat-beat .preview-sun { animation: arena-strike 1.35s ease-in-out infinite; }
+.art-game.game-intro-beat .preview-orbit { animation: arena-spin 9s linear infinite; }
+@keyframes arena-emblem { 0%,100% { transform: scale(.9) rotate(-7deg); filter: drop-shadow(0 0 18px rgba(31,174,255,.45)); } 50% { transform: scale(1.08) rotate(5deg); filter: drop-shadow(0 0 36px rgba(31,214,255,.8)); } }
+@keyframes arena-strike { 0%,100% { transform: scale(.93); } 42% { transform: scale(1.13); } 48% { opacity: .65; } 54% { opacity: 1; } }
+@keyframes arena-spin { to { transform: rotate(329deg); } }
+
+@media (max-width: 700px) {
+  .game-library { padding-top: 14px; padding-bottom: 40px; }
+  .game-library-heading { align-items: start; }
+  .game-library-heading p { max-width: 28ch; }
+  .game-template-grid { grid-template-columns: 1fr; }
+  .game-template-grid .game-feature-card { min-height: 210px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-game.game-intro-beat .preview-sun,
+  .art-game.game-combat-beat .preview-sun,
+  .art-game.game-intro-beat .preview-orbit { animation-duration: 12s; }
+}
