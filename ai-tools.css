@@ -51,6 +51,7 @@
 .ai-helper-toggle[aria-expanded="true"] .ai-helper-chevron{transform:rotate(180deg)}
 .ai-helper-panel{margin-top:10px;padding:15px;border:1px solid rgba(255,255,255,.09);border-radius:7px;background:rgba(15,14,22,.75);animation:ai-reveal .2s ease both}
 .ai-helper-panel[hidden],.ai-template-preview[hidden],.ai-inline-status[hidden]{display:none}
+.ai-template-maker[hidden],.ai-helper-toggle[hidden]{display:none!important}
 .ai-helper-topline{display:flex;align-items:start;justify-content:space-between;gap:12px;margin-bottom:13px}
 .ai-helper-topline h4{margin:4px 0 0;color:#efebf3;font:600 17px/1.2 var(--display)}
 .ai-helper-state{display:flex;align-items:center;justify-content:flex-end;gap:7px;max-width:190px;color:#a29dad;font-size:10px;line-height:1.4;text-align:right}

@@ -243,6 +243,10 @@ module.exports = async function handler(req, res) {
     return reply(res, 405, { error: 'Chỉ hỗ trợ POST.' });
   }
 
+  if (process.env.AI_FEATURES_ENABLED !== 'true') {
+    return reply(res, 503, { error: 'Các tính năng AI đang tạm tắt.' });
+  }
+
   const body = getRequestBody(req);
   if (!body || Buffer.byteLength(JSON.stringify(body), 'utf8') > 24000) {
     return reply(res, 413, { error: 'Yêu cầu quá lớn hoặc không hợp lệ.' });

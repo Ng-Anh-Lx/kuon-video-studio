@@ -48,9 +48,9 @@ Sau đó đăng nhập lại. Tài khoản admin sẽ vào `admin.html`; các t�
 
 ## Công cụ AI
 
-Trang quản trị có AI tạo khuôn edit từ mô tả; người quản trị xem lại và lưu thành bản nháp trước khi xuất bản. Phòng dựng có trợ lý gợi ý cách dựng và sửa chữ cho cảnh đang chọn. Cả hai yêu cầu đăng nhập; tính năng tạo khuôn chỉ dành cho admin. Mỗi tài khoản có tối đa 20 yêu cầu AI mỗi ngày theo UTC.
+Các giao diện AI hiện được ẩn và endpoint bị tắt mặc định. Khi muốn dùng lại, bỏ thuộc tính `hidden` khỏi khu vực AI trong `admin.html` và nút trợ lý trong `index.html`, rồi đặt `AI_FEATURES_ENABLED=true` trong Vercel. Trang quản trị có AI tạo khuôn edit từ mô tả; người quản trị xem lại và lưu thành bản nháp trước khi xuất bản. Phòng dựng có trợ lý gợi ý cách dựng và sửa chữ cho cảnh đang chọn. Cả hai yêu cầu đăng nhập; tính năng tạo khuôn chỉ dành cho admin. Mỗi tài khoản có tối đa 20 yêu cầu AI mỗi ngày theo UTC.
 
-Để bật AI, chạy `supabase/ai-features.sql` trong Supabase SQL Editor sau `supabase/admin-features.sql`. Trong Vercel Project Settings → Environment Variables, thêm `OPENAI_API_KEY` cho Production (và Preview/Development nếu cần). Có thể đặt `OPENAI_MODEL`; mặc định là `gpt-6-luna`. API key chỉ được đọc trong function phía máy chủ tại `api/ai.js`; không đưa key vào JavaScript phía trình duyệt, GitHub hay chat. Cần dùng API key của OpenAI Platform; phí API được tính riêng theo mức sử dụng và khác với gói ChatGPT.
+Để bật AI, chạy `supabase/ai-features.sql` trong Supabase SQL Editor sau `supabase/admin-features.sql`. Trong Vercel Project Settings → Environment Variables, thêm `OPENAI_API_KEY` cho Production (và Preview/Development nếu cần). Có thể đặt `OPENAI_MODEL`; mặc định là `gpt-6-luna`. API key chỉ được đọc trong function phía máy chủ tại `api/ai.js`; không đưa key vào JavaScript phía trình duyệt, GitHub hay chat. Cần dùng API key của OpenAI Platform; phí API được tính riêng theo mức sử dụng và khác với gói ChatGPT. Chỉ bật `AI_FEATURES_ENABLED=true` khi muốn cho phép endpoint gửi yêu cầu và phát sinh phí API.
 
 Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. Máy chủ tĩnh `python -m http.server` chỉ phục vụ tệp giao diện, nên endpoint AI sẽ không hoạt động khi dùng cách đó. Nội dung prompt và chat được gửi tới OpenAI để tạo phản hồi; endpoint yêu cầu không lưu phản hồi hội thoại.
 
