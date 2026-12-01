@@ -85,6 +85,7 @@
     'welcome1', 'admin123', 'iloveyou', 'abc123', '12345678',
     '11111111', '00000000'
   ]);
+  const resetRequestCooldownKey = 'kuon-video-studio:password-reset-cooldown-until';
 
   function showNotice(message, state = 'info') {
     notice.textContent = message;
@@ -292,17 +293,54 @@
       : 'Gửi liên kết <span aria-hidden="true">→</span>';
   }
 
-  function startResetRequestCooldown(seconds) {
+  function readResetRequestCooldown() {
+    try {
+      const expiresAt = Number(window.sessionStorage.getItem(resetRequestCooldownKey));
+      if (Number.isFinite(expiresAt) && expiresAt > Date.now()) return expiresAt;
+      window.sessionStorage.removeItem(resetRequestCooldownKey);
+    } catch (error) {
+      console.warn('Không thể đọc giới hạn gửi yêu cầu khôi phục trong phiên trình duyệt.', error);
+    }
+    return 0;
+  }
+
+  function clearStoredResetRequestCooldown() {
+    try {
+      window.sessionStorage.removeItem(resetRequestCooldownKey);
+    } catch (error) {
+      console.warn('Không thể xóa giới hạn gửi yêu cầu khôi phục trong phiên trình duyệt.', error);
+    }
+  }
+
+  function scheduleResetRequestCooldown() {
     window.clearInterval(resetRequestCooldownTimer);
-    resetRequestCooldown = Date.now() + seconds * 1000;
+    if (resetRequestCooldown <= Date.now()) {
+      resetRequestCooldown = 0;
+      clearStoredResetRequestCooldown();
+      updateResetRequestControls();
+      return;
+    }
+
     updateResetRequestControls();
     resetRequestCooldownTimer = window.setInterval(() => {
-      updateResetRequestControls();
       if (resetRequestCooldown <= Date.now()) {
         window.clearInterval(resetRequestCooldownTimer);
         resetRequestCooldownTimer = undefined;
+        resetRequestCooldown = 0;
+        clearStoredResetRequestCooldown();
       }
+      updateResetRequestControls();
     }, 1000);
+  }
+
+  function startResetRequestCooldown(seconds) {
+    resetRequestCooldown = Date.now() + seconds * 1000;
+    try {
+      window.sessionStorage.setItem(resetRequestCooldownKey, String(resetRequestCooldown));
+    } catch (error) {
+      console.warn('Không thể lưu giới hạn gửi yêu cầu khôi phục trong phiên trình duyệt.', error);
+    }
+    scheduleResetRequestCooldown();
   }
 
   function resetEmailAction() {
@@ -924,6 +962,8 @@
     if (event.target === password) updatePasswordStrength();
   });
 
+  resetRequestCooldown = readResetRequestCooldown();
+  scheduleResetRequestCooldown();
   setMode(isPasswordRecovery ? 'reset' : 'signin');
   initializeCaptcha();
   if (client) {
