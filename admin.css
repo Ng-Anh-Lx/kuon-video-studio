@@ -8,6 +8,19 @@
 .admin-gate{width:min(100%,510px);margin:7vh auto 0;padding:30px 34px}
 .admin-gate h1{font:600 clamp(34px,4vw,48px)/1.04 var(--display);letter-spacing:-.055em;margin:22px 0 12px}
 .admin-gate h1 span,.admin-heading h1 span{color:var(--mint)}
+.admin-mfa-panel{display:grid;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid rgba(255,255,255,.09)}
+.admin-mfa-panel h2{margin:0;color:#f3eff7;font:600 19px/1.2 var(--display)}
+.admin-mfa-panel>p{margin:0;color:#aaa5b7;font-size:11px;line-height:1.6}
+.admin-mfa-enrollment{display:grid;justify-items:center;gap:12px;padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(12,11,17,.32)}
+.admin-mfa-enrollment img{width:min(100%,220px);aspect-ratio:1;border-radius:6px;background:#fff;padding:8px}
+.admin-mfa-enrollment details{width:100%;color:#bbb5c4;font-size:10px;line-height:1.6}
+.admin-mfa-enrollment summary{cursor:pointer;color:#c9c2d2}
+.admin-mfa-enrollment code{display:block;margin-top:6px;padding:9px;overflow-wrap:anywhere;border:1px solid rgba(255,255,255,.09);border-radius:5px;color:#e5e0eb;background:#14121c;font-size:11px;letter-spacing:.08em}
+.admin-mfa-factor-field{margin-top:2px}
+.admin-mfa-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+.admin-mfa-form input{font-variant-numeric:tabular-nums;letter-spacing:.2em}
+.admin-mfa-form button{min-height:36px}
+.admin-mfa-panel[hidden],.admin-mfa-enrollment[hidden],.admin-mfa-panel [hidden]{display:none}
 .admin-return{display:inline-block;margin-top:22px;color:#a9dcd7;font-size:11px;text-decoration:none}
 .admin-return:hover{text-decoration:underline}
 .admin-dashboard{animation:admin-enter .45s ease both}
@@ -155,3 +168,4 @@
 @media(max-width:850px){.admin-main{padding:38px 22px 48px}.template-row{grid-template-columns:minmax(190px,1fr) minmax(90px,.45fr) auto;gap:12px}.template-row>.template-meta:nth-child(2){display:none}.scene-edit-fields{grid-template-columns:1fr 1.2fr}.scene-edit-field.duration-field{grid-column:1/-1}.scene-edit-field.duration-field input{max-width:120px}}
 @media(max-width:600px){.admin-topbar{height:62px;padding:0 14px}.admin-topbar-actions{gap:10px}.admin-topbar-actions .account-back{font-size:9px;gap:5px}.admin-signout{padding:7px 8px;font-size:9px}.admin-main{padding:30px 15px 42px}.admin-heading{display:grid;align-items:start;gap:17px;padding-bottom:22px}.admin-heading h1{font-size:42px;margin-top:12px}.admin-identity{justify-items:start;gap:7px}.admin-identity strong{text-align:left}.admin-tabs{margin-top:17px;gap:0}.admin-tab{flex:1;justify-content:center;gap:6px;padding:12px 7px;font-size:10px}.admin-tab-index{display:none}.admin-tab:after{left:7px;right:7px}.admin-panel{padding-top:23px}.admin-section-heading{align-items:start;gap:12px}.admin-section-heading h2{font-size:22px}.admin-section-heading p{max-width:280px;font-size:10px}.admin-section-heading>.admin-primary,.admin-section-heading>.admin-secondary{min-height:34px;padding:8px;font-size:9px;white-space:nowrap}.template-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:11px}.template-primary-info{grid-column:1;grid-row:1}.template-row>.template-category{grid-column:1;grid-row:2;margin-left:50px}.template-row>.template-meta{grid-column:1;grid-row:3;display:flex;align-items:center;gap:7px;margin-left:50px}.template-row>.template-meta small{display:none}.template-row>.template-status{grid-column:2;grid-row:1;justify-self:end}.template-actions{grid-column:2;grid-row:2/4;flex-direction:column;align-items:stretch}.admin-small-action{text-align:center}.template-editor{padding:16px 13px 13px;margin-top:17px}.template-fields{grid-template-columns:1fr;gap:11px;padding:14px 0 17px}.field-wide,.admin-publish-toggle{grid-column:auto}.scene-edit-fields{grid-template-columns:1fr}.scene-edit-field.duration-field{grid-column:auto}.scene-edit-field.duration-field input{max-width:100%}.template-editor-footer{align-items:end}.editor-help{max-width:145px}.user-table-wrap{margin:0 -1px}.admin-gate{padding:24px 21px;margin-top:4vh}.admin-gate h1{font-size:35px}}
 @media(prefers-reduced-motion:reduce){.admin-dashboard,.template-row{animation:none}.loading-orbit{animation-duration:2.5s}.admin-primary,.admin-secondary,.admin-tab,.template-row{transition:none}}
+.admin-page :is(a,button,select,input:not([type=checkbox]),textarea):focus-visible{outline:2px solid var(--mint);outline-offset:3px}

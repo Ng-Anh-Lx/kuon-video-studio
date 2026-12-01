@@ -7,7 +7,7 @@ alter table public.profiles drop constraint if exists profiles_role_valid;
 alter table public.profiles
   add constraint profiles_role_valid check (role in ('user', 'admin'));
 
--- Seed role check used by both RLS policies and the admin-only RPCs.
+-- Admin access requires both an AAL2 session and a verified TOTP factor.
 create or replace function public.is_current_user_admin()
 returns boolean
 language sql
@@ -20,6 +20,15 @@ as $$
     from public.profiles
     where id = (select auth.uid())
       and role = 'admin'
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+  and (select auth.jwt() -> 'amr' -> 0 ->> 'method') = 'totp'
+  and exists (
+    select 1
+    from auth.mfa_factors
+    where user_id = (select auth.uid())
+      and factor_type = 'totp'
+      and status = 'verified'
   );
 $$;
 

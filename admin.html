@@ -40,6 +40,32 @@
       </div>
       <h1 id="gate-title">Khu vực <span>quản trị.</span></h1>
       <p class="account-intro" id="admin-intro">Đang kiểm tra phiên đăng nhập và quyền quản trị…</p>
+      <section class="admin-mfa-panel" id="admin-mfa-panel" aria-labelledby="admin-mfa-title" hidden>
+        <h2 id="admin-mfa-title">Xác thực hai bước</h2>
+        <p id="admin-mfa-description"></p>
+        <div class="admin-mfa-enrollment" id="admin-mfa-enrollment" hidden>
+          <img id="admin-mfa-qr" alt="Mã QR để thêm Khuôn Video Studio vào ứng dụng xác thực">
+          <details>
+            <summary>Không quét được mã QR?</summary>
+            <p>Nhập khóa thiết lập này vào ứng dụng xác thực:</p>
+            <code id="admin-mfa-secret"></code>
+          </details>
+        </div>
+        <div class="admin-field admin-mfa-factor-field" id="admin-mfa-factor-field" hidden>
+          <label for="admin-mfa-factor">Ứng dụng xác thực</label>
+          <select id="admin-mfa-factor"></select>
+        </div>
+        <form class="admin-mfa-form" id="admin-mfa-form" hidden>
+          <div class="admin-field">
+            <label for="admin-mfa-code">Mã xác thực 6 chữ số</label>
+            <input id="admin-mfa-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          </div>
+          <button class="admin-primary" id="admin-mfa-submit" type="submit">Xác minh</button>
+        </form>
+        <button class="admin-primary" id="admin-mfa-action" type="button" hidden>Thiết lập TOTP</button>
+        <button class="admin-secondary" id="admin-mfa-signout" type="button">Đăng xuất</button>
+        <div class="admin-inline-status" id="admin-mfa-status" role="status" aria-live="polite" hidden></div>
+      </section>
       <div class="account-notice" id="admin-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
       <a class="admin-return is-hidden" id="admin-return" href="account.html">Đến trang đăng nhập</a>
     </section>
