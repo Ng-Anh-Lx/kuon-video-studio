@@ -9,12 +9,44 @@ create table if not exists public.projects (
   format text not null default 'portrait',
   scenes jsonb not null default '[]'::jsonb,
   audio_path text,
+  audio_size_bytes integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 -- Safe to rerun on projects tables created before template snapshots were added.
 alter table public.projects add column if not exists template_snapshot jsonb;
+alter table public.projects add column if not exists audio_size_bytes integer not null default 0;
+
+create table if not exists public.project_revisions (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.projects(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  snapshot jsonb not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists project_revisions_project_created_idx
+  on public.project_revisions(project_id, created_at desc);
+
+alter table public.project_revisions enable row level security;
+revoke all on table public.project_revisions from anon, authenticated;
+grant select, insert, delete on table public.project_revisions to authenticated;
+
+drop policy if exists "Users manage their own project revisions" on public.project_revisions;
+create policy "Users manage their own project revisions"
+  on public.project_revisions
+  for all
+  to authenticated
+  using (auth.uid() = project_revisions.user_id)
+  with check (
+    auth.uid() = project_revisions.user_id
+    and exists (
+      select 1 from public.projects as project
+      where project.id = project_revisions.project_id
+        and project.user_id = auth.uid()
+    )
+  );
 
 -- Preserve the current template definition for existing projects when it is still available.
 update public.projects as project
@@ -44,9 +76,9 @@ create policy "Users manage their own projects"
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
-insert into storage.buckets (id, name, public)
-values ('project-media', 'project-media', false)
-on conflict (id) do update set public = false;
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('project-media', 'project-media', false, 104857600)
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit;
 
 drop policy if exists "Users upload project media" on storage.objects;
 create policy "Users upload project media"

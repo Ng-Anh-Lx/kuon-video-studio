@@ -19,7 +19,9 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Tệp không được tải lên máy chủ.
-- Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder; media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ.
+- Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder; media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, font, tỷ lệ, crop và độ mờ dùng chung các thông số giữa xem trước và xuất.
+- Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang.
+- Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.
 - Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.
 - Admin quản lý khuôn được xuất bản và phân quyền tài khoản qua Supabase.
@@ -59,16 +61,16 @@ Các giao diện AI hiện được ẩn và endpoint bị tắt mặc định. 
 
 Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. Máy chủ tĩnh `python -m http.server` chỉ phục vụ tệp giao diện, nên endpoint AI sẽ không hoạt động khi dùng cách đó. Nội dung prompt và chat được gửi tới OpenAI để tạo phản hồi; endpoint yêu cầu không lưu phản hồi hội thoại.
 
-Để lưu dự án và media trực tuyến, chạy thêm `supabase/projects.sql` trong SQL Editor. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản.
+Để lưu dự án và media trực tuyến, chạy `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB ở phía trình duyệt và giữ tối đa 10 phiên bản dự án; SQL giới hạn từng object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế giới hạn quota thực thi phía máy chủ.
 
 ### Thư viện và dự án đã lưu
 
 Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ trình duyệt. Khi chưa có bản cache, ứng dụng dùng các khuôn dựng sẵn; nếu Supabase tạm thời không truy cập được, khuôn đã lưu vẫn dùng được. Cache chỉ có trên thiết bị/trình duyệt đó.
 
-Để dự án trực tuyến giữ nguyên thiết kế khuôn khi khuôn bị gỡ xuất bản hoặc xóa, chạy lại `supabase/projects.sql` sau `supabase/setup.sql` và `supabase/admin-features.sql`. Migration bổ sung `template_snapshot` và tự sao chép dữ liệu cho dự án cũ nếu khuôn tương ứng vẫn còn trong `public.templates`. Với dự án cũ đã mất khuôn, ứng dụng vẫn mở các cảnh đã lưu bằng giao diện dự phòng.
+Để dự án trực tuyến giữ nguyên thiết kế khuôn khi khuôn bị gỡ xuất bản hoặc xóa, chạy `supabase/projects.sql` sau `supabase/setup.sql` và `supabase/admin-features.sql`. Migration bổ sung `template_snapshot`, dung lượng audio, bảng lịch sử có RLS và tự sao chép dữ liệu khuôn cho dự án cũ nếu khuôn tương ứng vẫn còn trong `public.templates`. Với dự án cũ đã mất khuôn, ứng dụng vẫn mở các cảnh đã lưu bằng giao diện dự phòng. Trang admin hỗ trợ xem trước khuôn, nhân bản khuôn, cảnh báo thay đổi chưa lưu và xác nhận xóa.
 
 ## Giới hạn
 
 Xuất video phụ thuộc hỗ trợ Canvas capture stream, MediaRecorder và Web Audio của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh nguồn và nhạc nền được trộn khi trình duyệt hỗ trợ; ứng dụng sẽ báo nếu không thể đọc hoặc trộn media của một cảnh.
 
-Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Ứng dụng chưa hỗ trợ xuất MP4.
+Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Xem trước dùng DOM/CSS, còn xuất dùng Canvas; các thông số dựng chung giúp giảm khác biệt nhưng không đảm bảo hai luồng giống hệt nhau. Ứng dụng chưa hỗ trợ xuất MP4.

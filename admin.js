@@ -30,6 +30,7 @@
   let users = [];
   let sceneDrafts = [];
   let editorBusy = false;
+  let templateBaseline = '';
 
   function make(tag, className = '', text = '') {
     const node = document.createElement(tag);
@@ -117,6 +118,10 @@
       edit.type = 'button';
       edit.dataset.action = 'edit';
       edit.dataset.id = template.id;
+      const duplicate = make('button', 'admin-small-action', 'Nhân bản');
+      duplicate.type = 'button';
+      duplicate.dataset.action = 'duplicate';
+      duplicate.dataset.id = template.id;
       const publish = make('button', 'admin-small-action', template.is_published ? 'Ẩn khuôn' : 'Xuất bản');
       publish.type = 'button';
       publish.dataset.action = 'publish';
@@ -125,7 +130,7 @@
       remove.type = 'button';
       remove.dataset.action = 'delete';
       remove.dataset.id = template.id;
-      actions.append(edit, publish, remove);
+      actions.append(edit, duplicate, publish, remove);
 
       row.append(primary, scenes, category, status, actions);
       templateList.append(row);
@@ -199,6 +204,7 @@
       card.append(header, fields);
       sceneList.append(card);
     });
+    renderTemplatePreviewOptions();
   }
 
   function resetTemplateForm() {
@@ -214,23 +220,75 @@
     $('#save-template').disabled = false;
     sceneDrafts = [];
     sceneList.replaceChildren();
+    templateBaseline = '';
   }
 
-  function openTemplateForm(template = null) {
+  function templateFormSnapshot() {
+    return JSON.stringify({
+      name: $('#template-name').value.trim(),
+      tag: $('#template-tag').value.trim(),
+      description: $('#template-description').value.trim(),
+      category: $('#template-category').value,
+      visual: $('#template-visual').value,
+      art: $('#template-art').value,
+      published: $('#template-published').checked,
+      scenes: readSceneDrafts()
+    });
+  }
+
+  function templateFormIsDirty() {
+    return !templateForm.classList.contains('is-hidden') && templateBaseline !== templateFormSnapshot();
+  }
+
+  function closeTemplateForm() {
+    if (templateFormIsDirty() && !window.confirm('Bạn có thay đổi chưa lưu. Đóng biểu mẫu và bỏ các thay đổi này?')) return;
+    resetTemplateForm();
+  }
+
+  function updateTemplatePreview() {
+    if (!sceneDrafts.length) return;
+    const selected = Math.max(0, Math.min(sceneDrafts.length - 1, Number($('#template-preview-scene').value) || 0));
+    const scene = sceneDrafts[selected];
+    const previewArt = $('#template-preview-art');
+    const category = $('#template-category').value;
+    previewArt.className = `preview-art ${$('#template-art').value}`;
+    $('#template-preview-kicker').textContent = scene.kicker;
+    $('#template-preview-title').textContent = scene.title;
+    $('#template-preview-caption').textContent = scene.caption;
+    $('#template-preview-counter').textContent = `${String(selected + 1).padStart(2, '0')} / ${String(sceneDrafts.length).padStart(2, '0')}`;
+    previewArt.dataset.category = category;
+    const option = $('#template-preview-scene').selectedOptions[0];
+    if (option) option.textContent = `Cảnh ${String(selected + 1).padStart(2, '0')} · ${scene.title || 'Chưa đặt tên'}`;
+  }
+
+  function renderTemplatePreviewOptions() {
+    const selector = $('#template-preview-scene');
+    const selected = Math.min(Number(selector.value) || 0, Math.max(0, sceneDrafts.length - 1));
+    selector.replaceChildren(...sceneDrafts.map((scene, index) => {
+      const option = make('option', '', `Cảnh ${String(index + 1).padStart(2, '0')} · ${scene.title || 'Chưa đặt tên'}`);
+      option.value = String(index);
+      return option;
+    }));
+    selector.value = String(selected);
+    updateTemplatePreview();
+  }
+
+  function openTemplateForm(template = null, duplicate = false) {
+    if (templateFormIsDirty() && !window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi để mở biểu mẫu khác?')) return;
     resetTemplateForm();
     templateForm.classList.remove('is-hidden');
     $('#new-template').disabled = true;
     if (template) {
-      $('#editor-mode').textContent = 'CHỈNH SỬA KHUÔN';
-      $('#editor-title').textContent = `Chỉnh sửa ${template.name || 'khuôn video'}`;
-      $('#template-id').value = template.id;
-      $('#template-name').value = template.name || '';
+      $('#editor-mode').textContent = duplicate ? 'NHÂN BẢN KHUÔN' : 'CHỈNH SỬA KHUÔN';
+      $('#editor-title').textContent = `${duplicate ? 'Nhân bản' : 'Chỉnh sửa'} ${template.name || 'khuôn video'}`;
+      $('#template-id').value = duplicate ? '' : template.id;
+      $('#template-name').value = duplicate ? `${template.name || 'Khuôn video'} (bản sao)`.slice(0, 70) : template.name || '';
       $('#template-tag').value = template.tag || '';
       $('#template-description').value = template.description || '';
       $('#template-category').value = template.category || 'studio';
       $('#template-visual').value = template.visual || 'visual-birthday';
       $('#template-art').value = template.art || 'art-1';
-      $('#template-published').checked = Boolean(template.is_published);
+      $('#template-published').checked = duplicate ? false : Boolean(template.is_published);
       sceneDrafts = template.scenes.length ? template.scenes.map(normalizeScene) : [{ kicker: '', title: '', caption: '', duration: 3 }];
     } else {
       $('#editor-mode').textContent = 'KHUÔN MỚI';
@@ -238,6 +296,7 @@
       sceneDrafts = [{ kicker: 'KHOẢNH KHẮC CỦA BẠN', title: 'Một câu chuyện mới', caption: 'Viết một dòng ngắn cho cảnh này.', duration: 3 }];
     }
     renderSceneDrafts();
+    templateBaseline = templateFormSnapshot();
     templateForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('#template-name').focus({ preventScroll: true });
     showPanelStatus(templateStatus, '');
@@ -245,6 +304,7 @@
 
   function openAiTemplateDraft(template) {
     if (!template || !Array.isArray(template.scenes)) return;
+    if (templateFormIsDirty() && !window.confirm('Bạn có thay đổi chưa lưu. Bỏ thay đổi để mở bản nháp AI?')) return;
     resetTemplateForm();
     templateForm.classList.remove('is-hidden');
     $('#new-template').disabled = true;
@@ -265,6 +325,7 @@
     sceneDrafts = template.scenes.slice(0, 12).map(normalizeScene);
     if (!sceneDrafts.length) sceneDrafts = [{ kicker: '', title: '', caption: '', duration: 3 }];
     renderSceneDrafts();
+    templateBaseline = templateFormSnapshot();
     templateForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
     $('#template-name').focus({ preventScroll: true });
     showPanelStatus(templateStatus, 'AI đã tạo bản nháp chưa xuất bản. Hãy kiểm tra từng cảnh trước khi lưu.', 'success');
@@ -289,7 +350,16 @@
     }
 
     const scenes = readSceneDrafts();
-    if (!scenes.length || scenes.length > 12 || scenes.some((scene) => !scene.title || !Number.isFinite(scene.duration) || scene.duration < 2 || scene.duration > 8)) {
+    const name = nameInput.value.trim();
+    const tag = $('#template-tag').value.trim();
+    const description = $('#template-description').value.trim();
+    if (name.length > 70 || tag.length > 40 || description.length > 180) {
+      showPanelStatus(templateStatus, 'Tên, nhãn hoặc mô tả khuôn vượt quá giới hạn cho phép.', 'error');
+      return;
+    }
+    if (!scenes.length || scenes.length > 12 || scenes.some((scene) =>
+      !scene.title || scene.title.length > 70 || scene.kicker.length > 60 || scene.caption.length > 140 ||
+      !Number.isInteger(scene.duration) || scene.duration < 2 || scene.duration > 8)) {
       showPanelStatus(templateStatus, 'Mỗi khuôn cần từ 1 đến 12 cảnh. Hãy thêm tiêu đề và đặt thời lượng mỗi cảnh từ 2 đến 8 giây.', 'error');
       return;
     }
@@ -304,9 +374,9 @@
 
     const record = {
       id,
-      name: nameInput.value.trim(),
-      tag: $('#template-tag').value.trim() || 'KHUÔN MỚI',
-      description: $('#template-description').value.trim(),
+      name,
+      tag: tag || 'KHUÔN MỚI',
+      description,
       category: $('#template-category').value,
       visual: $('#template-visual').value,
       art: $('#template-art').value,
@@ -364,6 +434,7 @@
     button.disabled = true;
     try {
       if (button.dataset.action === 'edit') openTemplateForm(template);
+      else if (button.dataset.action === 'duplicate') openTemplateForm(template, true);
       else if (button.dataset.action === 'publish') {
         await updateTemplate(template, { is_published: !template.is_published }, template.is_published ? 'Khuôn đã được ẩn khỏi studio.' : 'Khuôn đã được xuất bản trong studio.');
       } else if (button.dataset.action === 'delete') await removeTemplate(template);
@@ -528,8 +599,19 @@
     await loadTemplates();
     setupTabs();
     $('#new-template').addEventListener('click', () => openTemplateForm());
-    $('#cancel-template').addEventListener('click', resetTemplateForm);
-    $('#cancel-template-footer').addEventListener('click', resetTemplateForm);
+    $('#cancel-template').addEventListener('click', closeTemplateForm);
+    $('#cancel-template-footer').addEventListener('click', closeTemplateForm);
+    $('#template-preview-scene').addEventListener('change', updateTemplatePreview);
+    templateForm.addEventListener('input', () => {
+      sceneDrafts = readSceneDrafts();
+      updateTemplatePreview();
+    });
+    templateForm.addEventListener('change', updateTemplatePreview);
+    window.addEventListener('beforeunload', (event) => {
+      if (!templateFormIsDirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
     $('#add-template-scene').addEventListener('click', () => {
       if (sceneDrafts.length >= 12) {
         showPanelStatus(templateStatus, 'Một khuôn không thể có quá 12 cảnh.', 'error');
