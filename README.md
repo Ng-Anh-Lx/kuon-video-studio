@@ -18,8 +18,8 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
-- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, các tệp sẽ được tải lên Supabase Storage.
-- Xem trước theo dòng thời gian dùng cùng hàm dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, font, tỷ lệ, crop, hiệu ứng và độ mờ được dùng chung giữa xem trước và xuất.
+- Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, ảnh, video và nhạc sẽ được tải lên Supabase Storage.
+- Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, crop, điểm lấy nét, thu phóng và hiệu ứng được dùng chung giữa xem trước và xuất.
 - Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
 - Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; cảnh báo khi nguồn cần phóng lớn và hiển thị tốc độ vẽ ước tính để nhận biết thiết bị hụt FPS. Bộ lập lịch bám deadline để hạn chế trôi nhịp, nhưng tốc độ vẽ không đảm bảo FPS mã hóa thực tế của MediaRecorder. Có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.

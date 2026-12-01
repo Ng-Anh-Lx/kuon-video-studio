@@ -6,11 +6,12 @@
     root.VideoStudioExportQuality = exportQuality;
   }
 }(globalThis, function () {
-  function coverScale(sourceWidth, sourceHeight, outputWidth, outputHeight) {
+  function coverScale(sourceWidth, sourceHeight, outputWidth, outputHeight, mediaScale = 1) {
     if (![sourceWidth, sourceHeight, outputWidth, outputHeight].every((value) => Number.isFinite(value) && value > 0)) {
       return Infinity;
     }
-    return Math.max(outputWidth / sourceWidth, outputHeight / sourceHeight);
+    const zoom = Number.isFinite(mediaScale) ? Math.min(3, Math.max(1, mediaScale)) : 1;
+    return Math.max(outputWidth / sourceWidth, outputHeight / sourceHeight) * zoom;
   }
 
   function findLowResolutionScenes(scenes, outputWidth, outputHeight) {
@@ -18,8 +19,9 @@
     return scenes.reduce((lowResolution, scene, index) => {
       const width = Number(scene.mediaWidth);
       const height = Number(scene.mediaHeight);
+      const zoom = Number(scene.mediaScale);
       if (!scene.fileName || scene.mediaMissing || !Number.isFinite(width) || !Number.isFinite(height) ||
-        width <= 0 || height <= 0 || coverScale(width, height, outputWidth, outputHeight) <= 1.01) {
+        width <= 0 || height <= 0 || coverScale(width, height, outputWidth, outputHeight, zoom) <= 1.01) {
         return lowResolution;
       }
       lowResolution.push({ scene, index, width, height });
