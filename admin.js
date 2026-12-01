@@ -243,6 +243,35 @@
     showPanelStatus(templateStatus, '');
   }
 
+  function openAiTemplateDraft(template) {
+    if (!template || !Array.isArray(template.scenes)) return;
+    resetTemplateForm();
+    templateForm.classList.remove('is-hidden');
+    $('#new-template').disabled = true;
+    $('#editor-mode').textContent = 'BẢN NHÁP TỪ AI';
+    $('#editor-title').textContent = 'Xem lại khuôn được tạo';
+    $('#template-id').value = '';
+    $('#template-name').value = String(template.name || '').slice(0, 70);
+    $('#template-tag').value = String(template.tag || '').slice(0, 40);
+    $('#template-description').value = String(template.description || '').slice(0, 180);
+    $('#template-category').value = template.category === 'game' ? 'game' : 'studio';
+    $('#template-visual').value = ['visual-birthday', 'visual-travel', 'visual-memory', 'visual-lienquan'].includes(template.visual)
+      ? template.visual
+      : template.category === 'game' ? 'visual-lienquan' : 'visual-memory';
+    $('#template-art').value = ['art-1', 'art-2', 'art-3', 'art-game'].includes(template.art)
+      ? template.art
+      : template.category === 'game' ? 'art-game' : 'art-3';
+    $('#template-published').checked = false;
+    sceneDrafts = template.scenes.slice(0, 12).map(normalizeScene);
+    if (!sceneDrafts.length) sceneDrafts = [{ kicker: '', title: '', caption: '', duration: 3 }];
+    renderSceneDrafts();
+    templateForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('#template-name').focus({ preventScroll: true });
+    showPanelStatus(templateStatus, 'AI đã tạo bản nháp chưa xuất bản. Hãy kiểm tra từng cảnh trước khi lưu.', 'success');
+  }
+
+  window.addEventListener('ai-template-draft', (event) => openAiTemplateDraft(event.detail));
+
   function templateIdFromName(name) {
     const slug = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     return slug || `template-${Date.now().toString(36)}`;
@@ -474,7 +503,8 @@
       return;
     }
 
-    client = window.supabase.createClient(config.url, config.publishableKey);
+    client = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
+    window.VIDEO_STUDIO_SUPABASE_CLIENT = client;
     const { data, error: sessionError } = await client.auth.getSession();
     const session = data?.session;
     if (sessionError || !session?.user) {

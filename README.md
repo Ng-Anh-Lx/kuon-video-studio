@@ -46,6 +46,14 @@ Sau đó đăng nhập lại. Tài khoản admin sẽ vào `admin.html`; các t�
 
 Để bật quản lý khuôn và tài khoản, chạy thêm `supabase/admin-features.sql` trong SQL Editor. Trang admin sau đó cho phép thêm/sửa/xóa và xuất bản khuôn; xem tài khoản và đổi vai trò của người khác. Chỉ khuôn đã xuất bản mới xuất hiện trong phòng dựng. Bảng tài khoản và các thao tác đổi vai trò được giới hạn cho admin ở phía cơ sở dữ liệu.
 
+## Công cụ AI
+
+Trang quản trị có AI tạo khuôn edit từ mô tả; người quản trị xem lại và lưu thành bản nháp trước khi xuất bản. Phòng dựng có trợ lý gợi ý cách dựng và sửa chữ cho cảnh đang chọn. Cả hai yêu cầu đăng nhập; tính năng tạo khuôn chỉ dành cho admin. Mỗi tài khoản có tối đa 20 yêu cầu AI mỗi ngày theo UTC.
+
+Để bật AI, chạy `supabase/ai-features.sql` trong Supabase SQL Editor sau `supabase/admin-features.sql`. Trong Vercel Project Settings → Environment Variables, thêm `OPENAI_API_KEY` cho Production (và Preview/Development nếu cần). Có thể đặt `OPENAI_MODEL`; mặc định là `gpt-6-luna`. API key chỉ được đọc trong function phía máy chủ tại `api/ai.js`; không đưa key vào JavaScript phía trình duyệt, GitHub hay chat. Cần dùng API key của OpenAI Platform; phí API được tính riêng theo mức sử dụng và khác với gói ChatGPT.
+
+Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. Máy chủ tĩnh `python -m http.server` chỉ phục vụ tệp giao diện, nên endpoint AI sẽ không hoạt động khi dùng cách đó. Nội dung prompt và chat được gửi tới OpenAI để tạo phản hồi; endpoint yêu cầu không lưu phản hồi hội thoại.
+
 ## Giới hạn
 
 Xuất video phụ thuộc hỗ trợ Canvas capture stream và MediaRecorder của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Âm thanh gốc trong video nguồn chưa được trộn vào bản xuất; có thể thêm một tệp nhạc nền riêng. Các tệp đã chọn chỉ tồn tại trong phiên trình duyệt và không được lưu lâu dài sau khi tải lại trang.

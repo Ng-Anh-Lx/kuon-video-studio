@@ -13,9 +13,11 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="game-category.css">
   <link rel="stylesheet" href="account.css">
+  <link rel="stylesheet" href="ai-tools.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="ai-tools.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -80,6 +82,31 @@
             <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button></div>
             <div class="field music-field"><div class="field-label-row"><span class="field-label">Nhạc nền tùy chọn</span><button class="text-button compact" id="clear-audio" type="button">Gỡ</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label><small class="hint">Tệp âm thanh bạn chọn chỉ dùng cục bộ. Âm thanh gốc trong video nguồn không được trộn vào bản xuất.</small></div>
           </div>
+          <button class="ai-helper-toggle" id="ai-helper-toggle" type="button" aria-expanded="false" aria-controls="ai-helper-panel">
+            <span class="ai-spark" aria-hidden="true">✦</span>
+            <span class="ai-helper-toggle-copy"><strong>AI hỗ trợ dựng</strong><small>Gợi ý chữ và cách kể chuyện</small></span>
+            <span class="ai-helper-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <section class="ai-helper-panel" id="ai-helper-panel" aria-label="Trợ lý AI" hidden>
+            <div class="ai-helper-topline">
+              <div><span class="ai-kicker">STUDIO COPILOT</span><h4>Gỡ ý tưởng khỏi đầu</h4></div>
+              <span class="ai-helper-state" id="ai-helper-state" data-state="idle" role="status" aria-live="polite"><i aria-hidden="true"></i><span id="ai-helper-state-text">Cần đăng nhập và cấu hình máy chủ AI</span></span>
+            </div>
+            <div class="ai-chat-log" id="ai-chat-log" role="log" aria-live="polite" aria-relevant="additions text">
+              <article class="ai-message ai-message-assistant"><span class="ai-message-label">TRỢ LÝ</span><p>Sau khi bạn đăng nhập và dịch vụ AI được cấu hình, mình có thể gợi ý tiêu đề, lời dẫn và nhịp kể cho cảnh đang chọn.</p></article>
+            </div>
+            <div class="ai-prompt-chips" aria-label="Gợi ý câu hỏi">
+              <button type="button" class="ai-prompt-chip" data-ai-prompt="Viết lại tiêu đề cảnh này cho ngắn, dễ nhớ và giàu cảm xúc.">Viết tiêu đề</button>
+              <button type="button" class="ai-prompt-chip" data-ai-prompt="Gợi ý một câu mô tả hợp với cảnh đang chọn.">Gợi ý lời dẫn</button>
+              <button type="button" class="ai-prompt-chip" data-ai-prompt="Nên sắp xếp cảnh này thế nào để video cuốn hút hơn?">Nhịp dựng</button>
+            </div>
+            <form class="ai-chat-form" id="ai-chat-form">
+              <label class="sr-only" for="ai-chat-input">Hỏi trợ lý AI</label>
+              <textarea id="ai-chat-input" rows="2" maxlength="800" placeholder="Hỏi về cảnh này…"></textarea>
+              <button class="ai-send-button" id="ai-chat-send" type="submit" aria-label="Gửi câu hỏi"><span aria-hidden="true">↑</span></button>
+            </form>
+            <p class="ai-helper-note" id="ai-chat-status" role="status" aria-live="polite">Câu trả lời sẽ không thay đổi cảnh cho tới khi bạn bấm áp dụng.</p>
+          </section>
           <div class="inspector-footer"><span class="local-lock">⌑ &nbsp;CHỈ LƯU TRÊN MÁY</span><span id="edit-state">Đã lưu</span></div>
         </aside>
       </div>

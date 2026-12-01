@@ -14,9 +14,11 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="ai-tools.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="admin.js" defer></script>
+  <script src="ai-tools.js" defer></script>
 </head>
 <body class="account-page admin-page">
   <header class="topbar account-topbar admin-topbar">
@@ -75,6 +77,50 @@
           </div>
           <button class="admin-primary" id="new-template" type="button"><span aria-hidden="true">＋</span> Tạo khuôn</button>
         </div>
+
+        <section class="ai-template-maker" aria-labelledby="ai-template-title">
+          <div class="ai-maker-heading">
+            <span class="ai-spark" aria-hidden="true">✦</span>
+            <div>
+              <span class="ai-kicker">AI STUDIO · TẠO KHUÔN VIDEO</span>
+              <h3 id="ai-template-title">AI tạo khuôn video</h3>
+              <p>Mô tả cảm xúc hoặc câu chuyện. AI sẽ phác thảo các cảnh để bạn xem lại trước khi lưu.</p>
+            </div>
+            <span class="ai-maker-index" aria-hidden="true">01 / AI</span>
+          </div>
+          <form class="ai-generator-form" id="ai-template-form">
+            <div class="ai-generator-brief">
+              <label for="ai-template-brief">Ý tưởng của bạn</label>
+              <textarea id="ai-template-brief" rows="3" maxlength="600" required placeholder="Ví dụ: Một video du lịch Đà Lạt, mở bằng sương sớm, kết bằng khoảnh khắc bên bạn bè…"></textarea>
+              <small>Hãy nêu chủ đề, không khí và điều bạn muốn người xem cảm nhận.</small>
+            </div>
+            <div class="ai-generator-options">
+              <div class="admin-field">
+                <label for="ai-template-category">Chủ đề</label>
+                <select id="ai-template-category"><option value="studio">Studio</option><option value="game">Liên Quân</option></select>
+              </div>
+              <div class="admin-field">
+                <label for="ai-template-ratio">Tỉ lệ video</label>
+                <select id="ai-template-ratio"><option value="9:16">9:16 · Dọc</option><option value="1:1">1:1 · Vuông</option><option value="16:9">16:9 · Ngang</option></select>
+              </div>
+              <div class="admin-field">
+                <label for="ai-template-scene-count">Số cảnh</label>
+                <select id="ai-template-scene-count"><option value="3">3 cảnh</option><option value="4" selected>4 cảnh</option><option value="5">5 cảnh</option><option value="6">6 cảnh</option><option value="7">7 cảnh</option><option value="8">8 cảnh</option></select>
+              </div>
+              <button class="ai-generate-button" id="ai-template-generate" type="submit"><span aria-hidden="true">✦</span> Tạo bản phác thảo</button>
+            </div>
+          </form>
+          <p class="ai-inline-status" id="ai-template-status" role="status" aria-live="polite" hidden></p>
+          <section class="ai-template-preview" id="ai-template-preview" aria-labelledby="ai-template-preview-title" hidden>
+            <div class="ai-preview-heading">
+              <div><span class="ai-kicker">BẢN PHÁC THẢO · CHƯA LƯU</span><h4 id="ai-template-preview-title"></h4><p id="ai-template-preview-description"></p></div>
+              <button class="ai-text-button" id="ai-template-regenerate" type="button">Tạo lại</button>
+            </div>
+            <div class="ai-preview-meta" id="ai-template-preview-meta"></div>
+            <ol class="ai-preview-scenes" id="ai-template-preview-scenes"></ol>
+            <div class="ai-preview-footer"><p>AI chỉ tạo nội dung chữ. Bạn sẽ duyệt và chỉnh sửa trước khi lưu.</p><button class="admin-primary" id="ai-template-use" type="button">Dùng làm bản nháp <span aria-hidden="true">↗</span></button></div>
+          </section>
+        </section>
 
         <div class="admin-inline-status" id="template-status" role="status" aria-live="polite" hidden></div>
 

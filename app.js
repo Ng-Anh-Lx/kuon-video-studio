@@ -72,7 +72,8 @@
   async function loadPublishedTemplates() {
     const config = window.VIDEO_STUDIO_SUPABASE;
     if (!config?.url || !config?.publishableKey || !window.supabase?.createClient) return;
-    const client = window.supabase.createClient(config.url, config.publishableKey);
+    const client = window.VIDEO_STUDIO_SUPABASE_CLIENT || window.supabase.createClient(config.url, config.publishableKey);
+    window.VIDEO_STUDIO_SUPABASE_CLIENT = client;
     let data;
     try {
       const result = await client
@@ -133,10 +134,13 @@
     if (!template) return;
     stopPlayback();
     releaseMediaUrls();
-    project = { templateId: id, name: template.name, category: template.category, format: saved?.format || (id === 'memory' ? 'square' : 'portrait'), scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
+    const ratioLabel = String(template.tag || '').match(/(?:9:16|1:1|16:9)/)?.[0];
+    const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
+    project = { templateId: id, name: template.name, category: template.category, format: saved?.format || templateFormat, scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
       const prior = saved?.scenes?.[index];
       return { id: prior?.id || uid(), kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaMissing: Boolean(prior?.fileName) };
     }) };
+    elements.editor.dataset.category = template.category || 'studio';
     if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => project.scenes.push({ ...scene, kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName) }));
     activeSceneId = project.scenes[0].id;
     elements.library.classList.add('is-hidden');
