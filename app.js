@@ -1,6 +1,8 @@
 (() => {
   'use strict';
 
+  const sceneManager = window.VideoStudioSceneManager;
+  if (!sceneManager) throw new Error('Không tải được mô-đun quản lý cảnh.');
   const $ = (selector) => document.querySelector(selector);
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
@@ -1185,9 +1187,7 @@
     if (index < 0) return;
     recordUndo();
     const source = project.scenes[index];
-    const duplicate = { ...source, id: uid() };
-    duplicate.localMediaSaved = false;
-    duplicate.localMediaKey = '';
+    const duplicate = sceneManager.clone(source, uid());
     project.scenes.splice(index + 1, 0, duplicate);
     const mediaUrl = mediaUrls.get(source.id);
     if (mediaUrl) mediaUrls.set(duplicate.id, mediaUrl);
@@ -1215,28 +1215,21 @@
 
   function reorderScene(sourceId, targetId) {
     if (exportBusy) return;
-    const from = project?.scenes.findIndex((scene) => scene.id === sourceId) ?? -1;
-    if (from < 0 || sourceId === targetId) return;
-    const targetIndex = targetId ? project.scenes.findIndex((scene) => scene.id === targetId) : project.scenes.length;
-    if (targetId && targetIndex < 0) return;
-    if ((!targetId && from === project.scenes.length - 1) || targetIndex === from + 1) return;
+    const reordered = sceneManager.reorder(project?.scenes, sourceId, targetId);
+    if (!reordered) return;
     recordUndo();
-    const [scene] = project.scenes.splice(from, 1);
-    const to = targetId ? project.scenes.findIndex((item) => item.id === targetId) : project.scenes.length;
-    project.scenes.splice(to, 0, scene);
-    activeSceneId = scene.id;
+    project.scenes = reordered;
+    activeSceneId = sourceId;
     renderAll();
     setStatus('Đã sắp xếp lại thứ tự cảnh.');
   }
 
   function moveSceneBy(id, direction) {
     if (exportBusy) return;
-    const index = project?.scenes.findIndex((scene) => scene.id === id) ?? -1;
-    const destination = index + direction;
-    if (index < 0 || destination < 0 || destination >= project.scenes.length) return;
+    const reordered = sceneManager.moveBy(project?.scenes, id, direction);
+    if (!reordered) return;
     recordUndo();
-    const [scene] = project.scenes.splice(index, 1);
-    project.scenes.splice(destination, 0, scene);
+    project.scenes = reordered;
     activeSceneId = id;
     renderAll();
     setStatus('Đã sắp xếp lại thứ tự cảnh.');

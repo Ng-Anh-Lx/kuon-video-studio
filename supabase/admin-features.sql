@@ -176,6 +176,11 @@ begin
     raise exception 'Administrator access required.' using errcode = '42501';
   end if;
 
+  perform pg_catalog.pg_advisory_xact_lock(741852963, 1);
+  if not public.is_current_user_admin() then
+    raise exception 'Administrator access required.' using errcode = '42501';
+  end if;
+
   if target_role is null or target_role not in ('user', 'admin') then
     raise exception 'Role must be user or admin.' using errcode = '22023';
   end if;

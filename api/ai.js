@@ -1,4 +1,5 @@
-const SUPABASE_ORIGIN = 'https://djxchlkohzoofcmbvurb.supabase.co';
+const DEFAULT_SUPABASE_ORIGIN = 'https://djxchlkohzoofcmbvurb.supabase.co';
+const SUPABASE_ORIGIN = (process.env.SUPABASE_URL || DEFAULT_SUPABASE_ORIGIN).replace(/\/+$/, '');
 const OPENAI_ENDPOINT = 'https://api.openai.com/v1/responses';
 const DEFAULT_MODEL = 'gpt-6-luna';
 const DAILY_LIMIT = 20;
@@ -109,13 +110,29 @@ async function isAdmin(token, publishableKey) {
   return response.ok && data === true;
 }
 
-async function consumeDailyQuota(token, publishableKey) {
+async function reserveDailyQuota(token, publishableKey) {
   return supabaseRequest(
-    '/rest/v1/rpc/consume_ai_quota',
+    '/rest/v1/rpc/reserve_ai_quota',
     token,
     publishableKey,
     { method: 'POST', body: '{}' }
   );
+}
+
+async function settleDailyQuota(reservationId, succeeded) {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const response = await fetch(`${SUPABASE_ORIGIN}/rest/v1/rpc/settle_ai_quota`, {
+    method: 'POST',
+    headers: {
+      apikey: serviceRoleKey,
+      Authorization: `Bearer ${serviceRoleKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ p_reservation_id: reservationId, p_succeeded: succeeded }),
+    signal: AbortSignal.timeout(8000)
+  });
+  const data = await response.json().catch(() => null);
+  return { response, data };
 }
 
 function outputText(response) {
@@ -263,6 +280,36 @@ module.exports = async function handler(req, res) {
 
   const openAiKey = process.env.OPENAI_API_KEY;
   if (!openAiKey) return reply(res, 503, { error: 'AI chưa được cấu hình. Chủ dự án cần thêm OPENAI_API_KEY trong Vercel.' });
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return reply(res, 503, { error: 'AI chưa được cấu hình để quản lý quota an toàn. Chủ dự án cần thêm SUPABASE_SERVICE_ROLE_KEY trong Vercel.' });
+  }
+
+  let reservationId = '';
+  let shouldRefundQuota = false;
+  const settleReservation = async (succeeded) => {
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const { response, data } = await settleDailyQuota(reservationId, succeeded);
+        if (!response.ok || data !== true) throw new Error(`HTTP ${response.status}`);
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
+  };
+  const failedAiResponse = async (status, message) => {
+    let quotaNotice = '';
+    try {
+      await settleReservation(false);
+    } catch (error) {
+      console.error('AI quota refund failed:', error?.name || 'unknown');
+      quotaNotice = ' Không xác nhận được việc hoàn lượt AI; quota có thể vẫn bị tính.';
+    }
+    shouldRefundQuota = false;
+    return reply(res, status, { error: `${message}${quotaNotice}` });
+  };
 
   try {
     const user = await authenticate(token, body.publishableKey);
@@ -272,7 +319,7 @@ module.exports = async function handler(req, res) {
       return reply(res, 403, { error: 'Chỉ quản trị viên mới được tạo khuôn bằng AI.' });
     }
 
-    const quota = await consumeDailyQuota(token, body.publishableKey);
+    const quota = await reserveDailyQuota(token, body.publishableKey);
     if (!quota.response.ok) {
       const message = String(quota.data?.message || '');
       if (/Daily AI request limit reached/i.test(message)) {
@@ -281,6 +328,12 @@ module.exports = async function handler(req, res) {
       console.error('AI quota check failed:', quota.response.status);
       return reply(res, 503, { error: 'Chưa bật giới hạn lượt AI. Hãy chạy supabase/ai-features.sql trong Supabase SQL Editor.' });
     }
+    reservationId = typeof quota.data === 'string' ? quota.data : '';
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reservationId)) {
+      console.error('AI quota reservation returned an invalid identifier.');
+      return reply(res, 503, { error: 'Không thể xác nhận lượt AI. Hãy chạy bản migration mới nhất trong supabase/ai-features.sql.' });
+    }
+    shouldRefundQuota = true;
 
     const response = await fetch(OPENAI_ENDPOINT, {
       method: 'POST',
@@ -308,30 +361,51 @@ module.exports = async function handler(req, res) {
     const responseBody = await response.json().catch(() => null);
     if (!response.ok) {
       console.error('OpenAI Responses API failed:', response.status);
-      return reply(res, response.status === 429 ? 503 : 502, {
-        error: response.status === 429 ? 'AI đang quá tải hoặc đã chạm giới hạn API.' : 'AI chưa trả lời được. Hãy thử lại sau.'
-      });
+      return failedAiResponse(
+        response.status === 429 ? 503 : 502,
+        response.status === 429 ? 'AI đang quá tải hoặc đã chạm giới hạn API.' : 'AI chưa trả lời được. Hãy thử lại sau.'
+      );
     }
 
     const rawOutput = outputText(responseBody);
     let parsed;
     try { parsed = JSON.parse(rawOutput); } catch { parsed = null; }
-    if (!parsed) return reply(res, 502, { error: 'AI trả về kết quả không đúng định dạng. Hãy thử lại.' });
+    if (!parsed) return failedAiResponse(502, 'AI trả về kết quả không đúng định dạng. Hãy thử lại.');
 
+    let result;
     if (body.mode === 'generate') {
       const template = validTemplate(parsed, request.request);
-      if (!template) return reply(res, 502, { error: 'AI chưa tạo đủ cảnh theo yêu cầu. Hãy thử tạo lại.' });
-      return reply(res, 200, { template });
+      if (!template) return failedAiResponse(502, 'AI chưa tạo đủ cảnh theo yêu cầu. Hãy thử tạo lại.');
+      result = { template };
+    } else {
+      const support = validSupport(parsed);
+      if (!support) return failedAiResponse(502, 'AI trả về nội dung không hợp lệ. Hãy thử lại.');
+      result = support;
     }
 
-    const result = validSupport(parsed);
-    if (!result) return reply(res, 502, { error: 'AI trả về nội dung không hợp lệ. Hãy thử lại.' });
+    shouldRefundQuota = false;
+    try {
+      await settleReservation(true);
+    } catch (error) {
+      console.error('AI quota success settlement failed:', error?.name || 'unknown');
+    }
     return reply(res, 200, result);
   } catch (error) {
     console.error('AI endpoint error:', error?.name || 'unknown');
-    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
-      return reply(res, 504, { error: 'AI phản hồi quá lâu. Hãy thử lại.' });
+    let quotaNotice = '';
+    if (reservationId && shouldRefundQuota) {
+      try {
+        await settleReservation(false);
+      } catch (refundError) {
+        console.error('AI quota refund failed:', refundError?.name || 'unknown');
+        quotaNotice = ' Không xác nhận được việc hoàn lượt AI; quota có thể vẫn bị tính.';
+      }
     }
-    return reply(res, 500, { error: 'Đã có lỗi khi xử lý yêu cầu AI.' });
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      return reply(res, 504, { error: `AI phản hồi quá lâu. Hãy thử lại.${quotaNotice}` });
+    }
+    return reply(res, 500, { error: `Đã có lỗi khi xử lý yêu cầu AI.${quotaNotice}` });
   }
 };
+
+module.exports.SUPABASE_ORIGIN = SUPABASE_ORIGIN;
