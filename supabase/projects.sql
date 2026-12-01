@@ -10,6 +10,7 @@ create table if not exists public.projects (
   scenes jsonb not null default '[]'::jsonb,
   audio_path text,
   audio_size_bytes integer not null default 0,
+  audio_settings jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -17,6 +18,7 @@ create table if not exists public.projects (
 -- Safe to rerun on projects tables created before template snapshots were added.
 alter table public.projects add column if not exists template_snapshot jsonb;
 alter table public.projects add column if not exists audio_size_bytes integer not null default 0;
+alter table public.projects add column if not exists audio_settings jsonb not null default '{}'::jsonb;
 
 create table if not exists public.project_revisions (
   id uuid primary key default gen_random_uuid(),

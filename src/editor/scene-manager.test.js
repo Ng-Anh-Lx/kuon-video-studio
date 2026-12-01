@@ -35,3 +35,13 @@ test('clones scene data with a new identity and fresh local-media state', () => 
   assert.notEqual(duplicate, source);
   assert.equal(clone(source, ''), null);
 });
+
+test('clones transition settings independently', () => {
+  const source = { id: 'a', transition: { type: 'zoom', duration: 0.5 } };
+  const duplicate = clone(source, 'copy');
+
+  assert.deepEqual(duplicate.transition, source.transition);
+  assert.notEqual(duplicate.transition, source.transition);
+  duplicate.transition.duration = 0.8;
+  assert.equal(source.transition.duration, 0.5);
+});
