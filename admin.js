@@ -16,6 +16,19 @@
   const userList = $('#user-list');
   const usersStatus = $('#users-status');
   const signOutButton = $('#admin-signout');
+  const mfaPanel = $('#admin-mfa-panel');
+  const mfaDescription = $('#admin-mfa-description');
+  const mfaEnrollment = $('#admin-mfa-enrollment');
+  const mfaQr = $('#admin-mfa-qr');
+  const mfaSecret = $('#admin-mfa-secret');
+  const mfaFactorField = $('#admin-mfa-factor-field');
+  const mfaFactorSelect = $('#admin-mfa-factor');
+  const mfaForm = $('#admin-mfa-form');
+  const mfaCode = $('#admin-mfa-code');
+  const mfaSubmit = $('#admin-mfa-submit');
+  const mfaAction = $('#admin-mfa-action');
+  const mfaSignOut = $('#admin-mfa-signout');
+  const mfaStatus = $('#admin-mfa-status');
   const config = window.VIDEO_STUDIO_SUPABASE;
   const hasConfig = Boolean(
     config?.url &&
@@ -31,6 +44,9 @@
   let sceneDrafts = [];
   let editorBusy = false;
   let templateBaseline = '';
+  let mfaMode = '';
+  let mfaFactors = [];
+  let pendingMfaFactorId = '';
 
   function make(tag, className = '', text = '') {
     const node = document.createElement(tag);
@@ -46,12 +62,14 @@
   }
 
   function authErrorMessage(error) {
-    if (error?.code === '42501') return 'Supabase đã từ chối thao tác. Hãy kiểm tra quyền admin và chạy supabase/admin-features.sql.';
+    if (error?.code === '42501') return 'Supabase đã từ chối thao tác. Hãy kiểm tra role admin, TOTP/AAL2 và chạy supabase/admin-features.sql.';
     if (error?.name === 'TypeError') return 'Không kết nối được Supabase. Hãy kiểm tra mạng và cấu hình dự án.';
     return error?.message || 'Có lỗi xảy ra. Hãy thử lại.';
   }
 
   function deny(message, state = 'error') {
+    hideMfaPrompt();
+    intro.hidden = false;
     intro.textContent = 'Không thể mở khu vực quản trị.';
     setNotice(gateNotice, message, state);
     returnLink.classList.remove('is-hidden');
@@ -59,7 +77,177 @@
     signOutButton.disabled = true;
   }
 
+  function hideMfaPrompt() {
+    mfaPanel.hidden = true;
+    mfaEnrollment.hidden = true;
+    mfaQr.removeAttribute('src');
+    mfaSecret.textContent = '';
+    mfaCode.value = '';
+    mfaMode = '';
+    mfaFactors = [];
+    pendingMfaFactorId = '';
+  }
+
+  function showMfaPrompt(mode, description, factors = []) {
+    mfaMode = mode;
+    mfaFactors = factors;
+    intro.hidden = true;
+    gateNotice.hidden = true;
+    returnLink.classList.add('is-hidden');
+    mfaPanel.hidden = false;
+    mfaDescription.textContent = description;
+    mfaEnrollment.hidden = mode !== 'enroll';
+    mfaForm.hidden = mode !== 'challenge' && mode !== 'enroll';
+    mfaAction.hidden = mode !== 'setup' && mode !== 'pending';
+    mfaFactorField.hidden = mode !== 'challenge' || factors.length < 2;
+    mfaCode.value = '';
+    mfaStatus.hidden = true;
+    mfaAction.disabled = false;
+    mfaSubmit.disabled = false;
+    mfaCode.disabled = false;
+    mfaSubmit.textContent = mode === 'enroll' ? 'Kích hoạt TOTP' : 'Xác minh';
+    mfaAction.textContent = mode === 'pending' ? 'Xóa thiết lập dở dang' : 'Thiết lập TOTP';
+
+    if (mode !== 'enroll') {
+      mfaQr.removeAttribute('src');
+      mfaSecret.textContent = '';
+    }
+
+    mfaFactorSelect.replaceChildren();
+    factors.forEach((factor, index) => {
+      const option = document.createElement('option');
+      option.value = factor.id;
+      option.textContent = factor.friendly_name || `Ứng dụng xác thực ${index + 1}`;
+      mfaFactorSelect.append(option);
+    });
+  }
+
+  async function beginMfaEnrollment() {
+    mfaAction.disabled = true;
+    setNotice(mfaStatus, 'Đang tạo thiết lập xác thực…', 'info');
+    try {
+      const { data, error } = await client.auth.mfa.enroll({
+        factorType: 'totp',
+        friendlyName: 'Khuôn Video Studio Admin'
+      });
+      if (error) throw error;
+
+      pendingMfaFactorId = data?.id || '';
+      const qrCode = data?.totp?.qr_code;
+      const secret = data?.totp?.secret;
+      if (!pendingMfaFactorId || typeof qrCode !== 'string' || !/^data:image\/svg\+xml[;,]/i.test(qrCode) || typeof secret !== 'string') {
+        if (pendingMfaFactorId) {
+          showMfaPrompt('pending', 'Có thiết lập TOTP chưa hoàn tất. Hãy xóa thiết lập đó rồi bắt đầu lại.');
+        }
+        throw new Error('Supabase không trả về thông tin thiết lập TOTP hợp lệ.');
+      }
+
+      mfaQr.src = qrCode;
+      mfaSecret.textContent = secret;
+      showMfaPrompt('enroll', 'Quét mã bằng ứng dụng xác thực, sau đó nhập mã 6 chữ số để kích hoạt TOTP.');
+      setNotice(mfaStatus, 'Khóa thiết lập chỉ hiển thị trên trang này. Không chia sẻ khóa này với người khác.', 'info');
+      mfaCode.focus();
+    } catch (error) {
+      setNotice(mfaStatus, `Không thể bắt đầu thiết lập TOTP. ${authErrorMessage(error)}`, 'error');
+    } finally {
+      mfaAction.disabled = false;
+    }
+  }
+
+  async function restartMfaEnrollment() {
+    if (!pendingMfaFactorId) return;
+    mfaAction.disabled = true;
+    setNotice(mfaStatus, 'Đang xóa thiết lập TOTP chưa hoàn tất…', 'info');
+    try {
+      const { error } = await client.auth.mfa.unenroll({ factorId: pendingMfaFactorId });
+      if (error) throw error;
+      pendingMfaFactorId = '';
+      await beginMfaEnrollment();
+    } catch (error) {
+      setNotice(mfaStatus, `Không thể xóa thiết lập chưa hoàn tất. ${authErrorMessage(error)}`, 'error');
+    } finally {
+      mfaAction.disabled = false;
+    }
+  }
+
+  async function submitMfa(event) {
+    event.preventDefault();
+    if (mfaMode !== 'challenge' && mfaMode !== 'enroll') return;
+
+    const code = mfaCode.value.trim();
+    const factorId = mfaMode === 'enroll' ? pendingMfaFactorId : (mfaFactorSelect.value || mfaFactors[0]?.id);
+    if (!factorId || !/^\d{6}$/.test(code)) {
+      setNotice(mfaStatus, 'Nhập mã 6 chữ số từ ứng dụng xác thực.', 'error');
+      return;
+    }
+
+    mfaSubmit.disabled = true;
+    mfaCode.disabled = true;
+    let verificationSucceeded = false;
+    try {
+      const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
+      if (challengeError) throw challengeError;
+      if (!challenge?.id) throw new Error('Supabase không tạo được thử thách TOTP.');
+
+      const { error: verifyError } = await client.auth.mfa.verify({
+        factorId,
+        challengeId: challenge.id,
+        code
+      });
+      if (verifyError) throw verifyError;
+
+      const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError) throw assuranceError;
+      if (assurance.currentLevel !== 'aal2' || assurance.nextLevel !== 'aal2') {
+        throw new Error('Phiên chưa đạt AAL2. Hãy thử lại bằng mã mới.');
+      }
+      verificationSucceeded = true;
+    } catch (error) {
+      mfaCode.value = '';
+      setNotice(mfaStatus, `Không xác minh được mã TOTP. ${authErrorMessage(error)}`, 'error');
+    } finally {
+      mfaSubmit.disabled = false;
+      mfaCode.disabled = false;
+    }
+
+    if (!verificationSucceeded) return;
+    pendingMfaFactorId = '';
+    mfaQr.removeAttribute('src');
+    mfaSecret.textContent = '';
+    setNotice(mfaStatus, 'Đã xác thực hai bước. Đang mở khu vực quản trị…', 'success');
+    try {
+      await initialize();
+    } catch (error) {
+      deny(`Xác thực thành công nhưng không thể mở khu vực quản trị. ${authErrorMessage(error)}`);
+    }
+  }
+
+  mfaAction.addEventListener('click', () => {
+    if (mfaMode === 'pending') restartMfaEnrollment();
+    else if (mfaMode === 'setup') beginMfaEnrollment();
+  });
+  mfaForm.addEventListener('submit', submitMfa);
+  mfaCode.addEventListener('input', () => {
+    mfaCode.value = mfaCode.value.replace(/\D/g, '').slice(0, 6);
+    mfaCode.removeAttribute('aria-invalid');
+    if (!mfaStatus.hidden && mfaStatus.dataset.state === 'error') setNotice(mfaStatus, '');
+  });
+  mfaSignOut.addEventListener('click', async () => {
+    if (!client) return;
+    mfaSignOut.disabled = true;
+    setNotice(mfaStatus, 'Đang đăng xuất…', 'info');
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+      window.location.assign('account.html');
+    } catch (error) {
+      mfaSignOut.disabled = false;
+      setNotice(mfaStatus, `Không thể đăng xuất. ${authErrorMessage(error)}`, 'error');
+    }
+  });
+
   function showDashboard() {
+    hideMfaPrompt();
     gate.classList.add('is-hidden');
     dashboard.classList.remove('is-hidden');
     signOutButton.disabled = false;
@@ -568,6 +756,54 @@
     });
   }
 
+  async function requireAdminMfa() {
+    if (!client.auth.mfa?.getAuthenticatorAssuranceLevel || !client.auth.mfa.listFactors) {
+      deny('Thư viện Supabase đang tải không hỗ trợ MFA. Hãy kiểm tra phiên bản SDK đã ghim.');
+      return false;
+    }
+
+    const { data: assurance, error: assuranceError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) {
+      deny(`Không kiểm tra được mức xác thực MFA. ${authErrorMessage(assuranceError)}`);
+      return false;
+    }
+    if (!assurance) {
+      deny('Supabase không trả về mức xác thực MFA.');
+      return false;
+    }
+
+    const { data: factors, error: factorsError } = await client.auth.mfa.listFactors();
+    if (factorsError) {
+      deny(`Không kiểm tra được thiết bị xác thực. ${authErrorMessage(factorsError)}`);
+      return false;
+    }
+    if (!Array.isArray(factors?.totp)) {
+      deny('Supabase không trả về danh sách thiết bị TOTP hợp lệ.');
+      return false;
+    }
+
+    const totpFactors = factors.totp;
+    const verifiedFactors = totpFactors.filter((factor) => factor.status === 'verified');
+    if (assurance.currentLevel === 'aal2' && assurance.nextLevel === 'aal2' && verifiedFactors.length) {
+      return true;
+    }
+
+    if (verifiedFactors.length) {
+      showMfaPrompt('challenge', 'Quản trị viên phải xác minh mã TOTP trước khi mở trang quản trị.', verifiedFactors);
+      return false;
+    }
+
+    const pendingFactor = totpFactors.find((factor) => factor.status !== 'verified');
+    if (pendingFactor) {
+      pendingMfaFactorId = pendingFactor.id;
+      showMfaPrompt('pending', 'Có thiết lập TOTP chưa hoàn tất. Xóa thiết lập đó để bắt đầu lại.');
+      return false;
+    }
+
+    showMfaPrompt('setup', 'Tài khoản quản trị cần thiết lập TOTP bằng ứng dụng xác thực trước khi tiếp tục.');
+    return false;
+  }
+
   async function initialize() {
     if (!hasConfig || !window.supabase?.createClient) {
       deny('Chưa kết nối Supabase. Hãy kiểm tra supabase-config.js và tải thư viện Supabase.');
@@ -593,6 +829,8 @@
       deny('Tài khoản này chưa được cấp quyền quản trị viên.', 'info');
       return;
     }
+
+    if (!(await requireAdminMfa())) return;
 
     $('#admin-email').textContent = currentUser.email || 'Tài khoản đã xác thực';
     showDashboard();
