@@ -2,6 +2,16 @@
   'use strict';
 
   const $ = (selector) => document.querySelector(selector);
+  const recoveryQuery = new URLSearchParams(window.location.search);
+  const recoveryHash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const recoveryCallback = {
+    requested: recoveryQuery.get('password-reset') === '1' ||
+      recoveryQuery.get('type') === 'recovery' ||
+      recoveryHash.get('type') === 'recovery',
+    error: recoveryQuery.get('error') || recoveryHash.get('error') || '',
+    errorCode: recoveryQuery.get('error_code') || recoveryHash.get('error_code') || '',
+    errorDescription: recoveryQuery.get('error_description') || recoveryHash.get('error_description') || ''
+  };
   const form = $('#account-form');
   const signInTab = $('#signin-tab');
   const registerTab = $('#register-tab');
@@ -22,12 +32,16 @@
   const roleRetryButton = $('#role-retry');
   const forgotPasswordButton = $('#forgot-password');
   const connectionNotice = $('#connection-notice');
-  const confirmationPanel = $('#signup-confirmation');
+  const confirmationPanel = $('#email-action-panel');
   const confirmationEmailText = $('#confirmation-email');
+  const confirmationEyebrow = $('#confirmation-eyebrow');
+  const confirmationCopy = $('#confirmation-copy');
+  const confirmationHelp = $('#confirmation-help');
   const confirmationNotice = $('#confirmation-notice');
   const resendConfirmationButton = $('#resend-confirmation');
   const confirmationBackButton = $('#confirmation-back-login');
-  const isPasswordRecovery = window.location.search.includes('password-reset=1');
+  const retrySignoutButton = $('#retry-signout');
+  let isPasswordRecovery = recoveryCallback.requested;
   let mode = 'signin';
   let hasActiveSession = false;
   let activeUser = null;
@@ -38,6 +52,11 @@
   let resendCooldown = 0;
   let resendCooldownTimer;
   let resendInProgress = false;
+  let emailActionType = '';
+  let hasRecoverySession = false;
+  let recoverySession = null;
+  let recoveryValidationTimer;
+  let passwordUpdateCompleted = false;
   const config = window.VIDEO_STUDIO_SUPABASE;
   const hasConfig = Boolean(
     config?.url &&
@@ -144,7 +163,9 @@
       ? 'Đang gửi…'
       : resendCooldown > 0
         ? `Gửi lại sau ${resendCooldown} giây`
-        : 'Gửi lại email xác nhận';
+        : emailActionType === 'recovery'
+          ? 'Gửi lại liên kết khôi phục'
+          : 'Gửi lại email xác nhận';
     confirmationBackButton.disabled = resendInProgress;
   }
 
@@ -164,11 +185,12 @@
     }, 1000);
   }
 
-  function resetSignupConfirmation() {
+  function resetEmailAction() {
     confirmationPanel.hidden = true;
     confirmationEmailAddress = '';
     confirmationEmailText.textContent = '';
     confirmationNotice.hidden = true;
+    emailActionType = '';
     window.clearInterval(resendCooldownTimer);
     resendCooldownTimer = undefined;
     resendCooldown = 0;
@@ -176,40 +198,65 @@
     updateResendControls();
   }
 
-  function showSignupConfirmation(email) {
+  function showEmailAction(type, email) {
+    emailActionType = type;
     confirmationEmailAddress = email;
     confirmationEmailText.textContent = email;
+    confirmationEyebrow.textContent = type === 'recovery' ? 'KHÔI PHỤC MẬT KHẨU' : 'XÁC NHẬN EMAIL';
+    confirmationCopy.textContent = type === 'recovery'
+      ? 'Nếu email này có tài khoản, liên kết khôi phục sẽ được gửi đến'
+      : 'Email xác nhận đã được gửi đến';
+    confirmationHelp.textContent = type === 'recovery'
+      ? 'Mở liên kết trong email để đặt mật khẩu mới. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.'
+      : 'Mở liên kết trong email để kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.';
     confirmationPanel.hidden = false;
     accountSession.hidden = true;
     accountTabs.hidden = true;
     form.hidden = true;
     notice.hidden = true;
-    $('#account-title').innerHTML = 'Kiểm tra <span>email của bạn.</span>';
-    $('.account-intro').textContent = 'Xác nhận địa chỉ email để kích hoạt tài khoản Khuôn Video Studio.';
-    confirmationNotice.textContent = 'Hãy mở liên kết trong email. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.';
+    $('#account-title').innerHTML = type === 'recovery'
+      ? 'Kiểm tra <span>hộp thư.</span>'
+      : 'Kiểm tra <span>email của bạn.</span>';
+    $('.account-intro').textContent = type === 'recovery'
+      ? 'Dùng liên kết trong email để tiếp tục khôi phục tài khoản.'
+      : 'Xác nhận địa chỉ email để kích hoạt tài khoản Khuôn Video Studio.';
+    confirmationNotice.textContent = type === 'recovery'
+      ? 'Nếu thư không đến, hãy kiểm tra Spam/Quảng cáo hoặc gửi lại liên kết sau khi hết thời gian chờ.'
+      : 'Hãy mở liên kết trong email. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.';
     confirmationNotice.dataset.state = 'success';
     confirmationNotice.hidden = false;
     startResendCooldown(60);
   }
 
-  async function resendSignupConfirmation() {
+  async function resendEmailAction() {
     if (!client || !confirmationEmailAddress || resendCooldown || resendInProgress) return;
     resendInProgress = true;
     startResendCooldown(60);
-    confirmationNotice.textContent = 'Đang gửi lại email xác nhận…';
+    confirmationNotice.textContent = emailActionType === 'recovery'
+      ? 'Đang gửi lại liên kết khôi phục…'
+      : 'Đang gửi lại email xác nhận…';
     confirmationNotice.dataset.state = 'info';
     confirmationNotice.hidden = false;
     try {
-      const { error } = await client.auth.resend({
-        type: 'signup',
-        email: confirmationEmailAddress,
-        options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
-      });
+      const { error } = emailActionType === 'recovery'
+        ? await client.auth.resetPasswordForEmail(confirmationEmailAddress, {
+          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`
+        })
+        : await client.auth.resend({
+          type: 'signup',
+          email: confirmationEmailAddress,
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+        });
       if (error) throw error;
-      confirmationNotice.textContent = 'Nếu tài khoản cần xác nhận, email sẽ được gửi lại đến địa chỉ này.';
+      confirmationNotice.textContent = emailActionType === 'recovery'
+        ? 'Nếu email này có tài khoản, liên kết khôi phục sẽ được gửi đến địa chỉ này.'
+        : 'Nếu tài khoản cần xác nhận, email sẽ được gửi lại đến địa chỉ này.';
       confirmationNotice.dataset.state = 'success';
     } catch (error) {
-      confirmationNotice.textContent = `Chưa gửi lại được email. ${authErrorMessage(error)}`;
+      const message = emailActionType === 'recovery'
+        ? resetRequestErrorMessage(error)
+        : authErrorMessage(error);
+      confirmationNotice.textContent = `Chưa gửi lại được email. ${message}`;
       confirmationNotice.dataset.state = 'error';
     } finally {
       resendInProgress = false;
@@ -270,7 +317,7 @@
 
   function setMode(nextMode) {
     mode = nextMode;
-    resetSignupConfirmation();
+    resetEmailAction();
     if (accountSession.hidden) {
       accountTabs.hidden = false;
       form.hidden = false;
@@ -367,6 +414,103 @@
     return error?.message || 'Không thể xử lý yêu cầu. Hãy thử lại.';
   }
 
+  function resetRequestErrorMessage(error) {
+    if (isNetworkError(error)) {
+      return 'Không thể kết nối để gửi email. Kiểm tra mạng rồi thử lại.';
+    }
+    if (error?.code === 'over_email_send_rate_limit') {
+      return 'Đã yêu cầu gửi email quá nhanh. Hãy đợi một lúc rồi thử lại.';
+    }
+    return 'Không thể gửi yêu cầu khôi phục lúc này. Hãy thử lại sau.';
+  }
+
+  function isNetworkError(error) {
+    return !navigator.onLine ||
+      error?.name === 'TypeError' ||
+      error?.name === 'AuthRetryableFetchError' ||
+      /failed to fetch|network request|connection (lost|failed)|timed out/i.test(error?.message || '');
+  }
+
+  function recoveryLinkErrorMessage(error) {
+    const code = `${error?.code || ''} ${recoveryCallback.errorCode} ${recoveryCallback.error}`.toLowerCase();
+    const details = `${error?.message || ''} ${recoveryCallback.errorDescription}`.toLowerCase();
+    if (isNetworkError(error)) {
+      return 'Không thể kiểm tra liên kết do mất kết nối. Hãy kết nối mạng rồi yêu cầu gửi liên kết mới.';
+    }
+    if (/redirect|url_not_allowed|redirect_uri/.test(`${code} ${details}`)) {
+      return 'Liên kết quay về địa chỉ chưa được cho phép trong Supabase. Hãy kiểm tra Redirect URLs hoặc yêu cầu liên kết mới sau khi cấu hình.';
+    }
+    if (/otp_expired|expired|has been used|already used/.test(`${code} ${details}`)) {
+      return 'Liên kết khôi phục đã hết hạn hoặc đã được sử dụng. Hãy nhập email để yêu cầu liên kết mới.';
+    }
+    if (/invalid|bad_jwt|access_denied/.test(`${code} ${details}`)) {
+      return 'Liên kết khôi phục không hợp lệ. Hãy nhập email để yêu cầu liên kết mới.';
+    }
+    return 'Chưa thể xác thực liên kết khôi phục. Liên kết có thể hết hạn hoặc không hợp lệ; hãy nhập email để yêu cầu liên kết mới.';
+  }
+
+  function clearRecoveryCallbackUrl() {
+    const callbackUrl = new URL(window.location.href);
+    [
+      'password-reset',
+      'error',
+      'error_code',
+      'error_description',
+      'code',
+      'token_hash',
+      'access_token',
+      'refresh_token',
+      'expires_in',
+      'expires_at',
+      'token_type'
+    ].forEach((parameter) => callbackUrl.searchParams.delete(parameter));
+    if (callbackUrl.searchParams.get('type') === 'recovery') {
+      callbackUrl.searchParams.delete('type');
+    }
+    callbackUrl.hash = '';
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${callbackUrl.pathname}${callbackUrl.search}${callbackUrl.hash}`
+    );
+  }
+
+  function showRecoveryLinkError(error) {
+    window.clearTimeout(recoveryValidationTimer);
+    hasRecoverySession = false;
+    recoverySession = null;
+    isPasswordRecovery = false;
+    clearRecoveryCallbackUrl();
+    setMode('reset');
+    showNotice(recoveryLinkErrorMessage(error), 'error');
+  }
+
+  function scheduleRecoveryValidationFailure(error) {
+    window.clearTimeout(recoveryValidationTimer);
+    recoveryValidationTimer = window.setTimeout(() => {
+      if (!hasRecoverySession) showRecoveryLinkError(error);
+    }, 300);
+  }
+
+  function activateRecoverySession(session) {
+    if (!session?.user?.id || !session.access_token) {
+      showRecoveryLinkError();
+      return;
+    }
+    window.clearTimeout(recoveryValidationTimer);
+    hasRecoverySession = true;
+    recoverySession = session;
+    clearRecoveryCallbackUrl();
+    setSessionState(null);
+    setMode('update');
+    showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
+  }
+
+  function isRecoveryTokenError(error) {
+    return /otp_expired|flow_state_expired|invalid_grant|bad_jwt|session_not_found|invalid.*token|token.*invalid|token.*expired/i
+      .test(`${error?.code || ''} ${error?.message || ''}`);
+  }
+
   function showRoleResolutionError(error) {
     if (error?.code === 'profile_missing') {
       showNotice('Đăng nhập thành công nhưng chưa tìm thấy hồ sơ trong profiles. Hãy kiểm tra hoặc chạy supabase/setup.sql; bạn có thể thử lại hoặc đăng xuất.', 'error');
@@ -425,6 +569,10 @@
   }
 
   async function submitAuth() {
+    if (mode === 'update' && (!hasRecoverySession || !recoverySession?.user?.id)) {
+      showRecoveryLinkError();
+      return;
+    }
     if (!validate()) return;
     if (!client) {
       if (!navigator.onLine) {
@@ -462,24 +610,72 @@
           const recipient = data.user?.email || email;
           form.reset();
           updatePasswordStrength();
-          showSignupConfirmation(recipient);
+          showEmailAction('signup', recipient);
         }
       } else if (mode === 'reset') {
         const { error } = await client.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`
         });
         if (error) throw error;
-        showNotice('Nếu email này có tài khoản, liên kết đặt lại mật khẩu sẽ được gửi đến hộp thư.', 'success');
-      } else if (mode === 'update') {
-        const { error } = await client.auth.updateUser({ password: password.value });
-        if (error) throw error;
-        await client.auth.signOut();
         form.reset();
+        updatePasswordStrength();
+        showEmailAction('recovery', email);
+      } else if (mode === 'update') {
+        const { error: updateError } = await client.auth.updateUser({ password: password.value });
+        if (updateError) throw updateError;
+        passwordUpdateCompleted = true;
+        hasRecoverySession = false;
+        recoverySession = null;
+        isPasswordRecovery = false;
+        form.reset();
+        updatePasswordStrength();
+
+        let signOutError;
+        try {
+          const { error } = await client.auth.signOut();
+          signOutError = error;
+        } catch (error) {
+          signOutError = error;
+        }
+        if (signOutError) {
+          let currentSession = null;
+          let sessionCheckFailed = false;
+          try {
+            const { data, error } = await client.auth.getSession();
+            if (error) throw error;
+            currentSession = data.session;
+          } catch {
+            sessionCheckFailed = true;
+          }
+
+          setSessionState(currentSession);
+          if (currentSession?.user) {
+            retrySignoutButton.hidden = true;
+          } else {
+            setMode('signin');
+            retrySignoutButton.hidden = false;
+          }
+          showNotice(
+            `Mật khẩu đã được cập nhật, nhưng chưa thể xác nhận đăng xuất.${sessionCheckFailed ? ' Không kiểm tra được trạng thái phiên.' : ' Hãy thử đăng xuất lại.'}`,
+            'error'
+          );
+          return;
+        }
+
+        passwordUpdateCompleted = false;
+        retrySignoutButton.hidden = true;
+        setSessionState(null);
         setMode('signin');
         showNotice('Mật khẩu đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới.', 'success');
       }
     } catch (error) {
-      showNotice(authErrorMessage(error), 'error');
+      if (mode === 'update' && isRecoveryTokenError(error)) {
+        showRecoveryLinkError(error);
+      } else if (mode === 'reset') {
+        showNotice(resetRequestErrorMessage(error), 'error');
+      } else {
+        showNotice(authErrorMessage(error), 'error');
+      }
     } finally {
       submitButton.disabled = false;
       setAuthBusy(false);
@@ -492,7 +688,7 @@
   $('#password-toggle').addEventListener('click', (event) => showPassword(password, event.currentTarget));
   $('#confirm-toggle').addEventListener('click', (event) => showPassword(confirmPassword, event.currentTarget));
   forgotPasswordButton.addEventListener('click', () => setMode('reset'));
-  resendConfirmationButton.addEventListener('click', resendSignupConfirmation);
+  resendConfirmationButton.addEventListener('click', resendEmailAction);
   confirmationBackButton.addEventListener('click', () => {
     const email = confirmationEmailAddress;
     setMode('signin');
@@ -508,12 +704,45 @@
     try {
       const { error } = await client.auth.signOut();
       if (error) throw error;
+      const passwordWasUpdated = passwordUpdateCompleted;
+      retrySignoutButton.hidden = true;
+      passwordUpdateCompleted = false;
       setSessionState(null);
-      showNotice('Bạn đã đăng xuất khỏi tài khoản.', 'success');
+      showNotice(
+        passwordWasUpdated
+          ? 'Mật khẩu đã được cập nhật và tài khoản đã đăng xuất.'
+          : 'Bạn đã đăng xuất khỏi tài khoản.',
+        'success'
+      );
     } catch (error) {
-      showNotice(authErrorMessage(error), 'error');
+      showNotice(
+        passwordUpdateCompleted
+          ? `Mật khẩu đã được cập nhật, nhưng chưa thể đăng xuất. ${authErrorMessage(error)}`
+          : authErrorMessage(error),
+        'error'
+      );
     } finally {
       signOutButton.disabled = false;
+    }
+  });
+  retrySignoutButton.addEventListener('click', async () => {
+    if (!client) return;
+    retrySignoutButton.disabled = true;
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+      retrySignoutButton.hidden = true;
+      passwordUpdateCompleted = false;
+      setSessionState(null);
+      setMode('signin');
+      showNotice('Mật khẩu đã được cập nhật và tài khoản đã đăng xuất.', 'success');
+    } catch (error) {
+      showNotice(
+        `Mật khẩu đã được cập nhật, nhưng chưa thể đăng xuất. ${authErrorMessage(error)}`,
+        'error'
+      );
+    } finally {
+      retrySignoutButton.disabled = false;
     }
   });
   form.addEventListener('submit', (event) => {
@@ -529,27 +758,36 @@
     if (event.target === password) updatePasswordStrength();
   });
 
-  setMode('signin');
+  setMode(isPasswordRecovery ? 'reset' : 'signin');
   if (client) {
     let authEventReceived = false;
     let sessionInitializationHandled = false;
     client.auth.onAuthStateChange((event, session) => {
       authEventReceived = true;
       if (event === 'PASSWORD_RECOVERY') {
-        setSessionState(null);
-        setMode('update');
-        showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
+        activateRecoverySession(session);
         return;
       }
       if (event === 'INITIAL_SESSION') {
         if (sessionInitializationHandled) return;
         sessionInitializationHandled = true;
-        if (isPasswordRecovery || mode === 'update') {
-          setSessionState(null);
+        if (isPasswordRecovery) {
+          if (recoveryCallback.errorCode || recoveryCallback.errorDescription) {
+            showRecoveryLinkError();
+          } else {
+            scheduleRecoveryValidationFailure();
+          }
+          return;
+        }
+        if (mode === 'update') {
           return;
         }
         setSessionState(session);
         if (session?.user) continueAfterSignIn(session.user);
+        return;
+      }
+      if (event === 'SIGNED_OUT' && isPasswordRecovery) {
+        showRecoveryLinkError();
         return;
       }
       if (mode !== 'update') setSessionState(session);
@@ -558,27 +796,27 @@
       if (authEventReceived || sessionInitializationHandled) return;
       sessionInitializationHandled = true;
       if (error) {
-        showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
+        if (isPasswordRecovery) showRecoveryLinkError(error);
+        else showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
         return;
       }
       if (isPasswordRecovery) {
-        setSessionState(null);
+        scheduleRecoveryValidationFailure();
         return;
       }
       setSessionState(data.session);
       if (data.session?.user) continueAfterSignIn(data.session.user);
     }).catch((error) => {
       if (!authEventReceived) {
-        showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
+        if (isPasswordRecovery) showRecoveryLinkError(error);
+        else showNotice(`Không thể kiểm tra phiên tài khoản. ${authErrorMessage(error)}`, 'error');
       }
     });
+  } else if (isPasswordRecovery) {
+    showRecoveryLinkError();
   } else if (!hasConfig) {
     showNotice('Để bật tài khoản, hãy cấu hình URL dự án và publishable key trong supabase-config.js.', 'error');
   } else {
     showNotice('Không tải được thư viện xác thực. Hãy kiểm tra kết nối mạng rồi tải lại trang.', 'error');
-  }
-  if (client && isPasswordRecovery) {
-    setMode('update');
-    showNotice('Đặt mật khẩu mới cho tài khoản của bạn.', 'info');
   }
 })();

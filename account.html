@@ -84,11 +84,12 @@
         <button class="account-submit" id="account-submit" type="submit">Đăng nhập <span aria-hidden="true">→</span></button>
       </form>
       <div class="account-notice" id="account-notice" role="status" aria-live="polite" tabindex="-1" hidden></div>
-      <section class="signup-confirmation" id="signup-confirmation" aria-labelledby="confirmation-title" hidden>
-        <span class="session-status"><i aria-hidden="true"></i> XÁC NHẬN EMAIL</span>
+      <button class="session-retry account-action-retry" id="retry-signout" type="button" hidden>Thử đăng xuất lại</button>
+      <section class="email-action-panel" id="email-action-panel" aria-labelledby="confirmation-title" hidden>
+        <span class="session-status"><i aria-hidden="true"></i><span id="confirmation-eyebrow">XÁC NHẬN EMAIL</span></span>
         <h2 id="confirmation-title">Kiểm tra hộp thư của bạn</h2>
-        <p>Email xác nhận đã được gửi đến <strong id="confirmation-email"></strong>.</p>
-        <p class="confirmation-help">Mở liên kết trong email để kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.</p>
+        <p><span id="confirmation-copy">Email xác nhận đã được gửi đến</span> <strong id="confirmation-email"></strong><span id="confirmation-period">.</span></p>
+        <p class="confirmation-help" id="confirmation-help">Mở liên kết trong email để kích hoạt tài khoản. Nếu chưa thấy thư, hãy kiểm tra mục thư rác hoặc Quảng cáo.</p>
         <div class="confirmation-actions">
           <button class="account-submit" id="resend-confirmation" type="button">Gửi lại email xác nhận</button>
           <button class="session-signout" id="confirmation-back-login" type="button">Quay lại đăng nhập</button>

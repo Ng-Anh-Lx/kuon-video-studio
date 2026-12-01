@@ -90,7 +90,7 @@
 .session-signout:hover:not(:disabled){border-color:#8ee3c1;color:#b8f1d8}
 .session-signout:disabled{opacity:.55;cursor:wait}
 .password-strength{display:grid;gap:7px;margin-top:3px}
-.password-strength[hidden],.signup-confirmation[hidden]{display:none!important}
+.password-strength[hidden],.email-action-panel[hidden]{display:none!important}
 .password-strength-heading{display:flex;align-items:center;justify-content:space-between;color:#aaa5b7;font-size:11px}
 .password-strength-heading strong{color:#ded8e8}
 .password-strength-meter{height:5px;overflow:hidden;border-radius:5px;background:#373341}
@@ -103,11 +103,12 @@
 .password-strength[data-level="2"] .password-strength-heading strong{color:#f5d5a2}
 .password-strength[data-level="3"] .password-strength-heading strong{color:#a9dcd7}
 .password-strength[data-level="4"] .password-strength-heading strong{color:#b8f1d8}
-.signup-confirmation{margin-top:22px;padding:20px;border:1px solid rgba(142,227,193,.24);border-radius:10px;background:rgba(142,227,193,.045)}
-.signup-confirmation h2{margin:13px 0 9px;font:600 22px/1.2 var(--display)}
-.signup-confirmation>p{margin:0 0 10px;color:#ded8e8;font-size:12px;line-height:1.6}
-.signup-confirmation>p strong{color:#b8f1d8;overflow-wrap:anywhere}
-.signup-confirmation .confirmation-help{color:#aaa5b7}
+.email-action-panel{margin-top:22px;padding:20px;border:1px solid rgba(142,227,193,.24);border-radius:10px;background:rgba(142,227,193,.045)}
+.email-action-panel h2{margin:13px 0 9px;font:600 22px/1.2 var(--display)}
+.email-action-panel>p{margin:0 0 10px;color:#ded8e8;font-size:12px;line-height:1.6}
+.email-action-panel>p strong{color:#b8f1d8;overflow-wrap:anywhere}
+.email-action-panel .confirmation-help{color:#aaa5b7}
 .confirmation-actions{display:grid;gap:9px;margin-top:17px}
 .confirmation-actions .account-submit{min-height:43px}
 .confirmation-actions button:disabled{opacity:.55;cursor:wait}
+.account-action-retry{width:100%;margin-top:10px}
