@@ -17,6 +17,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Ba khuôn dựng sẵn: Birthday Edit, Travel Diary và Memory Recap.
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
+- Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; tệp không được tải lên máy chủ.
 - Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder.
 - Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.

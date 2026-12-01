@@ -1,0 +1,60 @@
+.scene-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.scene-toolbar .icon-button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  font-size: 16px;
+}
+
+.scene-toolbar .icon-button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.scene-drag-hint {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.scene-item[draggable="true"] {
+  grid-template-columns: 60px minmax(0, 1fr) auto;
+  cursor: grab;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.scene-item.dragging {
+  opacity: .42;
+  cursor: grabbing;
+}
+
+.scene-item.drag-over {
+  border-color: var(--mint);
+  background: rgba(142, 227, 193, .1);
+}
+
+.scene-duration > span {
+  color: var(--dim);
+  font-size: 13px;
+}
+
+@media (max-width: 700px) {
+  .scene-toolbar {
+    gap: 8px;
+  }
+
+  .scene-toolbar .icon-button {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+}

@@ -6,6 +6,7 @@
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
     back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
     sceneCount: $('#scene-count'), addScene: $('#add-scene'), deleteScene: $('#delete-scene'),
+    undo: $('#undo-action'), redo: $('#redo-action'), duplicateScene: $('#duplicate-scene'),
     title: $('#scene-title'), caption: $('#scene-caption'), duration: $('#scene-duration'),
     durationOutput: $('#duration-output'), durationTotal: $('#duration-total'),
     previewFrame: $('#preview-frame'), previewArt: $('#preview-art'), mediaLayer: $('#media-layer'),
@@ -83,6 +84,11 @@
   let raf = 0;
   let sceneTimer = 0;
   let exportBusy = false;
+  const HISTORY_LIMIT = 50;
+  const undoStack = [];
+  const redoStack = [];
+  const ownedMediaUrls = new Set();
+  let historyGroup = null;
 
   const uid = () => `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
   const formatTime = (seconds) => {
@@ -96,6 +102,81 @@
     elements.status.classList.toggle('error', error);
   };
   const toggleExport = (enabled) => elements.exportButtons.forEach((button) => { button.disabled = !enabled || exportBusy; });
+
+  function captureEditorState() {
+    if (!project) return null;
+    return {
+      project: { ...project, scenes: project.scenes.map((scene) => ({ ...scene })) },
+      activeSceneId,
+      mediaUrls: new Map(mediaUrls)
+    };
+  }
+
+  function updateHistoryButtons() {
+    elements.undo.disabled = !project || undoStack.length === 0;
+    elements.redo.disabled = !project || redoStack.length === 0;
+    elements.duplicateScene.disabled = !project || project.scenes.length >= 12;
+    elements.addScene.disabled = !project || project.scenes.length >= 12;
+    elements.deleteScene.disabled = !project || project.scenes.length <= 1;
+  }
+
+  function pruneMediaUrls() {
+    const retained = new Set(mediaUrls.values());
+    [...undoStack, ...redoStack].forEach((state) => state.mediaUrls.forEach((url) => retained.add(url)));
+    for (const url of ownedMediaUrls) {
+      if (!retained.has(url)) {
+        URL.revokeObjectURL(url);
+        ownedMediaUrls.delete(url);
+      }
+    }
+  }
+
+  function recordUndo(group = '') {
+    if (!project) return;
+    const now = Date.now();
+    if (group && historyGroup?.key === group && now - historyGroup.time < 800) {
+      historyGroup.time = now;
+      redoStack.length = 0;
+      updateHistoryButtons();
+      return;
+    }
+    const state = captureEditorState();
+    if (state) undoStack.push(state);
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    redoStack.length = 0;
+    historyGroup = group ? { key: group, time: now } : null;
+    pruneMediaUrls();
+    updateHistoryButtons();
+  }
+
+  function restoreEditorState(state) {
+    if (!state) return;
+    project = { ...state.project, scenes: state.project.scenes.map((scene) => ({ ...scene })) };
+    activeSceneId = state.activeSceneId;
+    mediaUrls = new Map(state.mediaUrls);
+    stopPlayback();
+    renderAll();
+    pruneMediaUrls();
+    updateHistoryButtons();
+  }
+
+  function undoEdit() {
+    if (!undoStack.length || !project) return;
+    redoStack.push(captureEditorState());
+    historyGroup = null;
+    restoreEditorState(undoStack.pop());
+    elements.editState.textContent = 'Đã hoàn tác';
+    setStatus('Đã hoàn tác thay đổi gần nhất.');
+  }
+
+  function redoEdit() {
+    if (!redoStack.length || !project) return;
+    undoStack.push(captureEditorState());
+    historyGroup = null;
+    restoreEditorState(redoStack.pop());
+    elements.editState.textContent = 'Đã làm lại';
+    setStatus('Đã làm lại thay đổi.');
+  }
 
   async function loadPublishedTemplates() {
     const config = window.VIDEO_STUDIO_SUPABASE;
@@ -281,8 +362,14 @@
   function saveProject() {
     if (!project) return;
     const metadata = { templateId: project.templateId, name: project.name, templateSnapshot: templateSnapshot(project.templateSnapshot), format: project.format, scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName }) => ({ id, kicker, title, caption, duration, fileName })) };
-    try { localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata)); elements.saveLabel.textContent = 'Đã lưu nội dung trên thiết bị'; }
-    catch { elements.saveLabel.textContent = 'Không lưu được nội dung'; }
+    try {
+      localStorage.setItem(PROJECT_KEY, JSON.stringify(metadata));
+      elements.saveLabel.textContent = 'Đã lưu nội dung trên thiết bị';
+      elements.editState.textContent = 'Đã lưu';
+    } catch {
+      elements.saveLabel.textContent = 'Không lưu được nội dung';
+      elements.editState.textContent = 'Chưa lưu';
+    }
     if (currentUser && cloudClient) {
       clearTimeout(cloudSaveTimer);
       cloudSaveTimer = setTimeout(() => saveCloudProject(true), 900);
@@ -373,26 +460,32 @@
     if (!project) return;
     renderScenes();
     renderActiveScene();
+    elements.format.value = project.format;
+    elements.previewFrame.classList.remove('ratio-portrait', 'ratio-square', 'ratio-landscape');
+    elements.previewFrame.classList.add(`ratio-${project.format}`);
     const total = totalDuration();
     elements.durationTotal.textContent = formatTime(total);
     elements.totalTime.textContent = formatTime(total);
     elements.sceneCount.textContent = String(project.scenes.length);
     saveProject();
     elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
+    updateHistoryButtons();
   }
 
   function renderScenes() {
     elements.sceneList.innerHTML = project.scenes.map((scene, index) => {
       const url = mediaUrls.get(scene.id);
       const thumb = url && scene.fileName && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName) ? `style="background-image:url('${url}')"` : '';
-      return `<button class="scene-item ${scene.id === activeSceneId ? 'active' : ''}" type="button" data-scene="${scene.id}" aria-pressed="${scene.id === activeSceneId}">
-        <span class="scene-thumb ${thumb ? 'has-media' : ''}" ${thumb}></span><span class="scene-description"><strong>${escapeHtml(scene.title.replace(/\n/g, ' ')) || `Cảnh ${index + 1}`}</strong><small>Cảnh ${String(index + 1).padStart(2, '0')}</small></span><span class="scene-duration">${scene.duration}s</span></button>`;
+      return `<button class="scene-item ${scene.id === activeSceneId ? 'active' : ''}" type="button" draggable="true" data-scene="${escapeHtml(scene.id)}" aria-pressed="${scene.id === activeSceneId}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" title="Kéo để sắp xếp · Alt + ↑/↓ để di chuyển">
+        <span class="scene-thumb ${thumb ? 'has-media' : ''}" ${thumb}></span><span class="scene-description"><strong>${escapeHtml(scene.title.replace(/\n/g, ' ')) || `Cảnh ${index + 1}`}</strong><small>Cảnh ${String(index + 1).padStart(2, '0')}</small></span><span class="scene-duration"><span aria-hidden="true">⠿</span> ${scene.duration}s</span></button>`;
     }).join('');
-    elements.sceneList.querySelectorAll('[data-scene]').forEach((button) => button.addEventListener('click', () => {
+    elements.sceneList.onclick = (event) => {
+      const button = event.target.closest('[data-scene]');
+      if (!button) return;
       activeSceneId = button.dataset.scene;
       renderAll();
-    }));
-    elements.deleteScene.disabled = project.scenes.length <= 1;
+    };
+    updateHistoryButtons();
   }
 
   function renderActiveScene() {
@@ -450,22 +543,65 @@
     stopPlayback();
     const index = project.scenes.length + 1;
     const scene = { id: uid(), kicker: 'A MOMENT TO KEEP', title: `Khoảnh khắc\n${String(index).padStart(2, '0')}`, caption: 'Thêm lời nhắn của bạn tại đây.', duration: 3, fileName: '' };
+    recordUndo();
     project.scenes.push(scene);
     activeSceneId = scene.id;
     renderAll();
     setStatus('Đã thêm cảnh mới.');
   }
 
+  function duplicateScene() {
+    if (!project || project.scenes.length >= 12) return;
+    const index = project.scenes.findIndex((scene) => scene.id === activeSceneId);
+    if (index < 0) return;
+    recordUndo();
+    const source = project.scenes[index];
+    const duplicate = { ...source, id: uid() };
+    project.scenes.splice(index + 1, 0, duplicate);
+    const mediaUrl = mediaUrls.get(source.id);
+    if (mediaUrl) mediaUrls.set(duplicate.id, mediaUrl);
+    activeSceneId = duplicate.id;
+    renderAll();
+    setStatus('Đã nhân bản cảnh cùng nội dung và media.');
+  }
+
+  function reorderScene(sourceId, targetId) {
+    const from = project?.scenes.findIndex((scene) => scene.id === sourceId) ?? -1;
+    if (from < 0 || sourceId === targetId) return;
+    const targetIndex = targetId ? project.scenes.findIndex((scene) => scene.id === targetId) : project.scenes.length;
+    if (targetId && targetIndex < 0) return;
+    if ((!targetId && from === project.scenes.length - 1) || targetIndex === from + 1) return;
+    recordUndo();
+    const [scene] = project.scenes.splice(from, 1);
+    const to = targetId ? project.scenes.findIndex((item) => item.id === targetId) : project.scenes.length;
+    project.scenes.splice(to, 0, scene);
+    activeSceneId = scene.id;
+    renderAll();
+    setStatus('Đã sắp xếp lại thứ tự cảnh.');
+  }
+
+  function moveSceneBy(id, direction) {
+    const index = project?.scenes.findIndex((scene) => scene.id === id) ?? -1;
+    const destination = index + direction;
+    if (index < 0 || destination < 0 || destination >= project.scenes.length) return;
+    recordUndo();
+    const [scene] = project.scenes.splice(index, 1);
+    project.scenes.splice(destination, 0, scene);
+    activeSceneId = id;
+    renderAll();
+    setStatus('Đã sắp xếp lại thứ tự cảnh.');
+  }
+
   function deleteScene() {
     if (!project || project.scenes.length <= 1) return;
     stopPlayback();
     const index = project.scenes.findIndex((scene) => scene.id === activeSceneId);
+    recordUndo();
     const [removed] = project.scenes.splice(index, 1);
-    const url = mediaUrls.get(removed.id);
-    if (url) URL.revokeObjectURL(url);
     mediaUrls.delete(removed.id);
     activeSceneId = project.scenes[Math.max(0, index - 1)].id;
     renderAll();
+    pruneMediaUrls();
     setStatus('Đã xóa cảnh.');
   }
 
@@ -481,14 +617,17 @@
       return;
     }
     const scene = activeScene();
-    const oldUrl = mediaUrls.get(scene.id);
-    if (oldUrl) URL.revokeObjectURL(oldUrl);
-    mediaUrls.set(scene.id, URL.createObjectURL(file));
+    recordUndo();
+    mediaUrls.delete(scene.id);
+    const mediaUrl = URL.createObjectURL(file);
+    ownedMediaUrls.add(mediaUrl);
+    mediaUrls.set(scene.id, mediaUrl);
     scene.fileName = file.name;
     scene.pendingFile = file;
     scene.mediaMissing = false;
     stopPlayback();
     renderAll();
+    pruneMediaUrls();
     setStatus('Media đã được nạp cục bộ trên thiết bị này.');
     elements.mediaInput.value = '';
   }
@@ -496,38 +635,42 @@
   function removeSceneMedia() {
     const scene = activeScene();
     if (!scene) return;
-    const url = mediaUrls.get(scene.id);
-    if (url) URL.revokeObjectURL(url);
+    recordUndo();
     mediaUrls.delete(scene.id);
     scene.fileName = '';
     scene.mediaPath = '';
     delete scene.pendingFile;
     scene.mediaMissing = false;
     renderAll();
+    pruneMediaUrls();
     setStatus('Đã bỏ media; cảnh dùng lại hình minh họa của khuôn.');
   }
 
   function releaseMediaUrls() {
-    mediaUrls.forEach((url) => URL.revokeObjectURL(url));
+    ownedMediaUrls.forEach((url) => URL.revokeObjectURL(url));
+    ownedMediaUrls.clear();
     mediaUrls = new Map();
+    undoStack.length = 0;
+    redoStack.length = 0;
+    historyGroup = null;
+    updateHistoryButtons();
   }
 
   function setFormat() {
     if (!project) return;
+    recordUndo();
     project.format = elements.format.value;
-    elements.previewFrame.classList.remove('ratio-portrait', 'ratio-square', 'ratio-landscape');
-    elements.previewFrame.classList.add(`ratio-${project.format}`);
-    saveProject();
+    renderAll();
   }
 
   function updateField(field) {
     const scene = activeScene();
     if (!scene) return;
+    recordUndo(`field:${field}`);
     if (field === 'title') scene.title = elements.title.value;
     if (field === 'caption') scene.caption = elements.caption.value;
     if (field === 'duration') scene.duration = Number(elements.duration.value);
     renderAll();
-    elements.editState.textContent = 'Đã cập nhật';
   }
 
   function stopPlayback() {
@@ -765,6 +908,55 @@
   elements.back.addEventListener('click', goBack);
   elements.addScene.addEventListener('click', addScene);
   elements.deleteScene.addEventListener('click', deleteScene);
+  elements.undo.addEventListener('click', undoEdit);
+  elements.redo.addEventListener('click', redoEdit);
+  elements.duplicateScene.addEventListener('click', duplicateScene);
+  elements.sceneList.addEventListener('keydown', (event) => {
+    if (!event.altKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    const item = event.target.closest('[data-scene]');
+    if (!item) return;
+    event.preventDefault();
+    moveSceneBy(item.dataset.scene, event.key === 'ArrowUp' ? -1 : 1);
+    elements.sceneList.querySelector(`[data-scene="${CSS.escape(item.dataset.scene)}"]`)?.focus();
+  });
+  let draggedSceneId = '';
+  elements.sceneList.addEventListener('dragstart', (event) => {
+    const item = event.target.closest('[data-scene]');
+    if (!item) return;
+    draggedSceneId = item.dataset.scene;
+    item.classList.add('dragging');
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', draggedSceneId);
+    }
+  });
+  elements.sceneList.addEventListener('dragover', (event) => {
+    const item = event.target.closest('[data-scene]');
+    if (!item) return;
+    event.preventDefault();
+    elements.sceneList.querySelectorAll('.drag-over').forEach((card) => card.classList.remove('drag-over'));
+    if (item.dataset.scene !== draggedSceneId) item.classList.add('drag-over');
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  });
+  elements.sceneList.addEventListener('drop', (event) => {
+    const item = event.target.closest('[data-scene]');
+    event.preventDefault();
+    const sourceId = event.dataTransfer?.getData('text/plain') || draggedSceneId;
+    reorderScene(sourceId, item?.dataset.scene || null);
+    draggedSceneId = '';
+  });
+  elements.sceneList.addEventListener('dragend', () => {
+    draggedSceneId = '';
+    elements.sceneList.querySelectorAll('.dragging, .drag-over').forEach((card) => card.classList.remove('dragging', 'drag-over'));
+  });
+  document.addEventListener('keydown', (event) => {
+    if (!project || !(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    if (key === 'y' || (key === 'z' && event.shiftKey)) redoEdit();
+    else undoEdit();
+  });
   elements.title.addEventListener('input', () => updateField('title'));
   elements.caption.addEventListener('input', () => updateField('caption'));
   elements.duration.addEventListener('input', () => updateField('duration'));

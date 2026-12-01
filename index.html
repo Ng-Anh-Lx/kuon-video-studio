@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="editor-interactions.css">
   <link rel="stylesheet" href="game-category.css">
   <link rel="stylesheet" href="account.css">
   <link rel="stylesheet" href="ai-tools.css">
@@ -71,8 +72,14 @@
       <div class="studio-layout">
         <aside class="scene-rail panel" aria-label="Danh sách cảnh">
           <div class="panel-heading"><div><span class="overline">DÒNG THỜI GIAN</span><h3>Các cảnh <span class="count-badge" id="scene-count">0</span></h3></div><button class="icon-button" id="add-scene" type="button" title="Thêm cảnh" aria-label="Thêm cảnh">＋</button></div>
-          <div class="scene-list" id="scene-list"></div>
-          <div class="rail-footer"><span class="mini-note">Kéo thứ tự chưa hỗ trợ</span><span class="duration-total" id="duration-total">00:00</span></div>
+          <div class="scene-toolbar" role="toolbar" aria-label="Thao tác với cảnh">
+            <button class="icon-button" id="undo-action" type="button" title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled>↶</button>
+            <button class="icon-button" id="redo-action" type="button" title="Làm lại (Ctrl+Y)" aria-label="Làm lại" disabled>↷</button>
+            <button class="icon-button" id="duplicate-scene" type="button" title="Nhân bản cảnh" aria-label="Nhân bản cảnh" disabled>⧉</button>
+            <span class="scene-drag-hint">Kéo để sắp xếp</span>
+          </div>
+          <div class="scene-list" id="scene-list" aria-label="Danh sách cảnh"></div>
+          <div class="rail-footer"><span class="mini-note">Alt + ↑ / ↓ để di chuyển cảnh</span><span class="duration-total" id="duration-total">00:00</span></div>
         </aside>
 
         <section class="preview-column" aria-label="Khu vực xem trước">
