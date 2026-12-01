@@ -294,10 +294,13 @@
   function updateResetRequestControls() {
     if (mode !== 'reset') return;
     const remaining = Math.max(0, Math.ceil((resetRequestCooldown - Date.now()) / 1000));
-    submitButton.disabled = remaining > 0 || form.getAttribute('aria-busy') === 'true';
-    submitButton.innerHTML = remaining
-      ? `Gửi lại sau ${remaining} giây`
-      : 'Gửi liên kết <span aria-hidden="true">→</span>';
+    const busy = form.getAttribute('aria-busy') === 'true';
+    submitButton.disabled = remaining > 0 || busy;
+    submitButton.innerHTML = busy
+      ? 'Đang gửi…'
+      : remaining
+        ? `Gửi lại sau ${remaining} giây`
+        : 'Gửi liên kết <span aria-hidden="true">→</span>';
   }
 
   function readResetRequestCooldown() {
@@ -640,7 +643,7 @@
     if (/redirect|url_not_allowed|redirect_uri/.test(`${code} ${details}`)) {
       return 'Liên kết quay về địa chỉ chưa được cho phép trong Supabase. Hãy kiểm tra Redirect URLs hoặc yêu cầu liên kết mới sau khi cấu hình.';
     }
-    if (/otp_expired|expired|has been used|already used/.test(`${code} ${details}`)) {
+    if (/otp_expired|expired|has been used|already been used|already used/.test(`${code} ${details}`)) {
       return 'Liên kết khôi phục đã hết hạn hoặc đã được sử dụng. Hãy nhập email để yêu cầu liên kết mới.';
     }
     if (/flow_state_not_found|session_not_found|token_not_found|invalid|bad_jwt|access_denied/.test(`${code} ${details}`)) {
@@ -830,6 +833,7 @@
           showEmailAction('signup', recipient);
         }
       } else if (mode === 'reset') {
+        showNotice('Đang gửi yêu cầu khôi phục…', 'info');
         startResetRequestCooldown(60);
         const { error } = await client.auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`,
@@ -976,7 +980,18 @@
       event.target.removeAttribute('aria-invalid');
       error.textContent = '';
     }
-    if (event.target === password) updatePasswordStrength();
+    if (event.target === password) {
+      updatePasswordStrength();
+      if ((mode === 'register' || mode === 'update') && confirmPassword.value) {
+        const confirmError = fieldErrors.get('confirm-password');
+        if (confirmPassword.value !== password.value) {
+          setError(confirmPassword, 'Hai mật khẩu chưa khớp.', confirmError);
+        } else {
+          confirmPassword.removeAttribute('aria-invalid');
+          confirmError.textContent = '';
+        }
+      }
+    }
   });
 
   resetRequestCooldown = readResetRequestCooldown();
