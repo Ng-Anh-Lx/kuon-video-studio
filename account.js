@@ -20,6 +20,11 @@
   const confirmPassword = $('#confirm-password');
   const passwordToggle = $('#password-toggle');
   const confirmPasswordToggle = $('#confirm-toggle');
+  const fieldErrors = new Map([
+    ['email', $('#email-error')],
+    ['password', $('#password-error')],
+    ['confirm-password', $('#confirm-error')]
+  ]);
   const passwordStrength = $('#password-strength');
   const passwordStrengthLabel = $('#password-strength-label');
   const passwordStrengthMeter = $('#password-strength-meter');
@@ -966,7 +971,7 @@
     submitAuth();
   });
   form.addEventListener('input', (event) => {
-    const error = event.target.id && $(`#${event.target.id}-error`);
+    const error = fieldErrors.get(event.target.id);
     if (error && event.target.getAttribute('aria-invalid') === 'true') {
       event.target.removeAttribute('aria-invalid');
       error.textContent = '';
