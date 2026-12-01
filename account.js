@@ -643,7 +643,7 @@
     if (/otp_expired|expired|has been used|already used/.test(`${code} ${details}`)) {
       return 'Liên kết khôi phục đã hết hạn hoặc đã được sử dụng. Hãy nhập email để yêu cầu liên kết mới.';
     }
-    if (/invalid|bad_jwt|access_denied/.test(`${code} ${details}`)) {
+    if (/flow_state_not_found|session_not_found|token_not_found|invalid|bad_jwt|access_denied/.test(`${code} ${details}`)) {
       return 'Liên kết khôi phục không hợp lệ. Hãy nhập email để yêu cầu liên kết mới.';
     }
     return 'Chưa thể xác thực liên kết khôi phục. Liên kết có thể hết hạn hoặc không hợp lệ; hãy nhập email để yêu cầu liên kết mới.';
