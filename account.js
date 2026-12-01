@@ -32,6 +32,9 @@
   const roleRetryButton = $('#role-retry');
   const forgotPasswordButton = $('#forgot-password');
   const connectionNotice = $('#connection-notice');
+  const captchaContainer = $('#account-captcha');
+  const captchaStatus = $('#captcha-status');
+  const captchaWidget = $('#captcha-widget');
   const confirmationPanel = $('#email-action-panel');
   const confirmationEmailText = $('#confirmation-email');
   const confirmationEyebrow = $('#confirmation-eyebrow');
@@ -57,6 +60,9 @@
   let recoverySession = null;
   let recoveryValidationTimer;
   let passwordUpdateCompleted = false;
+  let captchaToken = '';
+  let captchaWidgetId = null;
+  let captchaLoadFailed = false;
   const config = window.VIDEO_STUDIO_SUPABASE;
   const hasConfig = Boolean(
     config?.url &&
@@ -67,6 +73,11 @@
   const client = hasConfig && window.supabase?.createClient
     ? window.supabase.createClient(config.url, config.publishableKey)
     : null;
+  const captchaEnabled = Boolean(
+    client &&
+    typeof config.turnstileSiteKey === 'string' &&
+    config.turnstileSiteKey.trim()
+  );
   const commonPasswords = new Set([
     'password', 'password123', 'qwerty', 'qwerty123', 'letmein',
     'welcome1', 'admin123', 'iloveyou', 'abc123', '12345678',
@@ -77,6 +88,91 @@
     notice.textContent = message;
     notice.dataset.state = state;
     notice.hidden = false;
+  }
+
+  function renderCaptchaWidget() {
+    if (!captchaEnabled || captchaWidgetId !== null) return;
+    if (!window.turnstile?.render) {
+      captchaLoadFailed = true;
+      captchaStatus.textContent = 'Không tải được xác minh bảo mật. Hãy tải lại trang hoặc thử sau.';
+      return;
+    }
+
+    try {
+      captchaWidgetId = window.turnstile.render(captchaWidget, {
+        sitekey: config.turnstileSiteKey.trim(),
+        theme: 'dark',
+        callback: (token) => {
+          captchaToken = token;
+          captchaLoadFailed = false;
+          captchaStatus.textContent = 'Đã xác minh. Bạn có thể tiếp tục.';
+        },
+        'expired-callback': () => {
+          captchaToken = '';
+          captchaStatus.textContent = 'Xác minh đã hết hạn. Hãy hoàn tất lại để tiếp tục.';
+        },
+        'error-callback': () => {
+          captchaToken = '';
+          captchaLoadFailed = true;
+          captchaStatus.textContent = 'Không thể xác minh lúc này. Hãy thử tải lại trang.';
+        }
+      });
+    } catch {
+      captchaLoadFailed = true;
+      captchaStatus.textContent = 'Không thể tải xác minh bảo mật. Hãy kiểm tra site key và thử lại.';
+    }
+  }
+
+  function initializeCaptcha() {
+    if (!captchaEnabled) return;
+    captchaContainer.hidden = false;
+    captchaStatus.textContent = 'Hoàn tất xác minh bảo mật để tiếp tục.';
+
+    if (window.turnstile?.render) {
+      renderCaptchaWidget();
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.onload = renderCaptchaWidget;
+    script.onerror = () => {
+      captchaLoadFailed = true;
+      captchaStatus.textContent = 'Không tải được xác minh bảo mật. Hãy kiểm tra kết nối rồi tải lại trang.';
+      showNotice('Không tải được xác minh bảo mật. Hãy kết nối mạng hoặc thử lại sau.', 'error');
+    };
+    document.head.append(script);
+  }
+
+  function getCaptchaToken() {
+    if (!captchaEnabled) return undefined;
+    if (captchaToken) return captchaToken;
+    showNotice(
+      captchaLoadFailed
+        ? 'Không thể xác minh bảo mật. Hãy thử tải lại trang.'
+        : 'Hoàn tất xác minh bảo mật trước khi tiếp tục.',
+      'error'
+    );
+    return null;
+  }
+
+  function resetCaptcha() {
+    if (!captchaEnabled) return;
+    captchaToken = '';
+    captchaStatus.textContent = 'Hoàn tất xác minh bảo mật để tiếp tục.';
+    if (captchaWidgetId !== null && window.turnstile?.reset) {
+      try {
+        window.turnstile.reset(captchaWidgetId);
+      } catch {
+        captchaLoadFailed = true;
+        captchaStatus.textContent = 'Không thể làm mới xác minh. Hãy tải lại trang để tiếp tục.';
+      }
+    }
+  }
+
+  function captchaOptions(token) {
+    return token ? { captchaToken: token } : {};
   }
 
   function showOfflineNotice() {
@@ -213,6 +309,7 @@
     accountSession.hidden = true;
     accountTabs.hidden = true;
     form.hidden = true;
+    captchaContainer.hidden = !captchaEnabled;
     notice.hidden = true;
     $('#account-title').innerHTML = type === 'recovery'
       ? 'Kiểm tra <span>hộp thư.</span>'
@@ -230,6 +327,16 @@
 
   async function resendEmailAction() {
     if (!client || !confirmationEmailAddress || resendCooldown || resendInProgress) return;
+    if (captchaEnabled && !captchaToken) {
+      confirmationNotice.textContent = captchaLoadFailed
+        ? 'Không thể xác minh bảo mật. Hãy tải lại trang rồi thử lại.'
+        : 'Hoàn tất xác minh bảo mật trước khi gửi lại email.';
+      confirmationNotice.dataset.state = 'error';
+      confirmationNotice.hidden = false;
+      return;
+    }
+
+    const requestCaptchaOptions = captchaOptions(captchaToken);
     resendInProgress = true;
     startResendCooldown(60);
     confirmationNotice.textContent = emailActionType === 'recovery'
@@ -240,12 +347,16 @@
     try {
       const { error } = emailActionType === 'recovery'
         ? await client.auth.resetPasswordForEmail(confirmationEmailAddress, {
-          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`
+          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`,
+          ...requestCaptchaOptions
         })
         : await client.auth.resend({
           type: 'signup',
           email: confirmationEmailAddress,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+          options: {
+            emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+            ...requestCaptchaOptions
+          }
         });
       if (error) throw error;
       confirmationNotice.textContent = emailActionType === 'recovery'
@@ -261,6 +372,7 @@
     } finally {
       resendInProgress = false;
       updateResendControls();
+      resetCaptcha();
     }
   }
 
@@ -279,6 +391,7 @@
     accountSession.hidden = !active;
     accountTabs.hidden = active;
     form.hidden = active;
+    captchaContainer.hidden = !captchaEnabled || active || mode === 'update';
 
     if (active) {
       $('#account-title').innerHTML = 'Bạn đã <span>đăng nhập.</span>';
@@ -324,6 +437,7 @@
     }
     const registering = mode === 'register';
     const changingPassword = mode === 'update';
+    captchaContainer.hidden = !captchaEnabled || hasActiveSession || changingPassword;
     const showingConfirm = registering || changingPassword;
     passwordStrength.hidden = !showingConfirm;
     updatePasswordStrength();
@@ -408,6 +522,8 @@
     if (error?.code === 'email_not_confirmed') return 'Bạn cần xác nhận email trước khi đăng nhập.';
     if (error?.code === 'weak_password') return 'Mật khẩu chưa đủ mạnh. Hãy chọn mật khẩu khác.';
     if (error?.code === 'user_already_exists') return 'Email này đã được đăng ký. Hãy đăng nhập.';
+    if (error?.code === 'captcha_failed') return 'Xác minh bảo mật thất bại. Hãy tải lại CAPTCHA hoặc kiểm tra cấu hình Turnstile.';
+    if (error?.status === 429 || error?.code === 'over_request_rate_limit') return 'Có quá nhiều yêu cầu trong thời gian ngắn. Hãy đợi một lúc rồi thử lại.';
     if (error?.code === 'over_email_send_rate_limit') return 'Email xác nhận vừa được gửi gần đây. Hãy đợi trước khi thử lại.';
     if (!navigator.onLine) return 'Bạn đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.';
     if (error?.name === 'TypeError') return 'Không kết nối được dịch vụ tài khoản. Hãy kiểm tra kết nối mạng hoặc thử lại sau.';
@@ -418,7 +534,10 @@
     if (isNetworkError(error)) {
       return 'Không thể kết nối để gửi email. Kiểm tra mạng rồi thử lại.';
     }
-    if (error?.code === 'over_email_send_rate_limit') {
+    if (error?.code === 'captcha_failed') {
+      return 'Xác minh bảo mật thất bại. Hãy tải lại CAPTCHA hoặc kiểm tra cấu hình Turnstile.';
+    }
+    if (error?.status === 429 || error?.code === 'over_request_rate_limit' || error?.code === 'over_email_send_rate_limit') {
       return 'Đã yêu cầu gửi email quá nhanh. Hãy đợi một lúc rồi thử lại.';
     }
     return 'Không thể gửi yêu cầu khôi phục lúc này. Hãy thử lại sau.';
@@ -585,6 +704,10 @@
       return;
     }
 
+    const captchaProtectedAction = ['signin', 'register', 'reset'].includes(mode);
+    const captchaRequestToken = captchaProtectedAction ? getCaptchaToken() : undefined;
+    if (captchaEnabled && captchaProtectedAction && !captchaRequestToken) return;
+    const captchaRequestOptions = captchaOptions(captchaRequestToken);
     const originalLabel = submitButton.innerHTML;
     submitButton.disabled = true;
     setAuthBusy(true);
@@ -593,14 +716,21 @@
       const email = emailInput.value.trim().toLowerCase();
 
       if (mode === 'signin') {
-        const { data, error } = await client.auth.signInWithPassword({ email, password: password.value });
+        const { data, error } = await client.auth.signInWithPassword({
+          email,
+          password: password.value,
+          ...(captchaRequestToken ? { options: captchaRequestOptions } : {})
+        });
         if (error) throw error;
         await continueAfterSignIn(data.user);
       } else if (mode === 'register') {
         const { data, error } = await client.auth.signUp({
           email,
           password: password.value,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+          options: {
+            emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+            ...captchaRequestOptions
+          }
         });
         if (error) throw error;
         if (data.session && data.user) {
@@ -614,7 +744,8 @@
         }
       } else if (mode === 'reset') {
         const { error } = await client.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`
+          redirectTo: `${window.location.origin}${window.location.pathname}?password-reset=1`,
+          ...captchaRequestOptions
         });
         if (error) throw error;
         form.reset();
@@ -680,6 +811,7 @@
       submitButton.disabled = false;
       setAuthBusy(false);
       if (submitButton.textContent === 'Đang xử lý…') submitButton.innerHTML = originalLabel;
+      if (captchaProtectedAction) resetCaptcha();
     }
   }
 
@@ -759,6 +891,7 @@
   });
 
   setMode(isPasswordRecovery ? 'reset' : 'signin');
+  initializeCaptcha();
   if (client) {
     let authEventReceived = false;
     let sessionInitializationHandled = false;

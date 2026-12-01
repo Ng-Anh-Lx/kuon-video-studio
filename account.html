@@ -12,7 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="account.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="account.js" defer></script>
 </head>
@@ -34,6 +34,10 @@
       <h1 id="account-title">Chào bạn <span>quay lại.</span></h1>
       <p class="account-intro">Đăng nhập để tiếp tục câu chuyện sáng tạo của bạn.</p>
       <div class="account-connection" id="connection-notice" role="status" aria-live="polite" hidden></div>
+      <div class="account-captcha" id="account-captcha" hidden>
+        <p id="captcha-status" role="status" aria-live="polite">Hoàn tất xác minh bảo mật để tiếp tục.</p>
+        <div id="captcha-widget"></div>
+      </div>
 
       <section class="account-session" id="account-session" aria-labelledby="account-session-title" hidden>
         <span class="session-status"><i aria-hidden="true"></i> PHIÊN ĐANG HOẠT ĐỘNG</span>
