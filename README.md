@@ -20,7 +20,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Tệp không được tải lên máy chủ.
 - Xem trước theo dòng thời gian và dựng tệp WebM bằng Canvas + MediaRecorder; media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, font, tỷ lệ, crop và độ mờ dùng chung các thông số giữa xem trước và xuất.
-- Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang.
+- Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
 - Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xuất.
 - Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.
