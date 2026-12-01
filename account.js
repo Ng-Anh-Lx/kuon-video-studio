@@ -18,6 +18,8 @@
   const emailInput = $('#email');
   const password = $('#password');
   const confirmPassword = $('#confirm-password');
+  const passwordToggle = $('#password-toggle');
+  const confirmPasswordToggle = $('#confirm-toggle');
   const passwordStrength = $('#password-strength');
   const passwordStrengthLabel = $('#password-strength-label');
   const passwordStrengthMeter = $('#password-strength-meter');
@@ -493,6 +495,7 @@
 
   function setMode(nextMode) {
     mode = nextMode;
+    resetPasswordVisibility();
     resetEmailAction();
     if (accountSession.hidden) {
       accountTabs.hidden = false;
@@ -573,12 +576,21 @@
     return valid;
   }
 
-  function showPassword(input, button) {
-    const visible = input.type === 'password';
+  function setPasswordVisibility(input, button, visible, label) {
     input.type = visible ? 'text' : 'password';
     button.textContent = visible ? 'Ẩn' : 'Hiện';
     button.setAttribute('aria-pressed', String(visible));
-    button.setAttribute('aria-label', visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+    button.setAttribute('aria-label', `${visible ? 'Ẩn' : 'Hiện'} ${label}`);
+  }
+
+  function resetPasswordVisibility() {
+    setPasswordVisibility(password, passwordToggle, false, 'mật khẩu');
+    setPasswordVisibility(confirmPassword, confirmPasswordToggle, false, 'mật khẩu xác nhận');
+  }
+
+  function showPassword(input, button, label) {
+    const visible = input.type === 'password';
+    setPasswordVisibility(input, button, visible, label);
   }
 
   function authErrorMessage(error) {
@@ -889,8 +901,8 @@
 
   signInTab.addEventListener('click', () => setMode('signin'));
   registerTab.addEventListener('click', () => setMode('register'));
-  $('#password-toggle').addEventListener('click', (event) => showPassword(password, event.currentTarget));
-  $('#confirm-toggle').addEventListener('click', (event) => showPassword(confirmPassword, event.currentTarget));
+  passwordToggle.addEventListener('click', () => showPassword(password, passwordToggle, 'mật khẩu'));
+  confirmPasswordToggle.addEventListener('click', () => showPassword(confirmPassword, confirmPasswordToggle, 'mật khẩu xác nhận'));
   forgotPasswordButton.addEventListener('click', () => setMode('reset'));
   resendConfirmationButton.addEventListener('click', resendEmailAction);
   confirmationBackButton.addEventListener('click', () => {
@@ -989,6 +1001,12 @@
         if (mode === 'update') {
           return;
         }
+        setSessionState(session);
+        if (session?.user) continueAfterSignIn(session.user);
+        return;
+      }
+      if (event === 'SIGNED_IN') {
+        if (mode === 'update' || hasRecoverySession || isPasswordRecovery) return;
         setSessionState(session);
         if (session?.user) continueAfterSignIn(session.user);
         return;
