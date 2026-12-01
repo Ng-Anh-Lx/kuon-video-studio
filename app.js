@@ -3,6 +3,8 @@
 
   const sceneManager = window.VideoStudioSceneManager;
   if (!sceneManager) throw new Error('Không tải được mô-đun quản lý cảnh.');
+  const exportQuality = window.VideoStudioExportQuality;
+  if (!exportQuality) throw new Error('Không tải được mô-đun theo dõi chất lượng xuất.');
   const $ = (selector) => document.querySelector(selector);
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
@@ -21,6 +23,7 @@
     currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
     exportHint: $('#export-hint'), exportResolution: $('#export-resolution'), exportFps: $('#export-fps'),
     exportBitrate: $('#export-bitrate'), cancelExport: $('#cancel-export'),
+    exportQualityWarning: $('#export-quality-warning'),
     status: $('#status-message'), saveLabel: $('#save-label'), editState: $('#edit-state'),
     saveCloud: $('#save-cloud-project'), projectList: $('#project-list'), cloudProjectLink: $('#cloud-project-link')
   };
@@ -140,6 +143,32 @@
     if (format === 'landscape') return high ? [1920, 1080] : [1280, 720];
     if (format === 'square') return high ? [1080, 1080] : [900, 900];
     return high ? [1080, 1920] : [720, 1280];
+  }
+  function updateOutputQualityWarning() {
+    if (!project || !elements.exportQualityWarning) return;
+    const resolution = Number(elements.exportResolution.value) === 1080 ? 1080 : 720;
+    const [outputWidth, outputHeight] = outputDimensions(project.format, resolution);
+    const lowResolution = exportQuality.findLowResolutionScenes(project.scenes, outputWidth, outputHeight);
+    if (!lowResolution.length) {
+      elements.exportQualityWarning.hidden = true;
+      elements.exportQualityWarning.textContent = '';
+      return;
+    }
+
+    const sources = lowResolution.slice(0, 3).map(({ index, width, height }) =>
+      `Cảnh ${index + 1} (${width}×${height})`);
+    if (lowResolution.length > sources.length) sources.push(`và ${lowResolution.length - sources.length} cảnh khác`);
+    const [lowerWidth, lowerHeight] = outputDimensions(project.format, 720);
+    const allFit720 = lowResolution.every(({ width, height }) =>
+      exportQuality.coverScale(width, height, lowerWidth, lowerHeight) <= 1.01);
+    const recommendation = resolution === 1080
+      ? allFit720
+        ? 'Nên chọn 720p để tránh phóng lớn nguồn.'
+        : 'Chọn 720p có thể giảm phóng lớn; dùng nguồn lớn hơn để đạt độ nét tốt hơn.'
+      : 'Nguồn vẫn thấp hơn đầu ra 720p; hãy dùng media có độ phân giải cao hơn.';
+    elements.exportQualityWarning.textContent =
+      `${sources.join(', ')} thấp hơn đầu ra ${outputWidth}×${outputHeight}, hình có thể kém nét. ${recommendation}`;
+    elements.exportQualityWarning.hidden = false;
   }
   const setStatus = (message, error = false) => {
     elements.status.textContent = message;
@@ -279,6 +308,7 @@
       if (kind !== 'image' && (!Number.isFinite(media.duration) || media.duration <= 0)) {
         throw new Error('Tệp không có thời lượng metadata hợp lệ.');
       }
+      return { width, height, duration: kind === 'image' ? null : media.duration };
     } finally {
       if (kind !== 'image') {
         media.pause();
@@ -564,8 +594,9 @@
           : previous?.audio_path ? Number(previous.audio_size_bytes) || MAX_MEDIA_BYTES : Number(project.audioSizeBytes) || 0
       };
       const uploaded = await uploadProjectMedia(cloudProjectId, previous, previousRevisions || []);
-      const scenes = project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaPath, mediaSizeBytes }) => ({
-        id, kicker, title, caption, duration, fileName: fileName || '', mediaPath: mediaPath || '', mediaSizeBytes: Number(mediaSizeBytes) || 0
+      const scenes = project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaPath, mediaSizeBytes, mediaWidth, mediaHeight }) => ({
+        id, kicker, title, caption, duration, fileName: fileName || '', mediaPath: mediaPath || '', mediaSizeBytes: Number(mediaSizeBytes) || 0,
+        mediaWidth: Number(mediaWidth) || 0, mediaHeight: Number(mediaHeight) || 0
       }));
       const record = {
         id: cloudProjectId,
@@ -876,8 +907,9 @@
       localAudioSaved,
       localAudioKey,
       localMediaSceneIds: project.scenes.filter((scene) => scene.localMediaSaved).map((scene) => scene.id),
-      scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaSizeBytes, localMediaSaved, localMediaKey }) => ({
+      scenes: project.scenes.map(({ id, kicker, title, caption, duration, fileName, mediaSizeBytes, mediaWidth, mediaHeight, localMediaSaved, localMediaKey }) => ({
         id, kicker, title, caption, duration, fileName, mediaSizeBytes: mediaSizeBytes || 0,
+        mediaWidth: Number(mediaWidth) || 0, mediaHeight: Number(mediaHeight) || 0,
         localMediaSaved: Boolean(localMediaSaved), localMediaKey: localMediaKey || ''
       }))
     };
@@ -915,12 +947,14 @@
           if (!record?.blob) throw new Error('Không tìm thấy Blob đã lưu.');
           const file = new File([record.blob], record.fileName || scene.fileName || 'media', { type: record.type || record.blob.type });
           const kind = file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name) ? 'image' : 'video';
-          await inspectMediaFile(file, kind);
+          const dimensions = await inspectMediaFile(file, kind);
           const url = URL.createObjectURL(file);
           ownedMediaUrls.add(url);
           mediaUrls.set(scene.id, url);
           scene.fileName = file.name;
           scene.mediaSizeBytes = file.size;
+          scene.mediaWidth = dimensions.width;
+          scene.mediaHeight = dimensions.height;
           scene.pendingFile = file;
           scene.localMediaSaved = true;
           scene.localMediaKey = localMediaKey;
@@ -1019,7 +1053,7 @@
     const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
     project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, scenes: template.scenes.map(([kicker, title, caption, duration], index) => {
       const prior = saved?.scenes?.[index];
-      return { id: prior?.id || uid(), kicker: prior?.kicker ?? kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '', mediaSizeBytes: Number(prior?.mediaSizeBytes) || 0, mediaMissing: Boolean(prior?.fileName) };
+      return { id: prior?.id || uid(), kicker: prior?.kicker ?? kicker, title: prior?.title ?? title, caption: prior?.caption ?? caption, duration: Number(prior?.duration || duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '', mediaSizeBytes: Number(prior?.mediaSizeBytes) || 0, mediaWidth: Number(prior?.mediaWidth) || 0, mediaHeight: Number(prior?.mediaHeight) || 0, mediaMissing: Boolean(prior?.fileName) };
     }) };
     elements.editor.dataset.category = template.category || 'studio';
     if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => project.scenes.push({ ...scene, kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName) }));
@@ -1074,6 +1108,7 @@
     elements.durationTotal.textContent = formatTime(total);
     elements.totalTime.textContent = formatTime(total);
     elements.sceneCount.textContent = String(project.scenes.length);
+    updateOutputQualityWarning();
     const savedLocally = saveProject();
     elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
     updateHistoryButtons();
@@ -1094,6 +1129,15 @@
       renderAll();
     };
     updateHistoryButtons();
+  }
+
+  function recordSceneMediaDimensions(scene, url, width, height) {
+    if (!project?.scenes.includes(scene) || mediaUrls.get(scene.id) !== url ||
+      !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0 ||
+      (scene.mediaWidth === width && scene.mediaHeight === height)) return;
+    scene.mediaWidth = width;
+    scene.mediaHeight = height;
+    updateOutputQualityWarning();
   }
 
   function renderActiveScene() {
@@ -1130,9 +1174,16 @@
         video.playsInline = true;
         video.autoplay = true;
         video.className = 'local-preview-video';
+        video.addEventListener('loadedmetadata', () =>
+          recordSceneMediaDimensions(scene, url, video.videoWidth, video.videoHeight), { once: true });
         elements.mediaLayer.append(video);
         elements.mediaLayer.classList.add('visible');
         video.play().catch(() => {});
+      }
+      if ((!scene.mediaWidth || !scene.mediaHeight) && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName)) {
+        const probe = new Image();
+        probe.onload = () => recordSceneMediaDimensions(scene, url, probe.naturalWidth, probe.naturalHeight);
+        probe.src = url;
       }
       elements.mediaStatus.textContent = `Đang dùng: ${scene.fileName}`;
       elements.removeMedia.classList.remove('is-hidden');
@@ -1345,7 +1396,7 @@
     elements.mediaInput.disabled = true;
     setStatus('Đang kiểm tra định dạng và metadata của media…');
     try {
-      await inspectMediaFile(file, kind);
+      const dimensions = await inspectMediaFile(file, kind);
       if (project !== projectAtSelection || !project.scenes.includes(scene)) return;
       await storeLocalMedia(localMediaKey, file);
       stored = true;
@@ -1359,6 +1410,8 @@
       scene.localMediaSaved = true;
       scene.localMediaKey = localMediaKey;
       scene.mediaSizeBytes = file.size;
+      scene.mediaWidth = dimensions.width;
+      scene.mediaHeight = dimensions.height;
       scene.mediaMissing = false;
       applied = true;
       localMediaError = '';
@@ -1389,6 +1442,8 @@
     scene.fileName = '';
     scene.mediaPath = '';
     scene.mediaSizeBytes = 0;
+    scene.mediaWidth = 0;
+    scene.mediaHeight = 0;
     scene.localMediaSaved = false;
     scene.localMediaKey = '';
     delete scene.pendingFile;
@@ -1661,6 +1716,9 @@
         if (!video.videoWidth || !video.videoHeight || !Number.isFinite(video.duration) || video.duration <= 0) {
           throw new Error('Video thiếu metadata hợp lệ.');
         }
+        scene.mediaWidth = video.videoWidth;
+        scene.mediaHeight = video.videoHeight;
+        updateOutputQualityWarning();
         const warnings = [];
         if (audioContext && audioDestination) {
           try {
@@ -1685,6 +1743,9 @@
       if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth * image.naturalHeight > MAX_MEDIA_PIXELS) {
         throw new Error('Ảnh thiếu kích thước hợp lệ hoặc quá lớn.');
       }
+      scene.mediaWidth = image.naturalWidth;
+      scene.mediaHeight = image.naturalHeight;
+      updateOutputQualityWarning();
       if (/\.gif$/i.test(scene.fileName)) return { media: { image }, warnings: [] };
       const scale = Math.min(1, MAX_PREPARED_IMAGE_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
       const bitmap = document.createElement('canvas');
@@ -1737,6 +1798,35 @@
     });
   }
 
+  function waitUntil(deadline, signal) {
+    return new Promise((resolve, reject) => {
+      let timer = 0;
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
+      };
+      const onAbort = () => {
+        cleanup();
+        reject(new Error('Đã hủy xuất video.'));
+      };
+      const checkDeadline = () => {
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        const remaining = deadline - performance.now();
+        if (remaining <= 0) {
+          cleanup();
+          resolve();
+          return;
+        }
+        timer = setTimeout(checkDeadline, Math.ceil(remaining));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      checkDeadline();
+    });
+  }
+
   async function exportVideo() {
     if (!project || exportBusy) return;
     const mimeType = supportedMimeType();
@@ -1778,6 +1868,11 @@
     elements.exportHint.textContent = `Đang dựng WebM ${ratio[0]}×${ratio[1]} · ${fps} FPS. Giữ trang mở và ở nền trước.`;
     setStatus('Đang dựng các cảnh và mã hóa tệp WebM…');
     const originalId = activeSceneId;
+    const frameInterval = 1000 / fps;
+    let renderedFrameIntervals = 0;
+    let renderedFrameSpanMs = 0;
+    let missedFrameDeadlines = 0;
+    let nextPerformanceUpdate = performance.now() + 1000;
     try {
       await withAbort(document.fonts?.ready || Promise.resolve(), controller.signal);
       if (audioUrl || hasSourceVideo) {
@@ -1824,14 +1919,36 @@
           }
         }
         const sceneStart = performance.now();
+        let frameDeadline = sceneStart;
+        let previousFrameAt = null;
         while (!controller.signal.aborted && performance.now() - sceneStart < scene.duration * 1000) {
-          const elapsed = (performance.now() - sceneStart) / 1000;
+          await waitUntil(frameDeadline, controller.signal);
+          const frameAt = performance.now();
+          const elapsed = (frameAt - sceneStart) / 1000;
+          if (elapsed >= scene.duration) break;
           const fade = Math.min(1, elapsed / .35, (scene.duration - elapsed) / .35);
           await drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, Math.max(0, fade));
+          const frameFinishedAt = performance.now();
+          if (previousFrameAt !== null) {
+            renderedFrameIntervals++;
+            renderedFrameSpanMs += frameFinishedAt - previousFrameAt;
+          }
+          previousFrameAt = frameFinishedAt;
           const overall = elapsedAll + elapsed;
           elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
           elements.currentTime.textContent = formatTime(overall);
-          await new Promise((resolve) => setTimeout(resolve, 1000 / fps));
+          frameDeadline += frameInterval;
+          if (frameFinishedAt > frameDeadline) {
+            const missed = Math.ceil((frameFinishedAt - frameDeadline) / frameInterval);
+            missedFrameDeadlines += missed;
+            frameDeadline += missed * frameInterval;
+          }
+          if (frameFinishedAt >= nextPerformanceUpdate) {
+            const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
+            const shortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
+            elements.exportHint.textContent = `Đang dựng ${ratio[0]}×${ratio[1]} · vẽ khoảng ${measuredFps.toFixed(0)}/${fps} FPS${shortfall ? ` · đã trễ ${missedFrameDeadlines} mốc khung hình` : ''}.`;
+            nextPerformanceUpdate = frameFinishedAt + 1000;
+          }
         }
         releasePreparedScene(preparedMedia);
         preparedMedia = null;
@@ -1852,8 +1969,14 @@
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
       const warningText = warnings.length ? ` Cần lưu ý: ${warnings.join(' ')}` : '';
-      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.${warningText}`, warnings.length > 0);
-      elements.exportHint.textContent = 'Hoàn tất. Tệp WebM đã được tải xuống thiết bị của bạn.';
+      const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
+      const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
+      const fpsSummary = ` Tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS (mục tiêu ${fps} FPS).`;
+      const fpsWarning = fpsShortfall
+        ? ` Thiết bị không duy trì được tốc độ đã chọn; đã trễ ${missedFrameDeadlines} mốc khung hình. Cân nhắc giảm FPS hoặc độ phân giải.`
+        : '';
+      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.${fpsSummary}${fpsWarning}${warningText}`, warnings.length > 0 || fpsShortfall);
+      elements.exportHint.textContent = `Hoàn tất. Đã tải WebM; tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS trên mục tiêu ${fps} FPS.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
       if (recorder && recorder.state !== 'inactive') recorder.stop();
@@ -2039,6 +2162,7 @@
     elements.audioInput.click();
   });
   elements.format.addEventListener('change', setFormat);
+  elements.exportResolution.addEventListener('change', updateOutputQualityWarning);
   elements.play.addEventListener('click', playTimeline);
   elements.exportButtons.forEach((button) => button.addEventListener('click', exportVideo));
   elements.cancelExport.addEventListener('click', cancelExport);

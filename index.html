@@ -18,6 +18,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="src/editor/scene-manager.js" defer></script>
+  <script src="src/renderer/export-quality.js" defer></script>
   <script src="app.js" defer></script>
   <script src="ai-tools.js" defer></script>
 </head>
@@ -128,6 +129,7 @@
         </aside>
       </div>
       <div class="export-dock"><div><strong>Sẵn sàng cho bản dựng?</strong><span id="export-hint">Video sẽ được dựng ngay trong trình duyệt dưới dạng WebM.</span></div><div class="export-controls"><label>Độ phân giải<select id="export-resolution" aria-label="Độ phân giải xuất"><option value="720">720p</option><option value="1080">1080p</option></select></label><label>FPS<select id="export-fps" aria-label="Tốc độ khung hình"><option value="30">30</option><option value="60">60</option></select></label><label>Bitrate<select id="export-bitrate" aria-label="Bitrate xuất"><option value="5000000">5 Mbps</option><option value="8000000">8 Mbps</option><option value="12000000">12 Mbps</option></select></label></div><div class="export-actions"><button class="button button-secondary" id="save-cloud-project" type="button">Lưu dự án</button><button class="button button-secondary" id="cancel-export" type="button" hidden>Hủy xuất</button><button class="button button-export" id="export-main" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button></div></div>
+      <p class="status-message error" id="export-quality-warning" role="status" aria-live="polite" hidden></p>
       <div class="status-message" id="status-message" role="status" aria-live="polite"></div>
     </section>
   </main>
