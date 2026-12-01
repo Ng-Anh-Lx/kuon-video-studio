@@ -141,6 +141,8 @@
   let sceneTimer = 0;
   let exportBusy = false;
   let exportAbortController = null;
+  let exportCancellationMessage = '';
+  let exportCancellationIsError = false;
   const HISTORY_LIMIT = 50;
   const undoStack = [];
   const redoStack = [];
@@ -214,6 +216,25 @@
     elements.exportQualityWarning.textContent =
       `${sources.join(', ')} thấp hơn đầu ra ${outputWidth}×${outputHeight}, hình có thể kém nét. ${recommendation}`;
     elements.exportQualityWarning.hidden = false;
+  }
+  function updateExportEstimate() {
+    if (!project || exportBusy) return;
+    const bitrate = Number(elements.exportBitrate.value);
+    const fps = Number(elements.exportFps.value);
+    const resolution = Number(elements.exportResolution.value) === 1080 ? 1080 : 720;
+    const [width, height] = outputDimensions(project.format, resolution);
+    const duration = totalDuration();
+    const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, duration);
+    const estimateMb = estimatedBytes / 1_000_000;
+    const warnings = [];
+    if (exportQuality.isHighExportLoad(width, height, fps, bitrate)) {
+      warnings.push('Cấu hình này khá nặng; giảm độ phân giải, FPS hoặc bitrate nếu máy bị chậm.');
+    }
+    if (exportQuality.shouldWarnAboutOutputMemory(estimatedBytes)) {
+      warnings.push('Tệp dự kiến lớn; trình duyệt giữ các phần video trong bộ nhớ cho tới khi xuất xong.');
+    }
+    elements.exportHint.textContent =
+      `Ước tính phần video khoảng ${estimateMb.toFixed(1)} MB cho ${duration.toFixed(1)} giây (chưa gồm âm thanh/container). ${warnings.join(' ')}`.trim();
   }
   const setStatus = (message, error = false) => {
     elements.status.textContent = message;
@@ -1261,6 +1282,7 @@
     elements.totalTime.textContent = formatTime(total);
     elements.sceneCount.textContent = String(project.scenes.length);
     updateOutputQualityWarning();
+    updateExportEstimate();
     const savedLocally = saveProject();
     elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
     updateHistoryButtons();
@@ -2341,10 +2363,7 @@
         video.load();
       }
       if (image) image.removeAttribute('src');
-      return {
-        media: null,
-        warnings: [`Cảnh ${index + 1}: không thể dùng media đã chọn (${error.message}).`]
-      };
+      throw new Error(`Cảnh ${index + 1} "${scene.title}": không thể giải mã media đã chọn (${error.message}).`);
     }
   }
 
@@ -2405,10 +2424,62 @@
     });
   }
 
+  function waitForRecorderStop(stopEvent, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('MediaRecorder không dừng trong thời gian chờ.')), timeoutMs);
+      stopEvent.then(
+        () => { clearTimeout(timer); resolve(); },
+        (error) => { clearTimeout(timer); reject(error); }
+      );
+    });
+  }
+
+  function readRecordedVideoDuration(url, signal) {
+    return new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      let timeout = 0;
+      let finished = false;
+      const finish = (duration) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(timeout);
+        video.removeEventListener('loadedmetadata', onMetadata);
+        video.removeEventListener('error', onError);
+        signal.removeEventListener('abort', onAbort);
+        video.removeAttribute('src');
+        video.load();
+        resolve(duration);
+      };
+      const onMetadata = () => {
+        const lastSeekableRange = video.seekable.length - 1;
+        const duration = Number.isFinite(video.duration)
+          ? video.duration
+          : lastSeekableRange >= 0 ? video.seekable.end(lastSeekableRange) : 0;
+        finish(Number.isFinite(duration) && duration > 0 ? duration : 0);
+      };
+      const onError = () => finish(0);
+      const onAbort = () => finish(0);
+      timeout = setTimeout(() => finish(0), 8000);
+      video.addEventListener('loadedmetadata', onMetadata, { once: true });
+      video.addEventListener('error', onError, { once: true });
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) { onAbort(); return; }
+      video.src = url;
+      video.load();
+    });
+  }
+
   async function exportVideo() {
     if (!project || exportBusy) return;
     const mimeType = supportedMimeType();
     if (!mimeType) { setStatus('Trình duyệt này chưa hỗ trợ xuất WebM bằng MediaRecorder. Hãy thử Chrome hoặc Edge mới.', true); return; }
+    const unavailableMedia = exportQuality.findUnavailableMediaScenes(project.scenes, new Set(mediaUrls.keys()));
+    if (unavailableMedia.length) {
+      const sceneLabels = unavailableMedia.map(({ index, scene }) => `Cảnh ${index + 1} "${scene.title}"`);
+      setStatus(`Không thể xuất vì media đã chọn chưa sẵn sàng: ${sceneLabels.join(', ')}. Hãy khôi phục hoặc chọn lại media trước khi xuất.`, true);
+      return;
+    }
     const highResolution = elements.exportResolution.value === '1080';
     const fps = Number(elements.exportFps.value);
     const bitrate = Number(elements.exportBitrate.value);
@@ -2429,11 +2500,16 @@
       return;
     }
     let audioContext = null, audioDestination = null, audioElement = null, preparedMedia = null, recorder = null;
+    let recorderStopped = null, recorderCompletion = null, recorderVideoBitrate = 0;
+    let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
+    let recorderStartedAt = 0, recorderStoppedAt = 0;
     let masterGain = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
     let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null;
     const warnings = [];
     const controller = new AbortController();
     exportAbortController = controller;
+    exportCancellationMessage = '';
+    exportCancellationIsError = false;
     const hasSourceVideo = project.scenes.some((scene) =>
       mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName));
     stopPreviewRenderLoop();
@@ -2525,20 +2601,40 @@
           musicDuckingGain.gain.value = 1;
           source.connect(musicGain).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
         }
-        await audioContext.resume();
+        await withAbort(audioContext.resume(), controller.signal);
       }
       const chunks = [];
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      const completed = new Promise((resolve, reject) => {
-        recorder.onerror = () => reject(new Error('Lỗi trong khi mã hóa video.'));
-        recorder.onstop = resolve;
+      recorderStopped = new Promise((resolve) => {
+        recorder.addEventListener('stop', () => {
+          recorderDidStop = true;
+          recorderStoppedAt = performance.now();
+          resolve();
+        }, { once: true });
       });
+      recorderCompletion = new Promise((resolve, reject) => {
+        recorder.addEventListener('error', () => {
+          recorderFailure = new Error('Lỗi trong khi mã hóa video.');
+          controller.abort();
+          reject(recorderFailure);
+        }, { once: true });
+        recorderStopped.then(resolve);
+      });
+      // The export loop races this promise and reports its rejection from the catch block.
+      recorderCompletion.catch(() => {});
       recorder.start(250);
+      recorderStarted = true;
+      recorderStartedAt = performance.now();
+      recorderVideoBitrate = Number(recorder.videoBitsPerSecond);
+      if (!Number.isFinite(recorderVideoBitrate) || recorderVideoBitrate <= 0) recorderVideoBitrate = 0;
       let elapsedAll = 0;
       for (let sceneIndex = 0; sceneIndex < project.scenes.length && !controller.signal.aborted; sceneIndex++) {
         const scene = project.scenes[sceneIndex];
-        const prepared = await prepareSceneMedia(scene, sceneIndex, audioContext, masterGain, controller.signal);
+        const prepared = await Promise.race([
+          prepareSceneMedia(scene, sceneIndex, audioContext, masterGain, controller.signal),
+          recorderCompletion
+        ]);
         preparedMedia = prepared.media;
         warnings.push(...prepared.warnings);
         const media = preparedMedia;
@@ -2576,24 +2672,23 @@
           }
         }
         if (sceneIndex === 0 && audioElement) {
-          await withAbort(audioElement.play(), controller.signal);
+          await Promise.race([withAbort(audioElement.play(), controller.signal), recorderCompletion]);
         }
         if (sceneVideo) {
           const trim = videoTrim.normalize(scene, sceneVideo.duration);
           sceneVideo.currentTime = trim?.start || 0;
           try {
-            await withAbort(sceneVideo.play(), controller.signal);
+            await Promise.race([withAbort(sceneVideo.play(), controller.signal), recorderCompletion]);
           } catch (error) {
-            if (!controller.signal.aborted) warnings.push(`Cảnh ${sceneIndex + 1}: không thể phát video (${error.message}).`);
-            releasePreparedScene(preparedMedia);
-            preparedMedia = null;
+            if (controller.signal.aborted) throw error;
+            throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
           }
         }
         const sceneStart = performance.now();
         let frameDeadline = sceneStart;
         let previousFrameAt = null;
         while (!controller.signal.aborted && performance.now() - sceneStart < scene.duration * 1000) {
-          await waitUntil(frameDeadline, controller.signal);
+          await Promise.race([waitUntil(frameDeadline, controller.signal), recorderCompletion]);
           const frameAt = performance.now();
           const elapsed = (frameAt - sceneStart) / 1000;
           if (elapsed >= scene.duration) break;
@@ -2625,7 +2720,8 @@
         elapsedAll += scene.duration;
       }
       if (recorder.state !== 'inactive') recorder.stop();
-      await completed;
+      await waitForRecorderStop(recorderStopped, 5000);
+      await recorderCompletion;
       if (controller.signal.aborted) {
         setStatus('Đã hủy xuất video.');
         elements.exportHint.textContent = 'Quá trình xuất đã được hủy; không tạo tệp.';
@@ -2634,30 +2730,86 @@
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error('Tệp video được tạo nhưng không có dữ liệu.');
       const downloadUrl = URL.createObjectURL(blob);
+      const outputDuration = await readRecordedVideoDuration(downloadUrl, controller.signal);
+      if (controller.signal.aborted && !recorderFailure) {
+        URL.revokeObjectURL(downloadUrl);
+        const cancellationMessage = exportCancellationMessage || 'Đã hủy xuất video.';
+        setStatus(cancellationMessage, exportCancellationIsError);
+        elements.exportHint.textContent = `${cancellationMessage} Không tạo tệp.`;
+        return;
+      }
       const link = document.createElement('a');
       link.href = downloadUrl; link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}.webm`;
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
       const warningText = warnings.length ? ` Cần lưu ý: ${warnings.join(' ')}` : '';
       const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
+      const recordedDuration = recorderStoppedAt > recorderStartedAt
+        ? (recorderStoppedAt - recorderStartedAt) / 1000
+        : 0;
+      const bitrateDuration = outputDuration || recordedDuration || totalDuration();
+      const averageBitrate = exportQuality.estimateAverageBitrate(blob.size, bitrateDuration);
+      const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, totalDuration());
       const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
       const fpsSummary = ` Tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS (mục tiêu ${fps} FPS).`;
+      const bitrateMethod = outputDuration
+        ? 'đo theo metadata WebM'
+        : recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
+      const recorderBitrateSummary = recorderVideoBitrate
+        ? `MediaRecorder báo bitrate video ${(recorderVideoBitrate / 1_000_000).toFixed(1)} Mbps`
+        : 'MediaRecorder không cung cấp bitrate video';
+      const bitrateSummary = ` Bitrate trung bình toàn tệp ${bitrateMethod}: ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; ${recorderBitrateSummary} (mục tiêu ${(bitrate / 1_000_000).toFixed(1)} Mbps). Kích thước ước tính cho phần video ${(estimatedBytes / 1_000_000).toFixed(1)} MB.`;
+      const bitrateWarning = recorderVideoBitrate > 0 && recorderVideoBitrate < bitrate * 0.8
+        ? ' Trình duyệt cấu hình bitrate video thấp hơn đáng kể so với mức đã chọn.'
+        : '';
       const fpsWarning = fpsShortfall
         ? ` Thiết bị không duy trì được tốc độ đã chọn; đã trễ ${missedFrameDeadlines} mốc khung hình. Cân nhắc giảm FPS hoặc độ phân giải.`
         : '';
-      setStatus(`Đã xuất ${link.download} (${(blob.size / 1024 / 1024).toFixed(1)} MB) dưới dạng WebM.${fpsSummary}${fpsWarning}${warningText}`, warnings.length > 0 || fpsShortfall);
-      elements.exportHint.textContent = `Hoàn tất. Đã tải WebM; tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS trên mục tiêu ${fps} FPS.`;
+      setStatus(`Đã xuất ${link.download} (${(blob.size / 1_000_000).toFixed(1)} MB) dưới dạng WebM.${bitrateSummary}${fpsSummary}${bitrateWarning}${fpsWarning}${warningText}`, warnings.length > 0 || fpsShortfall || Boolean(bitrateWarning));
+      elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps, tốc độ vẽ ${measuredFps.toFixed(1)}/${fps} FPS.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
-      if (recorder && recorder.state !== 'inactive') recorder.stop();
-      if (controller.signal.aborted) {
-        setStatus('Đã hủy xuất video.');
-        elements.exportHint.textContent = 'Quá trình xuất đã được hủy; không tạo tệp.';
+      let cleanupIssue = '';
+      if (recorderStarted && recorder && recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch (stopError) {
+          cleanupIssue = `Không thể dừng MediaRecorder: ${stopError.message}`;
+        }
+      }
+      const recorderStopTimedOut = error.message?.includes('MediaRecorder không dừng trong thời gian chờ.');
+      if (recorderStarted && recorderStopped && !recorderDidStop && !recorderStopTimedOut) {
+        try {
+          await waitForRecorderStop(recorderStopped, 5000);
+        } catch (stopError) {
+          cleanupIssue = [cleanupIssue, stopError.message].filter(Boolean).join(' ');
+        }
+      } else if (recorderStopTimedOut) {
+        cleanupIssue = error.message;
+      }
+      if (recorderStarted && recorderCompletion && (recorderDidStop || recorderFailure)) {
+        await recorderCompletion.catch((completionError) => {
+          if (!controller.signal.aborted) error = completionError;
+        });
+      }
+      if (recorderFailure) error = recorderFailure;
+      if (controller.signal.aborted && !recorderFailure) {
+        const cancellationMessage = cleanupIssue
+          ? `${exportCancellationMessage || 'Đã hủy xuất video.'} ${cleanupIssue}`
+          : exportCancellationMessage || 'Đã hủy xuất video.';
+        setStatus(cancellationMessage, exportCancellationIsError || Boolean(cleanupIssue));
+        elements.exportHint.textContent = cleanupIssue
+          ? `${cancellationMessage} Không tạo tệp hoàn chỉnh.`
+          : 'Quá trình xuất đã được hủy; không tạo tệp.';
       } else {
-        setStatus(error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', true);
+        const message = [error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', cleanupIssue].filter(Boolean).join(' ');
+        setStatus(message, true);
+        elements.exportHint.textContent = message;
       }
     } finally {
       exportAbortController = null;
+      exportCancellationMessage = '';
+      exportCancellationIsError = false;
       if (audioElement) {
         if (musicLoopHandler) audioElement.removeEventListener('timeupdate', musicLoopHandler);
         if (musicEndedHandler) audioElement.removeEventListener('ended', musicEndedHandler);
@@ -2693,10 +2845,12 @@
     }
   }
 
-  function cancelExport() {
+  function cancelExport(message = 'Đang hủy xuất video…', error = false) {
+    exportCancellationMessage = message === 'Đang hủy xuất video…' ? 'Đã hủy xuất video.' : message;
+    exportCancellationIsError = error;
     exportAbortController?.abort();
     elements.cancelExport.disabled = true;
-    setStatus('Đang hủy xuất video…');
+    setStatus(message, error);
   }
 
   async function toggleAudioPreview() {
@@ -2934,15 +3088,19 @@
   elements.clearAudio.addEventListener('click', () => { elements.audioInput.value = ''; handleAudio(null); });
   elements.soundToggle.addEventListener('click', toggleAudioPreview);
   elements.format.addEventListener('change', setFormat);
-  elements.exportResolution.addEventListener('change', updateOutputQualityWarning);
+  elements.exportResolution.addEventListener('change', () => {
+    updateOutputQualityWarning();
+    updateExportEstimate();
+  });
+  elements.exportFps.addEventListener('change', updateExportEstimate);
+  elements.exportBitrate.addEventListener('change', updateExportEstimate);
   elements.play.addEventListener('click', playTimeline);
   elements.exportButtons.forEach((button) => button.addEventListener('click', exportVideo));
-  elements.cancelExport.addEventListener('click', cancelExport);
+  elements.cancelExport.addEventListener('click', () => cancelExport());
   window.addEventListener('resize', () => updatePreviewRenderVariables());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && exportBusy) {
-      setStatus('Đang hủy vì trang chuyển sang nền; thao tác này giúp tránh tệp xuất bị lỗi.', true);
-      cancelExport();
+      cancelExport('Tab chuyển sang nền; đang hủy xuất để tránh lỗi. Hãy giữ tab ở trạng thái nền trước khi xuất lại.', true);
     }
   });
   elements.saveCloud.addEventListener('click', () => saveCloudProject(false));

@@ -40,5 +40,49 @@
       measuredFps < targetFps * 0.8;
   }
 
-  return Object.freeze({ coverScale, findLowResolutionScenes, estimateRenderFps, isBelowTargetFps });
+  function estimateOutputBytes(videoBitrate, durationSeconds) {
+    if (!Number.isFinite(videoBitrate) || videoBitrate <= 0 ||
+      !Number.isFinite(durationSeconds) || durationSeconds <= 0) return 0;
+    return Math.ceil(videoBitrate * durationSeconds / 8);
+  }
+
+  function estimateAverageBitrate(fileBytes, durationSeconds) {
+    if (!Number.isFinite(fileBytes) || fileBytes <= 0 ||
+      !Number.isFinite(durationSeconds) || durationSeconds <= 0) return 0;
+    return fileBytes * 8 / durationSeconds;
+  }
+
+  function isHighExportLoad(width, height, fps, bitrate) {
+    if (![width, height, fps, bitrate].every((value) => Number.isFinite(value) && value > 0)) return false;
+    const pixelsPerSecond = width * height * fps;
+    return pixelsPerSecond >= 100_000_000 ||
+      (bitrate >= 12_000_000 && (fps >= 60 || pixelsPerSecond >= 60_000_000));
+  }
+
+  function shouldWarnAboutOutputMemory(estimatedBytes) {
+    return Number.isFinite(estimatedBytes) && estimatedBytes >= 128 * 1024 * 1024;
+  }
+
+  function findUnavailableMediaScenes(scenes, availableSceneIds) {
+    if (!Array.isArray(scenes)) return [];
+    const availableIds = availableSceneIds instanceof Set ? availableSceneIds : new Set();
+    return scenes.reduce((unavailable, scene, index) => {
+      if (scene.fileName && (scene.mediaMissing || !availableIds.has(scene.id))) {
+        unavailable.push({ scene, index });
+      }
+      return unavailable;
+    }, []);
+  }
+
+  return Object.freeze({
+    coverScale,
+    findLowResolutionScenes,
+    estimateRenderFps,
+    isBelowTargetFps,
+    estimateOutputBytes,
+    estimateAverageBitrate,
+    isHighExportLoad,
+    shouldWarnAboutOutputMemory,
+    findUnavailableMediaScenes
+  });
 }));

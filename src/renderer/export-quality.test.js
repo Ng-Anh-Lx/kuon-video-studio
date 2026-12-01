@@ -1,6 +1,10 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { coverScale, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps } = require('./export-quality.js');
+const {
+  coverScale, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps,
+  estimateOutputBytes, estimateAverageBitrate, isHighExportLoad,
+  shouldWarnAboutOutputMemory, findUnavailableMediaScenes
+} = require('./export-quality.js');
 
 test('detects sources that need upscaling after cover-cropping to the output ratio', () => {
   const scenes = [
@@ -25,4 +29,31 @@ test('estimates rendered frame rate and detects a sustained shortfall', () => {
   assert.equal(estimateRenderFps(0, 1000), 0);
   assert.equal(isBelowTargetFps(47, 60), true);
   assert.equal(isBelowTargetFps(48, 60), false);
+});
+
+test('estimates output size and average bitrate without accepting invalid inputs', () => {
+  assert.equal(estimateOutputBytes(12_000_000, 96), 144_000_000);
+  assert.equal(estimateOutputBytes(0, 96), 0);
+  assert.equal(estimateAverageBitrate(144_000_000, 96), 12_000_000);
+  assert.equal(estimateAverageBitrate(144_000_000, 0), 0);
+});
+
+test('warns for demanding configurations and large in-memory exports', () => {
+  assert.equal(isHighExportLoad(1080, 1920, 60, 12_000_000), true);
+  assert.equal(isHighExportLoad(1280, 720, 30, 5_000_000), false);
+  assert.equal(shouldWarnAboutOutputMemory(144_000_000), true);
+  assert.equal(shouldWarnAboutOutputMemory(50_000_000), false);
+});
+
+test('finds selected media that is missing or unavailable before export', () => {
+  const scenes = [
+    { id: 'ready', fileName: 'ready.png' },
+    { id: 'missing', fileName: 'missing.mp4', mediaMissing: true },
+    { id: 'unloaded', fileName: 'unloaded.png' },
+    { id: 'empty', fileName: '' }
+  ];
+
+  const unavailable = findUnavailableMediaScenes(scenes, new Set(['ready', 'missing']));
+
+  assert.deepEqual(unavailable.map(({ index }) => index), [1, 2]);
 });
