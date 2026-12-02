@@ -2202,7 +2202,7 @@
     ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
 
     const source = prepared?.video || prepared?.image;
-    if (source) { try { drawCover(ctx, source, width, height, MEDIA_OVERLAY_OPACITY, scene); } catch { /* use the generated scene background */ } }
+    if (source) drawCover(ctx, source, width, height, MEDIA_OVERLAY_OPACITY, scene);
 
     if (game) drawGameOrbits(ctx, width, height, gameState);
     const pulse = game
@@ -2286,6 +2286,21 @@
     });
   }
 
+  function connectSourceVideoAudio(video, scene, index, audioContext, masterGain) {
+    if (!audioContext || !masterGain || audioMixer.normalizeSceneGain(scene.sourceAudioGain) <= 0) return [];
+    try {
+      const audioSource = audioContext.createMediaElementSource(video);
+      const gain = audioContext.createGain();
+      gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
+      audioSource.connect(gain).connect(masterGain);
+      video.muted = false;
+      return [];
+    } catch (error) {
+      video.muted = true;
+      return [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`];
+    }
+  }
+
   async function prepareSceneMedia(scene, index, audioContext, masterGain, signal) {
     const url = mediaUrls.get(scene.id);
     if (!url || scene.mediaMissing) return { media: null, warnings: [] };
@@ -2293,7 +2308,7 @@
     try {
       if (/\.(mp4|webm|mov)$/i.test(scene.fileName)) {
         video = document.createElement('video');
-        video.preload = 'metadata';
+        video.preload = 'auto';
         video.playsInline = true;
         video.loop = false;
         video.muted = true;
@@ -2304,6 +2319,11 @@
         });
         if (!video.videoWidth || !video.videoHeight || !Number.isFinite(video.duration) || video.duration <= 0) {
           throw new Error('Video thiếu metadata hợp lệ.');
+        }
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          await waitForMediaEvent(video, 'loadeddata', 20_000, 'Thời gian chờ giải mã khung hình video đã hết.', signal, () => {
+            video.load();
+          });
         }
         scene.mediaWidth = video.videoWidth;
         scene.mediaHeight = video.videoHeight;
@@ -2319,19 +2339,7 @@
           });
         }
         updateOutputQualityWarning();
-        const warnings = [];
-        if (audioContext && masterGain && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0) {
-          try {
-            const audioSource = audioContext.createMediaElementSource(video);
-            const gain = audioContext.createGain();
-            gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
-            audioSource.connect(gain).connect(masterGain);
-            video.muted = false;
-          } catch (error) {
-            video.muted = true;
-            warnings.push(`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`);
-          }
-        }
+        const warnings = connectSourceVideoAudio(video, scene, index, audioContext, masterGain);
         return { media: { video }, warnings };
       }
 
@@ -2376,6 +2384,42 @@
     if (media?.image) {
       media.image.width = 0;
       media.image.height = 0;
+    }
+  }
+
+  async function preflightExportContent(ctx, width, height, transitionSurface, signal) {
+    let firstSceneMedia = null;
+    try {
+      for (let index = 0; index < project.scenes.length; index++) {
+        const scene = project.scenes[index];
+        let preparedMedia = null;
+        try {
+          const prepared = await prepareSceneMedia(scene, index, null, null, signal);
+          preparedMedia = prepared.media;
+          if (preparedMedia?.video) {
+            await withAbort(preparedMedia.video.play(), signal);
+            if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+              throw new Error('Video không giải mã được khung hình đầu tiên.');
+            }
+            preparedMedia.video.pause();
+          }
+          drawScene(ctx, scene, width, height, 0, preparedMedia, transitionSurface);
+          if (index === 0) {
+            firstSceneMedia = preparedMedia;
+            preparedMedia = null;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (message.startsWith(`Cảnh ${index + 1} "${scene.title}"`)) throw error;
+          throw new Error(`Cảnh ${index + 1} "${scene.title}": không thể dựng nội dung trước khi xuất (${message}).`);
+        } finally {
+          releasePreparedScene(preparedMedia);
+        }
+      }
+      return firstSceneMedia;
+    } catch (error) {
+      releasePreparedScene(firstSceneMedia);
+      throw error;
     }
   }
 
@@ -2547,6 +2591,10 @@
         if (!surfaceContext) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
         transitionSurface = { canvas: surfaceCanvas, context: surfaceContext };
       }
+      preparedMedia = await preflightExportContent(ctx, canvas.width, canvas.height, transitionSurface, controller.signal);
+      if (project.scenes.length) {
+        drawScene(ctx, project.scenes[0], canvas.width, canvas.height, 0, preparedMedia, transitionSurface);
+      }
       if (audioUrl || hasSourceVideo) {
         if (typeof AudioContext === 'undefined') {
           throw new Error('Trình duyệt này không hỗ trợ trộn âm thanh. Hãy thử Chrome hoặc Edge mới.');
@@ -2631,14 +2679,19 @@
       let elapsedAll = 0;
       for (let sceneIndex = 0; sceneIndex < project.scenes.length && !controller.signal.aborted; sceneIndex++) {
         const scene = project.scenes[sceneIndex];
-        const prepared = await Promise.race([
-          prepareSceneMedia(scene, sceneIndex, audioContext, masterGain, controller.signal),
-          recorderCompletion
-        ]);
+        const prepared = sceneIndex === 0 && preparedMedia
+          ? { media: preparedMedia, warnings: [] }
+          : await Promise.race([
+            prepareSceneMedia(scene, sceneIndex, audioContext, masterGain, controller.signal),
+            recorderCompletion
+          ]);
         preparedMedia = prepared.media;
         warnings.push(...prepared.warnings);
         const media = preparedMedia;
         const sceneVideo = media?.video;
+        if (sceneIndex === 0 && sceneVideo && audioContext && masterGain) {
+          warnings.push(...connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain));
+        }
         if (musicDuckingGain && audioContext) {
           const hasAudibleVideo = Boolean(sceneVideo && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0);
           const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
