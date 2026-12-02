@@ -94,6 +94,7 @@
     communityTemplateRights: $('#community-template-rights'),
     timelineScroll: $('#timeline-scroll'), timelineRuler: $('#timeline-ruler'),
     timelineTrack: $('#timeline-track'), timelineSummary: $('#timeline-summary'),
+    previewTimingStatus: $('#preview-timing-status'),
     timelineVisualTrack: $('#timeline-visual-track'), timelineAudioTrack: $('#timeline-audio-track'),
     timelineVisualLabel: $('#timeline-visual-label'), timelineAudioLabel: $('#timeline-audio-label'),
     soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
@@ -226,6 +227,9 @@
   let previewRaf = 0;
   let previewSceneStartedAt = 0;
   let previewElapsed = 0;
+  let previewTimingDriftMs = 0;
+  let previewMissedFrames = 0;
+  let previewLastFrameAt = 0;
   let sceneTimer = 0;
   let exportBusy = false;
   let exportAbortController = null;
@@ -1816,7 +1820,7 @@
     elements.detectBeats.textContent = beatAnalysisBusy ? 'Đang phân tích…' : 'Phân tích điểm nhấn';
     elements.syncToBeats.disabled = !(project?.beatMarkers?.length >= 2) || exportBusy;
     elements.beatCount.textContent = project?.beatMarkers?.length
-      ? `${project.beatMarkers.length} điểm nhấn`
+      ? `${project.beatBpm ? `${project.beatBpm} BPM · ` : ''}${project.beatMarkers.length} mốc nhịp`
       : 'Chưa phân tích';
     elements.addBeatMarker.disabled = !project || exportBusy;
     renderBeatMarkerList();
@@ -1983,7 +1987,7 @@
     if (!audioUrl || beatAnalysisBusy || exportBusy) return;
     beatAnalysisBusy = true;
     updateAudioToolControls();
-    setStatus('Đang phân tích năng lượng âm thanh cục bộ…');
+    setStatus('Đang phân tích onset, BPM và lưới nhịp cục bộ…');
     let context = null;
     try {
       const response = audioFile ? null : await fetch(audioUrl);
@@ -1993,16 +1997,21 @@
       const buffer = await context.decodeAudioData(await blob.arrayBuffer());
       if (buffer.duration > 30 * 60) throw new Error('Phân tích nhịp hỗ trợ nhạc nền tối đa 30 phút.');
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
-      const markers = audioBeats.detectPeaks(channels, buffer.sampleRate).slice(0, 1000);
+      const analysis = audioBeats.analyze(channels, buffer.sampleRate);
+      const markers = analysis.markers.slice(0, 1000);
       if (!project) return;
       recordUndo();
       project.beatMarkers = markers;
+      project.beatBpm = analysis.bpm;
+      project.beatDownbeat = analysis.downbeat;
+      project.beatConfidence = analysis.confidence;
+      project.beatGrid = analysis.beatGrid.slice(0, 1000);
       renderTimeline();
       updateAudioToolControls();
       saveProject();
       setStatus(markers.length
-        ? `Đã phát hiện ${markers.length} điểm nhấn âm thanh. Có thể căn thời lượng cảnh theo các điểm này.`
-        : 'Không phát hiện điểm nhấn đủ rõ; hãy thử tệp âm thanh khác.');
+        ? `Đã dựng beat grid khoảng ${analysis.bpm || '?'} BPM${analysis.confidence ? ` (độ tin cậy ${Math.round(analysis.confidence * 100)}%)` : ''}. Đã có ${markers.length} mốc nhịp; có thể chỉnh thủ công.`
+        : 'Không phát hiện nhịp đủ rõ; hãy thử tệp âm thanh khác.');
     } catch (error) {
       setStatus(`Không phân tích được nhạc nền. ${error.message}`, true);
     } finally {
@@ -3969,6 +3978,11 @@
     elements.previewArt.style.opacity = '';
     elements.previewArt.style.transform = '';
     elements.previewArt.style.filter = '';
+    if (elements.previewTimingStatus) {
+      elements.previewTimingStatus.textContent = previewMissedFrames
+        ? `Preview: trễ clock tối đa ${Math.round(previewTimingDriftMs)} ms`
+        : 'Preview: clock ổn định';
+    }
     previewSceneStartedAt = performance.now() - previewElapsed * 1000;
     updateTimelinePlayhead(timelineStartForScene(activeSceneId) + previewElapsed);
     startPreviewRenderLoop();
@@ -3983,13 +3997,24 @@
     elements.play.setAttribute('aria-label', 'Tạm dừng xem trước');
     playStarted = performance.now();
     previewElapsed = 0;
+    previewTimingDriftMs = 0;
+    previewMissedFrames = 0;
+    previewLastFrameAt = playStarted;
     let index = project.scenes.findIndex((scene) => scene.id === activeSceneId);
     if (index < 0) index = 0;
     let elapsedBefore = project.scenes.slice(0, index).reduce((sum, scene) => sum + scene.duration, 0);
     const frame = (now) => {
       if (!playing) return;
-      const elapsed = (now - playStarted) / 1000;
-      const absolute = elapsedBefore + elapsed;
+      const elapsed = timelineSchedulerTools.elapsedAt(playStarted, now);
+      const absolute = timelineSchedulerTools.elapsedAt(playStarted, now, elapsedBefore);
+      const callbackInterval = previewLastFrameAt ? now - previewLastFrameAt : 0;
+      previewLastFrameAt = now;
+      const targetInterval = 1000 / Math.max(1, Number(project.format?.fps) || 30);
+      const measuredDrift = callbackInterval > 0
+        ? timelineSchedulerTools.clockDriftMilliseconds(targetInterval / 1000, callbackInterval / 1000)
+        : 0;
+      if (Math.abs(measuredDrift) > targetInterval * 0.5) previewMissedFrames++;
+      previewTimingDriftMs = Math.max(previewTimingDriftMs, Math.abs(measuredDrift));
       if (absolute >= totalDuration()) { stopPlayback(); previewTransitionPreviousFrame = null; activeSceneId = project.scenes[0].id; renderAll(); return; }
       updateTimelinePlayhead(absolute);
       elements.currentTime.textContent = formatTime(absolute);
@@ -4006,6 +4031,11 @@
       const sceneStart = project.scenes.slice(0, nextIndex).reduce((sum, scene) => sum + scene.duration, 0);
       previewElapsed = Math.max(0, absolute - sceneStart);
       renderPreviewFrame(previewElapsed);
+      if (elements.previewTimingStatus) {
+        elements.previewTimingStatus.textContent = previewMissedFrames
+          ? `Preview: trễ clock tối đa ${Math.round(previewTimingDriftMs)} ms`
+          : 'Preview: clock ổn định';
+      }
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
@@ -5138,7 +5168,7 @@
         while (!controller.signal.aborted && performance.now() - sceneStart < scene.duration * 1000) {
           await Promise.race([waitUntil(frameDeadline, controller.signal), recorderCompletion]);
           const frameAt = performance.now();
-          const elapsed = (frameAt - sceneStart) / 1000;
+          const elapsed = timelineSchedulerTools.scheduledFrameTime(sceneStart, frameDeadline, scene.duration);
           if (elapsed >= scene.duration) break;
           const absoluteElapsed = elapsedAll + elapsed;
           for (const layer of media?.layers || []) {
@@ -5233,12 +5263,9 @@
           }
           elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
           elements.currentTime.textContent = formatTime(overall);
-          frameDeadline += frameInterval;
-          if (frameFinishedAt > frameDeadline) {
-            const missed = Math.ceil((frameFinishedAt - frameDeadline) / frameInterval);
-            missedFrameDeadlines += missed;
-            frameDeadline += missed * frameInterval;
-          }
+          const nextDeadline = timelineSchedulerTools.advanceFrameDeadline(frameDeadline, frameFinishedAt, frameInterval);
+          frameDeadline = nextDeadline.deadline;
+          missedFrameDeadlines += nextDeadline.missed;
           if (frameFinishedAt >= nextPerformanceUpdate) {
             const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
             const shortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
@@ -5708,7 +5735,13 @@
       localAudioSaved = false;
       localAudioKey = '';
       audioUrl = '';
-      if (project) project.beatMarkers = [];
+      if (project) {
+        project.beatMarkers = [];
+        project.beatGrid = [];
+        project.beatBpm = 0;
+        project.beatDownbeat = 0;
+        project.beatConfidence = 0;
+      }
       previewAudio = null;
       elements.audioName.textContent = 'Thêm tệp âm thanh';
       if (project) {
@@ -5752,7 +5785,13 @@
       localAudioSaved = true;
       localAudioKey = localAudioKeyForFile;
       audioUrl = nextUrl;
-      if (project) project.beatMarkers = [];
+      if (project) {
+        project.beatMarkers = [];
+        project.beatGrid = [];
+        project.beatBpm = 0;
+        project.beatDownbeat = 0;
+        project.beatConfidence = 0;
+      }
       clearAudioWaveform();
       previewAudio = createPreviewAudio(audioUrl, dimensions.duration);
       generateAudioWaveform();

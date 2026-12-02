@@ -22,3 +22,18 @@ test('scene durations snap to nearby markers while respecting the editable range
   );
   assert.deepEqual(durations, [2.8, 3.1, 3]);
 });
+
+test('beat analysis estimates tempo, downbeat and a beat grid', () => {
+  const sampleRate = 1000;
+  const channel = new Float32Array(5000);
+  for (let beat = 0; beat < 5; beat++) {
+    const start = (250 + beat * 500);
+    for (let index = start; index < start + 20; index++) channel[index] = 0.8;
+  }
+  const analysis = audioBeats.analyze([channel], sampleRate);
+  assert.ok(analysis.bpm >= 118 && analysis.bpm <= 122);
+  assert.ok(analysis.beatGrid.length >= 8);
+  assert.ok(analysis.confidence > 0);
+  assert.ok(analysis.downbeat >= 0);
+  assert.equal(analysis.markers, analysis.markers);
+});

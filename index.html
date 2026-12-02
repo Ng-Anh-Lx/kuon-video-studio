@@ -209,7 +209,7 @@
                 <div class="field-label-row"><span class="field-label">Đồng bộ nhịp</span><span id="beat-count">Chưa phân tích</span></div>
                 <div class="beat-actions"><button class="text-button compact" id="detect-beats" type="button" disabled>Phân tích điểm nhấn</button><button class="text-button compact" id="add-beat-marker" type="button" disabled>Thêm tại playhead</button><button class="text-button compact" id="sync-to-beats" type="button" disabled>Căn cảnh theo nhịp</button></div>
                 <div id="beat-marker-list" class="beat-marker-list" aria-label="Điểm nhấn có thể chỉnh sửa"></div>
-                <small class="hint">Phân tích RMS cục bộ; có thể thêm, sửa hoặc xóa điểm nhấn thủ công.</small>
+                <small class="hint">Phân tích onset, BPM và beat grid cục bộ; kết quả chưa xác định chắc downbeat có thể chỉnh thủ công.</small>
               </div>
               <small class="hint">Bật nút ♫ dưới khung xem trước để nghe bản phối hoàn chỉnh. Âm thanh được xử lý cục bộ.</small>
             </div>
@@ -244,7 +244,7 @@
         </aside>
       </div>
       <section class="visual-timeline panel" aria-labelledby="visual-timeline-title">
-        <div class="timeline-heading"><div><span class="overline">DỰNG CẢNH</span><h3 id="visual-timeline-title">Timeline</h3></div><span id="timeline-summary">00:00 · 0 cảnh</span></div>
+        <div class="timeline-heading"><div><span class="overline">DỰNG CẢNH</span><h3 id="visual-timeline-title">Timeline</h3></div><div><span id="timeline-summary">00:00 · 0 cảnh</span><small id="preview-timing-status" class="hint" aria-live="polite">Preview: chưa phát</small></div></div>
         <div class="timeline-scroll" id="timeline-scroll" tabindex="0" aria-label="Timeline dự án gồm track cảnh, lớp hình ảnh và âm thanh; cuộn ngang để xem toàn bộ">
           <div class="timeline-editor-grid">
             <div class="timeline-track-label timeline-ruler-label" aria-hidden="true"></div>
