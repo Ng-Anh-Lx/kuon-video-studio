@@ -62,7 +62,7 @@
     mediaPositionXOutput: $('#media-position-x-output'), mediaPositionY: $('#media-position-y'),
     mediaPositionYOutput: $('#media-position-y-output'), mediaScale: $('#media-scale'),
     mediaScaleOutput: $('#media-scale-output'),
-    imageMotion: $('#image-motion'), colorFilter: $('#color-filter'),
+    imageMotion: $('#image-motion'), beatMotionEffect: $('#beat-motion-effect'), colorFilter: $('#color-filter'),
     mediaBrightness: $('#media-brightness'), mediaBrightnessOutput: $('#media-brightness-output'),
     keyframePanel: $('#keyframe-panel'), resetKeyframes: $('#reset-keyframes'),
     videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'),
@@ -134,6 +134,7 @@
       transition: transitions.normalizeTransition(source.transition),
       keyframes: sceneEffects.normalizeKeyframes(source.keyframes),
       imageMotion: sceneEffects.normalizeImageMotion(source.imageMotion),
+      motionEffect: sceneEffects.normalizeBeatMotionEffect(source.motionEffect),
       colorFilter: sceneEffects.normalizeColorFilter(source.colorFilter),
       brightness: Math.min(1.5, Math.max(0.5, Number(source.brightness) || 1))
     };
@@ -685,6 +686,7 @@
       template_snapshot: record.template_snapshot || null,
       format: record.format,
       scenes: record.scenes || [],
+      beat_markers: Array.isArray(record.beat_markers) ? record.beat_markers : [],
       subtitles: Array.isArray(record.subtitles) ? record.subtitles : [],
       audio_path: record.audio_path || null,
       audio_size_bytes: Number(record.audio_size_bytes) || 0,
@@ -830,6 +832,7 @@
           }),
           keyframes: sceneEffects.normalizeKeyframes(scene.keyframes),
           imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
+          motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
           colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
           brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1))
         };
@@ -847,13 +850,15 @@
         audio_settings: audioMixer.normalizeAudioSettings(project.audioSettings),
         music_volume: normalizeVolume(project.musicVolume, DEFAULT_MUSIC_VOLUME),
         video_volume: normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME),
-        subtitles: subtitleTools.normalizeList(project.subtitles)
+        subtitles: subtitleTools.normalizeList(project.subtitles),
+        beat_markers: (project.beatMarkers || []).slice(0, 1000)
       };
       const { error } = await cloudClient.from('projects').upsert(record);
       let snapshotSaved = true;
       let audioSettingsSaved = true;
+      let beatMarkersSaved = true;
       let saveError = error;
-      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles/i.test(error.message || '')) {
+      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles|beat_markers/i.test(error.message || '')) {
         const compatibleRecord = { ...record };
         delete compatibleRecord.template_snapshot;
         delete compatibleRecord.audio_size_bytes;
@@ -861,11 +866,13 @@
         delete compatibleRecord.music_volume;
         delete compatibleRecord.video_volume;
         delete compatibleRecord.subtitles;
+        delete compatibleRecord.beat_markers;
         const retry = await cloudClient.from('projects').upsert(compatibleRecord);
         saveError = retry.error;
         if (!saveError) {
           snapshotSaved = false;
           audioSettingsSaved = false;
+          beatMarkersSaved = false;
         }
       }
       if (saveError) {
@@ -935,7 +942,8 @@
       const saveMessage = snapshotSaved
         ? 'Dự án đã được lưu trên tài khoản.'
         : `Dự án đã lưu.${audioSettingsSaved ? ' Chạy supabase/projects.sql để lưu kèm khuôn và giới hạn dung lượng.' : ' Cài đặt mixer chưa được đồng bộ; hãy chạy lại supabase/projects.sql.'}`;
-      setStatus(revisionWarning ? `${saveMessage} ${revisionWarning}` : saveMessage, Boolean(revisionWarning));
+      const beatWarning = beatMarkersSaved ? '' : ' Điểm nhấn nhạc chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
+      setStatus(`${saveMessage}${beatWarning}${revisionWarning ? ` ${revisionWarning}` : ''}`, Boolean(revisionWarning) || !beatMarkersSaved);
       await loadCloudProjects();
       setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
     } catch (error) {
@@ -1124,6 +1132,9 @@
       musicVolume: normalizeVolume(data.music_volume, DEFAULT_MUSIC_VOLUME),
       videoVolume: normalizeVolume(data.video_volume, DEFAULT_VIDEO_VOLUME),
       subtitles: Array.isArray(data.subtitles) ? data.subtitles : [],
+      beatMarkers: Array.isArray(data.beat_markers)
+        ? data.beat_markers.map(Number).filter(Number.isFinite).slice(0, 1000)
+        : [],
       scenes: Array.isArray(data.scenes) ? data.scenes : []
     };
     if (!openTemplate(saved.templateId, saved, saved.templateSnapshot)) return;
@@ -1215,6 +1226,7 @@
           transition: transitions.normalizeTransition(scene.transition),
           keyframes: sceneEffects.normalizeKeyframes(scene.keyframes),
           imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
+          motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
           colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
           brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
           localMediaSaved: Boolean(scene.localMediaSaved), localMediaKey: scene.localMediaKey || ''
@@ -1404,7 +1416,7 @@
     }
     const ratioLabel = String(template.tag || '').match(/(?:9:16|1:1|16:9)/)?.[0];
     const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
-    project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, musicVolume: normalizeVolume(saved?.musicVolume, DEFAULT_MUSIC_VOLUME), videoVolume: normalizeVolume(saved?.videoVolume, DEFAULT_VIDEO_VOLUME), subtitles: subtitleTools.normalizeList(saved?.subtitles), beatMarkers: Array.isArray(saved?.beatMarkers) ? saved.beatMarkers.map(Number).filter(Number.isFinite) : [], scenes: template.scenes.map((templateScene, index) => {
+    project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, musicVolume: normalizeVolume(saved?.musicVolume, DEFAULT_MUSIC_VOLUME), videoVolume: normalizeVolume(saved?.videoVolume, DEFAULT_VIDEO_VOLUME), subtitles: subtitleTools.normalizeList(saved?.subtitles), beatMarkers: Array.isArray(saved?.beatMarkers) ? saved.beatMarkers.map(Number).filter(Number.isFinite).slice(0, 1000) : [], scenes: template.scenes.map((templateScene, index) => {
       const base = normalizeScene(templateScene);
       const prior = saved?.scenes?.[index];
       const crop = mediaCrop.normalizeCropSettings(prior);
@@ -1426,6 +1438,7 @@
         localMediaKey: prior?.localMediaKey || '',
         keyframes: sceneEffects.normalizeKeyframes(prior?.keyframes || base.keyframes),
         imageMotion: sceneEffects.normalizeImageMotion(prior?.imageMotion || base.imageMotion),
+        motionEffect: sceneEffects.normalizeBeatMotionEffect(prior?.motionEffect || base.motionEffect),
         colorFilter: sceneEffects.normalizeColorFilter(prior?.colorFilter || base.colorFilter),
         brightness: Math.min(1.5, Math.max(0.5, Number(prior?.brightness ?? base.brightness) || 1))
       };
@@ -1448,6 +1461,7 @@
         transition: transitions.normalizeTransition(scene.transition),
         keyframes: sceneEffects.normalizeKeyframes(scene.keyframes),
         imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
+        motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
         colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
         brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
         kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName)
@@ -1841,6 +1855,7 @@
       transition: transitions.normalizeTransition(scene.transition),
       keyframes: sceneEffects.normalizeKeyframes(scene.keyframes),
       imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
+      motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
       colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
       brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1))
     }));
@@ -2398,6 +2413,7 @@
   function renderSceneEffectsControls(scene, hasMedia, isImage) {
     elements.imageMotion.value = sceneEffects.normalizeImageMotion(scene.imageMotion);
     elements.imageMotion.disabled = !isImage;
+    elements.beatMotionEffect.value = sceneEffects.normalizeBeatMotionEffect(scene.motionEffect);
     elements.colorFilter.value = sceneEffects.normalizeColorFilter(scene.colorFilter);
     elements.mediaBrightness.value = String(Math.round(Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)) * 100));
     elements.mediaBrightnessOutput.textContent = `${elements.mediaBrightness.value}%`;
@@ -2433,6 +2449,8 @@
       $(`#${control.id}-output`).textContent = `${Math.round(value)}%`;
     } else if (control.id === 'image-motion') {
       scene.imageMotion = sceneEffects.normalizeImageMotion(control.value);
+    } else if (control.id === 'beat-motion-effect') {
+      scene.motionEffect = sceneEffects.normalizeBeatMotionEffect(control.value);
     } else if (control.id === 'color-filter') {
       scene.colorFilter = sceneEffects.normalizeColorFilter(control.value);
     } else if (control.id === 'media-brightness') {
@@ -2739,7 +2757,7 @@
       playbackSpeed: 1, mediaLayers: [],
       mediaPositionX: 50, mediaPositionY: 50, mediaScale: 1,
       transition: transitions.DEFAULT_TRANSITION,
-      keyframes: sceneEffects.normalizeKeyframes(), imageMotion: 'none', colorFilter: 'none', brightness: 1
+      keyframes: sceneEffects.normalizeKeyframes(), imageMotion: 'none', motionEffect: 'none', colorFilter: 'none', brightness: 1
     };
     recordUndo();
     project.scenes.push(scene);
@@ -3245,13 +3263,22 @@
     glow.addColorStop(0, game ? 'rgba(25,180,255,.44)' : template?.visual === 'visual-travel' ? 'rgba(244,206,158,.35)' : 'rgba(255,152,166,.36)'); glow.addColorStop(1, 'transparent');
     ctx.fillStyle = glow; ctx.fillRect(0, 0, width, height);
 
+    const effectElapsed = playing || exportBusy ? elapsed : previewElapsed;
+    const beatEffect = sceneEffects.beatMotionEffectAt(
+      scene.motionEffect, effectElapsed, project.beatMarkers,
+      timelineStartForScene(scene.id), scene.duration
+    );
+    ctx.save();
+    ctx.translate(width * (0.5 + beatEffect.x), height * (0.5 + beatEffect.y));
+    ctx.scale(beatEffect.scale, beatEffect.scale);
+    ctx.translate(-width / 2, -height / 2);
+
     const source = prepared?.video || prepared?.image;
     if (source) {
       if (prepared?.video && prepared.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
         throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": video nguồn không giải mã được khung hình.`);
       }
       const isImage = Boolean(prepared?.image && !prepared?.video);
-      const effectElapsed = playing || exportBusy ? elapsed : previewElapsed;
       const transform = sceneEffects.mediaTransform(scene, effectElapsed, scene.duration, isImage);
       const crop = {
         ...scene,
@@ -3311,6 +3338,14 @@
     ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `${Math.round(width * .023)}px "DM Sans", sans-serif`;
     const index = project.scenes.indexOf(scene) + 1;
     ctx.fillText(`${String(index).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`, width - width * .08, height - height * .045);
+    ctx.restore();
+    if (beatEffect.flash > 0) {
+      ctx.save();
+      ctx.globalAlpha = beatEffect.flash;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
   }
 
   function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null, transitionBackground = null) {
@@ -4751,6 +4786,7 @@
     if (event.target.id.startsWith('keyframe-')) updateSceneEffect(event.target);
   });
   elements.imageMotion.addEventListener('change', () => updateSceneEffect(elements.imageMotion));
+  elements.beatMotionEffect.addEventListener('change', () => updateSceneEffect(elements.beatMotionEffect));
   elements.colorFilter.addEventListener('change', () => updateSceneEffect(elements.colorFilter));
   elements.mediaBrightness.addEventListener('input', () => updateSceneEffect(elements.mediaBrightness));
   elements.resetKeyframes.addEventListener('click', resetSceneKeyframes);
