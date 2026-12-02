@@ -4189,7 +4189,9 @@
       if (validDuration > 1 && isMp4) {
         const probeTime = Math.max(0, validDuration - 0.1);
         await new Promise((resolve, reject) => {
+          let timeoutTimer = 0;
           const finish = (error = null) => {
+            clearTimeout(timeoutTimer);
             video.removeEventListener('seeked', onSeeked);
             video.removeEventListener('error', onError);
             if (error) reject(error);
@@ -4201,7 +4203,10 @@
           video.addEventListener('error', onError, { once: true });
           try { video.currentTime = probeTime; }
           catch (error) { finish(error); }
-          setTimeout(() => finish(new Error('Timeout khi seek đến khung cuối.')), 10_000);
+          timeoutTimer = setTimeout(
+            () => finish(new Error('Timeout khi seek đến khung cuối.')),
+            10_000
+          );
         });
         if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
           throw new Error('Khung cuối của video không giải mã được.');
@@ -4664,6 +4669,10 @@
         extension = 'mp4';
       }
       downloadUrl = URL.createObjectURL(blob);
+      elements.exportHint.textContent = extension === 'mp4'
+        ? 'Đang kiểm tra toàn luồng MP4, khung cuối và metadata…'
+        : 'Đang phát và kiểm tra toàn bộ WebM tới cuối…';
+      setStatus('Đang kiểm tra tính toàn vẹn của tệp video đã xuất…');
       const { duration: outputDuration } = await inspectRecordedVideo(
         downloadUrl,
         controller.signal,
