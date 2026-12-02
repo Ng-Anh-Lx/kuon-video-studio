@@ -233,11 +233,19 @@
       </div>
       <section class="visual-timeline panel" aria-labelledby="visual-timeline-title">
         <div class="timeline-heading"><div><span class="overline">DỰNG CẢNH</span><h3 id="visual-timeline-title">Timeline</h3></div><span id="timeline-summary">00:00 · 0 cảnh</span></div>
-        <div class="timeline-scroll" id="timeline-scroll" tabindex="0" aria-label="Timeline cảnh, cuộn ngang để xem toàn bộ">
-          <div class="timeline-ruler" id="timeline-ruler" aria-hidden="true"></div>
-          <div class="timeline-track" id="timeline-track" role="list" aria-label="Các cảnh trong video"></div>
+        <div class="timeline-scroll" id="timeline-scroll" tabindex="0" aria-label="Timeline dự án gồm track cảnh, lớp hình ảnh và âm thanh; cuộn ngang để xem toàn bộ">
+          <div class="timeline-editor-grid">
+            <div class="timeline-track-label timeline-ruler-label" aria-hidden="true"></div>
+            <div class="timeline-ruler" id="timeline-ruler" aria-hidden="true"></div>
+            <div class="timeline-track-label">CẢNH</div>
+            <div class="timeline-track" id="timeline-track" role="list" aria-label="Các cảnh trong video"></div>
+            <div class="timeline-track-label" id="timeline-visual-label">LỚP HÌNH / VIDEO</div>
+            <div class="timeline-media-lane" id="timeline-visual-track" aria-label="Làn hình ảnh và video"></div>
+            <div class="timeline-track-label" id="timeline-audio-label">ÂM THANH</div>
+            <div class="timeline-media-lane" id="timeline-audio-track" aria-label="Làn âm thanh"></div>
+          </div>
         </div>
-        <p class="hint timeline-hint">Chọn cảnh để chỉnh sửa · Kéo thanh trong từng đoạn để đổi thời lượng · Kéo đoạn để sắp xếp.</p>
+        <p class="hint timeline-hint">Chọn cảnh để chỉnh sửa · Kéo thanh để đổi thời lượng · Kéo cảnh để sắp xếp. Chọn clip media để mở cảnh tương ứng trong trình chỉnh sửa.</p>
       </section>
       <section class="subtitle-panel panel" aria-labelledby="subtitle-panel-title">
         <div class="timeline-heading"><div><span class="overline">PHỤ ĐỀ</span><h3 id="subtitle-panel-title">Lời thoại</h3></div><span id="subtitle-count">0 dòng</span></div>

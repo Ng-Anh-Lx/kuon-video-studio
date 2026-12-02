@@ -20,7 +20,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan khung hình cuối cảnh trước sang cảnh mới, thu phóng, trượt, whip, làm mờ hoặc glitch; chỉnh hướng, thời lượng 0,1–1,5 giây, easing và cường độ.
 - Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
-- Timeline trực quan hiển thị vị trí và độ dài từng cảnh; có thể chọn cảnh, kéo để sắp xếp và chỉnh thời lượng ngay trên track.
+- Timeline trực quan có thước thời gian và các track cảnh, lớp hình/video, âm thanh; clip lớp media được đặt theo thời gian toàn dự án, chọn clip sẽ mở cảnh tương ứng để chỉnh sửa. Có thể kéo sắp xếp cảnh và chỉnh thời lượng ngay trên track.
 - Keyframe đầu/cuối cảnh điều khiển thu phóng, vị trí và độ mờ; ảnh có thêm preset lia/phóng. Bộ lọc màu và độ sáng áp dụng đồng nhất cho xem trước và xuất.
 - Hiển thị waveform nhạc nền và tua bằng cách bấm hoặc dùng phím mũi tên. Âm thanh được phân tích cục bộ; việc giải mã waveform được giới hạn để tránh dùng quá nhiều bộ nhớ.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, ảnh, video và nhạc sẽ được tải lên Supabase Storage.
@@ -29,7 +29,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Tùy chọn xuất WebM hoặc MP4/H.264, 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps. MP4 được chuyển mã cục bộ bằng FFmpeg.wasm tải theo yêu cầu (khoảng 31 MB, chỉ tải lần đầu); tệp dựng trung gian giới hạn 400 MB để giảm nguy cơ hết bộ nhớ. Có thể hủy xuất.
 - Chỉnh âm lượng nhạc nền, video nguồn, các lớp âm thanh và âm lượng tổng; ducking giảm nhạc khi có âm thanh cảnh. Nút nghe thử phát bản phối hoàn chỉnh, đồng nhất với âm thanh xuất; các mức âm lượng được giữ trong dự án cục bộ và trực tuyến.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
-- Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung; âm thanh từng lớp được chỉnh âm lượng và trộn vào bản phối.
+- Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung; âm thanh từng lớp được chỉnh âm lượng và trộn vào bản phối. Các lớp vẫn gắn với cảnh chứa chúng, chưa thể kéo qua ranh giới cảnh thành clip độc lập.
 - Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
 - Phân tích nhạc nền để tìm điểm nhấn và căn thời lượng cảnh theo nhịp; phân tích chạy trên thiết bị.
 - Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.

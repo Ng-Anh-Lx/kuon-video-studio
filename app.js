@@ -81,6 +81,8 @@
     communityTemplateRights: $('#community-template-rights'),
     timelineScroll: $('#timeline-scroll'), timelineRuler: $('#timeline-ruler'),
     timelineTrack: $('#timeline-track'), timelineSummary: $('#timeline-summary'),
+    timelineVisualTrack: $('#timeline-visual-track'), timelineAudioTrack: $('#timeline-audio-track'),
+    timelineVisualLabel: $('#timeline-visual-label'), timelineAudioLabel: $('#timeline-audio-label'),
     soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
     currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
     exportHint: $('#export-hint'), exportFormat: $('#export-format'), exportResolution: $('#export-resolution'), exportFps: $('#export-fps'),
@@ -1511,8 +1513,10 @@
   }
 
   function updateTimelinePlayhead(seconds) {
-    const playhead = elements.timelineTrack.querySelector('.timeline-playhead');
-    if (playhead) playhead.style.left = `${Math.max(0, Number(seconds) || 0) * TIMELINE_PIXELS_PER_SECOND}px`;
+    const left = `${Math.max(0, Number(seconds) || 0) * TIMELINE_PIXELS_PER_SECOND}px`;
+    elements.timelineScroll.querySelectorAll('.timeline-playhead').forEach((playhead) => {
+      playhead.style.left = left;
+    });
   }
 
   function updateTimelineMeasurements() {
@@ -1559,7 +1563,56 @@
       return clip;
     });
     elements.timelineTrack.innerHTML = `${clips.join('')}<span class="timeline-playhead" aria-hidden="true"></span>`;
+    renderTimelineMediaTracks(totalDuration());
     updateTimelinePlayhead(timelineStartForScene(activeSceneId) + (playing ? previewElapsed : 0));
+  }
+
+  function renderTimelineMediaTracks(total) {
+    const lanes = mediaLayerTools.buildTimelineLanes(project.scenes);
+    if (audioUrl || project.audioPath) {
+      lanes.audio.unshift([{
+        sceneId: activeSceneId || project.scenes[0]?.id || '',
+        sceneIndex: 0,
+        layerId: 'project-music',
+        type: 'music',
+        fileName: audioFile?.name || elements.audioName.textContent || 'Nhạc nền',
+        start: 0,
+        end: total
+      }]);
+    }
+    renderMediaTimelineLane(elements.timelineVisualTrack, elements.timelineVisualLabel, lanes.visual, total, 'visual');
+    renderMediaTimelineLane(elements.timelineAudioTrack, elements.timelineAudioLabel, lanes.audio, total, 'audio');
+  }
+
+  function renderMediaTimelineLane(container, label, rows, total, laneType) {
+    const rowHeight = 42;
+    const timeWidth = Math.max(1, total * TIMELINE_PIXELS_PER_SECOND);
+    const visibleRows = rows.length ? rows : [[]];
+    container.style.width = `${timeWidth}px`;
+    container.style.height = `${visibleRows.length * rowHeight}px`;
+    label.style.height = container.style.height;
+    container.innerHTML = visibleRows.map((row, rowIndex) => {
+      const clips = row.map((clip) => {
+        const typeLabel = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
+        const fileName = clip.fileName || `${typeLabel} lớp`;
+        const laneLabel = laneType === 'audio' ? 'Âm thanh' : typeLabel;
+        const sceneLabel = `Cảnh ${clip.sceneIndex + 1}`;
+        const classNames = [
+          'timeline-layer-clip',
+          `timeline-media-clip-${clip.type}`,
+          laneType === 'audio' && clip.type === 'video' ? 'timeline-media-clip-audio-source' : ''
+        ].filter(Boolean).join(' ');
+        const left = clip.start * TIMELINE_PIXELS_PER_SECOND;
+        const width = Math.max(1, (clip.end - clip.start) * TIMELINE_PIXELS_PER_SECOND);
+        const timeLabel = `${formatTimelineTime(clip.start)}–${formatTimelineTime(clip.end)}`;
+        return `<button class="${classNames}" type="button" data-timeline-layer-select="${escapeHtml(clip.layerId)}" data-timeline-scene="${escapeHtml(clip.sceneId)}" data-timeline-inspector-tab="${laneType === 'audio' ? 'audio' : 'media'}" style="left:${left}px;width:${width}px" title="${escapeHtml(`${fileName} · ${sceneLabel} · ${timeLabel}`)}" aria-label="${escapeHtml(`${laneLabel}: ${fileName}, ${sceneLabel}, ${timeLabel}`)}">
+          <span class="timeline-media-clip-type">${laneType === 'audio' ? '♫' : typeLabel}</span>
+          <strong>${escapeHtml(fileName)}</strong>
+        </button>`;
+      }).join('');
+      const empty = rows.length ? '' : `<span class="timeline-empty-lane">${laneType === 'audio' ? 'Thêm lớp âm thanh trong tab Media hoặc nhạc nền trong tab Âm thanh' : 'Thêm lớp trong tab Media'}</span>`;
+      return `<div class="timeline-media-row" data-timeline-media-row="${rowIndex}">${clips}${empty}</div>`;
+    }).join('') + '<span class="timeline-playhead" aria-hidden="true"></span>';
   }
 
   function renderSubtitleControls() {
@@ -2890,6 +2943,7 @@
     elements.durationTotal.textContent = formatTime(totalDuration());
     elements.totalTime.textContent = formatTime(totalDuration());
     updateTimelineMeasurements();
+    renderTimelineMediaTracks(totalDuration());
     if (!playing) updateTimelinePlayhead(timelineStartForScene(activeSceneId));
     saveProject();
   }
@@ -3657,7 +3711,7 @@
     elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
     elements.mediaLayerInput.disabled = true;
     elements.mediaLayerList.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
-    elements.timelineTrack.querySelectorAll('button, input').forEach((input) => { input.disabled = true; });
+    elements.timelineScroll.querySelectorAll('button, input').forEach((input) => { input.disabled = true; });
     elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">◌</span> Đang xuất…'; });
     elements.exportHint.textContent = `Đang dựng ${outputFormat.toUpperCase()} ${ratio[0]}×${ratio[1]} · ${fps} FPS. Giữ trang mở và ở nền trước.`;
     setStatus('Đang dựng các cảnh và mã hóa tệp video…');
@@ -4015,7 +4069,7 @@
       elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
       elements.mediaLayerInput.disabled = false;
       elements.mediaLayerList.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
-      elements.timelineTrack.querySelectorAll('button, input').forEach((input) => { input.disabled = false; });
+      elements.timelineScroll.querySelectorAll('button, input').forEach((input) => { input.disabled = false; });
       toggleExport(true);
     }
   }
@@ -4438,6 +4492,17 @@
     previewTransitionPreviousFrame = previewBackgroundForScene(selectedScene);
     activeSceneId = button.dataset.timelineSelect;
     renderAll();
+  });
+  elements.timelineScroll.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-timeline-layer-select]');
+    if (!button || exportBusy) return;
+    const scene = project.scenes.find((item) => item.id === button.dataset.timelineScene);
+    if (!scene) return;
+    stopPlayback();
+    previewTransitionPreviousFrame = previewBackgroundForScene(scene);
+    activeSceneId = scene.id;
+    renderAll();
+    activateInspectorTab(button.dataset.timelineInspectorTab);
   });
   elements.timelineTrack.addEventListener('input', (event) => {
     const input = event.target.closest('[data-timeline-duration]');

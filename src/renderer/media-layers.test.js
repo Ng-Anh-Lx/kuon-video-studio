@@ -17,3 +17,37 @@ test('layer lists are bounded and visual layers honor their active time range', 
   assert.equal(mediaLayers.isVisibleAt({ type: 'image', start: 2, end: 4 }, 3), true);
   assert.equal(mediaLayers.isVisibleAt({ type: 'audio' }, 3), false);
 });
+
+test('timeline lanes project scene-bound layers onto project time', () => {
+  const lanes = mediaLayers.buildTimelineLanes([
+    {
+      id: 'scene-a', duration: 4, fileName: 'main.mp4', sourceAudioGain: 0.5, mediaLayers: [
+        { id: 'image-a', type: 'image', start: 1, end: 3 },
+        { id: 'audio-a', type: 'audio', start: 2, end: 3 },
+        { id: 'video-a', type: 'video', start: 1, end: 2, volume: 0.5 }
+      ]
+    },
+    {
+      id: 'scene-b', duration: 5, mediaLayers: [
+        { id: 'image-b', type: 'image', start: 2, end: 0 },
+        { id: 'muted-video', type: 'video', start: 1, end: 4, volume: 0 }
+      ]
+    }
+  ]);
+
+  assert.deepEqual(
+    lanes.visual.map((row) => row.map(({ layerId, start, end }) => ({ layerId, start, end }))),
+    [
+      [{ layerId: 'image-a', start: 1, end: 3 }, { layerId: 'image-b', start: 6, end: 9 }],
+      [{ layerId: 'video-a', start: 1, end: 2 }, { layerId: 'muted-video', start: 5, end: 8 }]
+    ]
+  );
+  assert.deepEqual(
+    lanes.audio.map((row) => row.map(({ layerId, start, end }) => ({ layerId, start, end }))),
+    [
+      [{ layerId: 'source-audio:scene-a', start: 0, end: 4 }],
+      [{ layerId: 'audio-a', start: 0, end: 4 }],
+      [{ layerId: 'video-a', start: 0, end: 4 }]
+    ]
+  );
+});
