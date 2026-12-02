@@ -66,12 +66,46 @@
     return trimStart + (offset % available);
   }
 
+  function elapsedAt(startMilliseconds, nowMilliseconds, baseElapsed = 0) {
+    const start = Number(startMilliseconds);
+    const now = Number(nowMilliseconds);
+    if (!Number.isFinite(start) || !Number.isFinite(now)) return Math.max(0, Number(baseElapsed) || 0);
+    return Math.max(0, Number(baseElapsed) || 0) + Math.max(0, now - start) / 1000;
+  }
+
+  function clockDriftMilliseconds(expectedSeconds, actualSeconds) {
+    const expected = Math.max(0, Number(expectedSeconds) || 0);
+    const actual = Math.max(0, Number(actualSeconds) || 0);
+    return (actual - expected) * 1000;
+  }
+
+  function advanceFrameDeadline(deadline, completedMilliseconds, intervalMilliseconds) {
+    const interval = Math.max(1, Number(intervalMilliseconds) || 1);
+    let nextDeadline = Math.max(0, Number(deadline) || 0) + interval;
+    let missed = 0;
+    const completed = Number(completedMilliseconds);
+    if (Number.isFinite(completed) && completed > nextDeadline) {
+      missed = Math.max(0, Math.ceil((completed - nextDeadline) / interval));
+      nextDeadline += missed * interval;
+    }
+    return { deadline: nextDeadline, missed };
+  }
+
+  function scheduledFrameTime(sceneStartMilliseconds, frameDeadlineMilliseconds, sceneDurationSeconds) {
+    const elapsed = elapsedAt(sceneStartMilliseconds, frameDeadlineMilliseconds);
+    return Math.min(Math.max(0, elapsed), Math.max(0, Number(sceneDurationSeconds) || 0));
+  }
+
   return Object.freeze({
     normalizeScenes,
     totalDuration,
     sceneStart,
     sceneAt,
     absoluteLayerWindow,
-    sceneSourceTimeAt
+    sceneSourceTimeAt,
+    elapsedAt,
+    clockDriftMilliseconds,
+    advanceFrameDeadline,
+    scheduledFrameTime
   });
 }));

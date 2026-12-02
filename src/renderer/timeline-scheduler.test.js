@@ -37,3 +37,18 @@ test('timeline scheduler keeps scene source video on trim/speed timeline', () =>
   assert.equal(scheduler.sceneSourceTimeAt(scene, 1.5, 12), 5);
   assert.equal(scheduler.sceneSourceTimeAt(scene, 5, 12), 4);
 });
+
+test('timeline clock derives elapsed time from one monotonic origin', () => {
+  assert.equal(scheduler.elapsedAt(1000, 1750, 4), 4.75);
+  assert.equal(scheduler.elapsedAt(1000, 500, 4), 4);
+  assert.ok(Math.abs(scheduler.clockDriftMilliseconds(2, 2.035) - 35) < 1e-9);
+});
+
+test('frame deadline advances and counts missed timeline slots', () => {
+  assert.deepEqual(
+    scheduler.advanceFrameDeadline(1000, 1190, 100),
+    { deadline: 1200, missed: 1 }
+  );
+  assert.equal(scheduler.scheduledFrameTime(1000, 2500, 3), 1.5);
+  assert.equal(scheduler.scheduledFrameTime(1000, 5000, 3), 3);
+});
