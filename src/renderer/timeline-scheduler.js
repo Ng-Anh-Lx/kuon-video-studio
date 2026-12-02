@@ -53,11 +53,25 @@
     };
   }
 
+  function sceneSourceTimeAt(scene, elapsed, mediaDuration = 0) {
+    const duration = Math.max(0, Number(mediaDuration) || 0);
+    const trimStart = Math.max(0, Number(scene?.trimStart) || 0);
+    const trimEnd = Number(scene?.trimEnd) > trimStart
+      ? Number(scene.trimEnd)
+      : duration;
+    const available = Math.max(0, trimEnd - trimStart);
+    const speed = Math.min(4, Math.max(0.25, Number(scene?.playbackSpeed) || 1));
+    const offset = Math.max(0, Number(elapsed) || 0) * speed;
+    if (available <= 0) return trimStart;
+    return trimStart + (offset % available);
+  }
+
   return Object.freeze({
     normalizeScenes,
     totalDuration,
     sceneStart,
     sceneAt,
-    absoluteLayerWindow
+    absoluteLayerWindow,
+    sceneSourceTimeAt
   });
 }));

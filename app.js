@@ -2415,6 +2415,16 @@
     return true;
   }
 
+  function syncSceneSourceVideo(video, scene, elapsed) {
+    if (!(video instanceof HTMLVideoElement) || !video.duration) return false;
+    const target = timelineScheduler.sceneSourceTimeAt(scene, elapsed, video.duration);
+    if (Math.abs(video.currentTime - target) > 0.25) {
+      try { video.currentTime = target; } catch (_) {}
+    }
+    if (video.paused) video.play().catch(() => {});
+    return true;
+  }
+
   function renderVideoTrimControls(scene, isVideo) {
     elements.videoTrimControls.hidden = !isVideo;
     const trim = videoTrim.normalize(scene);
@@ -3007,6 +3017,7 @@
         );
       }
     });
+    syncSceneSourceVideo(video, scene, elapsed);
     syncProjectTimelinePlayback(projectLayers, projectStart + elapsed, previewAudioEnabled);
     if (!prepared.video && !prepared.image && !prepared.layers.length) {
       if (prepared.video || prepared.image) return;
@@ -4536,6 +4547,7 @@
             );
             if (!active && layer.audio) element.muted = true;
           }
+          if (sceneVideo) syncSceneSourceVideo(sceneVideo, scene, elapsed);
           syncProjectTimelinePlayback(
             (preparedMedia.layers || []).filter((layer) => layer.timelineClip),
             elapsedAll + elapsed,

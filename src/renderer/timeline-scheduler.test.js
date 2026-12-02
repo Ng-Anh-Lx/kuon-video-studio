@@ -30,3 +30,10 @@ test('timeline scheduler maps layer start/end to absolute project time', () => {
     { start: 12, end: 15 }
   );
 });
+
+test('timeline scheduler keeps scene source video on trim/speed timeline', () => {
+  const scene = { trimStart: 2, trimEnd: 10, playbackSpeed: 2 };
+  assert.equal(scheduler.sceneSourceTimeAt(scene, 0, 12), 2);
+  assert.equal(scheduler.sceneSourceTimeAt(scene, 1.5, 12), 5);
+  assert.equal(scheduler.sceneSourceTimeAt(scene, 5, 12), 4);
+});
