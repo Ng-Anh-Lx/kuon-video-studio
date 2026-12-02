@@ -15,6 +15,23 @@ test('normalizes independent clips to project time and supported media settings'
   assert.equal(clip.scale, 0.5);
 });
 
+test('preserves audio fade and bounded relative volume keyframes', () => {
+  const clip = timeline.normalizeClip({
+    type: 'audio', start: 5, end: 8, fadeIn: 1.5, fadeOut: 1,
+    volumeKeyframes: [
+      { time: 7, gain: 0.4 },
+      { time: 1, gain: 0.8 },
+      { time: 2, gain: 0.6 },
+      { time: 2, gain: 0.9 }
+    ]
+  }, 20);
+  assert.equal(clip.fadeIn, 1.5);
+  assert.equal(clip.fadeOut, 1);
+  assert.deepEqual(clip.volumeKeyframes, [
+    { time: 1, gain: 0.8 }, { time: 2, gain: 0.9 }, { time: 3, gain: 0.4 }
+  ]);
+});
+
 test('keeps global visual and audio clips on separate lanes across scene boundaries', () => {
   const lanes = timeline.buildTimelineLanes([
     { id: 'image', type: 'image', start: 2, end: 6 },

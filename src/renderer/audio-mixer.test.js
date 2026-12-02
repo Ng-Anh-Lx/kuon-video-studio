@@ -6,8 +6,8 @@ test('audio settings clamp gains and keep a valid trim range', () => {
   assert.deepEqual(audioMixer.normalizeAudioSettings({
     musicGain: 4, masterGain: -1, musicStart: 8, musicEnd: 2, musicDuration: 10
   }), {
-    musicGain: 2, masterGain: 0, fadeIn: 0, fadeOut: 0, ducking: 0,
-    musicStart: 8, musicEnd: 10, musicDuration: 10
+    musicGain: 2, loudnessGain: 1, masterGain: 0, fadeIn: 0, fadeOut: 0, ducking: 0,
+    musicStart: 8, musicEnd: 10, musicDuration: 10, volumeKeyframes: []
   });
 });
 
@@ -18,6 +18,21 @@ test('music envelope applies fades and optional ducking', () => {
   assert.equal(audioMixer.musicEnvelope(settings, 5, 10), 0.8);
   assert.equal(audioMixer.musicEnvelope(settings, 9, 10, 0.5), 0.2);
   assert.equal(audioMixer.musicEnvelope(settings, 10, 10), 0);
+});
+
+test('normalized music gain is included in the playback envelope', () => {
+  const settings = { musicGain: 0.8, loudnessGain: 0.5, masterGain: 1 };
+  assert.equal(audioMixer.musicEnvelope(settings, 5, 10), 0.4);
+});
+
+test('music automation is normalized and interpolated across project time', () => {
+  const settings = {
+    musicGain: 1,
+    volumeKeyframes: [{ time: 8, gain: 0.2 }, { time: 2, gain: 1 }]
+  };
+  assert.equal(audioMixer.musicEnvelope(settings, 2, 10), 1);
+  assert.equal(audioMixer.musicEnvelope(settings, 5, 10), 0.6);
+  assert.ok(Math.abs(audioMixer.musicEnvelope(settings, 8, 10) - 0.2) < 1e-10);
 });
 
 test('scene audio gain preserves the existing default and accepts mute', () => {
