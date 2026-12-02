@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="stage-one-controls.css">
   <link rel="stylesheet" href="stage-two-controls.css">
   <link rel="stylesheet" href="stage-three-controls.css">
+  <link rel="stylesheet" href="workspace.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="src/editor/scene-manager.js" defer></script>
@@ -109,17 +110,25 @@
         <aside class="inspector panel" aria-label="Chỉnh sửa cảnh">
           <div class="panel-heading"><div><span class="overline">CHỈNH SỬA</span><h3 id="inspector-title">Cảnh 01</h3></div><button class="icon-button delete-scene" id="delete-scene" type="button" title="Xóa cảnh" aria-label="Xóa cảnh">⌫</button></div>
           <div class="inspector-body">
-            <div class="field"><label for="scene-title">Tiêu đề trên video</label><input id="scene-title" maxlength="70" placeholder="Nhập tiêu đề"></div>
-            <div class="field"><label for="scene-caption">Dòng mô tả</label><textarea id="scene-caption" rows="3" maxlength="140" placeholder="Viết một câu ngắn"></textarea></div>
-            <div class="field"><div class="field-label-row"><label for="scene-duration">Thời lượng cảnh</label><output id="duration-output" for="scene-duration">3 giây</output></div><input id="scene-duration" type="range" min="2" max="8" step="0.1" value="3"></div>
-            <section class="scene-transition-controls" aria-label="Hiệu ứng chuyển cảnh">
+            <div class="inspector-tabs" role="tablist" aria-label="Nhóm công cụ chỉnh sửa">
+              <button class="inspector-tab" id="inspector-tab-scene" type="button" role="tab" aria-selected="true" aria-controls="inspector-panel-scene" data-inspector-tab="scene">Cảnh</button>
+              <button class="inspector-tab" id="inspector-tab-media" type="button" role="tab" aria-selected="false" aria-controls="inspector-panel-media" data-inspector-tab="media" tabindex="-1">Media &amp; hiệu ứng</button>
+              <button class="inspector-tab" id="inspector-tab-audio" type="button" role="tab" aria-selected="false" aria-controls="inspector-panel-audio" data-inspector-tab="audio" tabindex="-1">Âm thanh</button>
+            </div>
+            <section class="inspector-tab-panel" id="inspector-panel-scene" role="tabpanel" aria-labelledby="inspector-tab-scene" data-inspector-panel="scene">
+              <div class="field"><label for="scene-title">Tiêu đề trên video</label><input id="scene-title" maxlength="70" placeholder="Nhập tiêu đề"></div>
+              <div class="field"><label for="scene-caption">Dòng mô tả</label><textarea id="scene-caption" rows="3" maxlength="140" placeholder="Viết một câu ngắn"></textarea></div>
+              <div class="field"><div class="field-label-row"><label for="scene-duration">Thời lượng cảnh</label><output id="duration-output" for="scene-duration">3 giây</output></div><input id="scene-duration" type="range" min="2" max="8" step="0.1" value="3"></div>
+              <section class="scene-transition-controls" aria-label="Hiệu ứng chuyển cảnh">
               <div class="field"><label for="scene-transition-type">Chuyển cảnh vào cảnh này</label><select id="scene-transition-type"><option value="fade">Mờ dần</option><option value="cross-dissolve">Hòa tan</option><option value="cut">Cắt thẳng</option><option value="zoom">Thu phóng</option><option value="slide">Trượt</option><option value="whip">Whip</option><option value="blur">Làm mờ</option><option value="glitch">Glitch</option><option value="none">Không hiệu ứng</option></select></div>
               <div class="field" id="transition-direction-field"><label for="scene-transition-direction">Hướng</label><select id="scene-transition-direction"></select></div>
               <div class="field"><div class="field-label-row"><label for="scene-transition-duration">Thời lượng hiệu ứng</label><output id="scene-transition-duration-output" for="scene-transition-duration">350 ms</output></div><input id="scene-transition-duration" type="range" min="100" max="1500" step="50" value="350"></div>
               <div class="field"><label for="scene-transition-easing">Độ mượt</label><select id="scene-transition-easing"><option value="ease-in-out">Mượt hai đầu</option><option value="ease-in">Chậm rồi nhanh</option><option value="ease-out">Nhanh rồi chậm</option><option value="linear">Đều</option></select></div>
               <div class="field"><div class="field-label-row"><label for="scene-transition-intensity">Cường độ</label><output id="scene-transition-intensity-output" for="scene-transition-intensity">50%</output></div><input id="scene-transition-intensity" type="range" min="10" max="100" step="5" value="50"></div>
+              </section>
             </section>
-            <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button>
+            <section class="inspector-tab-panel" id="inspector-panel-media" role="tabpanel" aria-labelledby="inspector-tab-media" data-inspector-panel="media" hidden>
+              <div class="field"><span class="field-label">Hình ảnh hoặc video</span><label class="upload-zone" for="media-input"><input id="media-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"><span class="upload-icon">＋</span><strong>Thay media của cảnh</strong><small>Ảnh JPG, PNG, WebP · video MP4, WebM<br>Tối đa 100 MB</small></label><div class="media-status" id="media-status">Đang dùng hình minh họa của khuôn.</div><button class="remove-media text-button is-hidden" id="remove-media" type="button">Gỡ media đã chọn</button>
               <div class="video-trim-controls" id="video-trim-controls" hidden>
                 <div class="field"><label for="video-trim-start">Điểm bắt đầu video (giây)</label><input id="video-trim-start" type="number" min="0" step="0.1" value="0"></div>
                 <div class="field"><label for="video-trim-end">Điểm kết thúc video (giây)</label><input id="video-trim-end" type="number" min="0.1" step="0.1" value="0.1"><small class="hint">Đoạn đã chọn sẽ lặp nếu dài hơn thời lượng cảnh.</small></div>
@@ -161,8 +170,10 @@
                 </details>
               </div>
             </div>
-            <div class="field scene-audio-controls" id="scene-audio-controls" hidden><div class="field-label-row"><label for="scene-audio-gain">Âm lượng video nguồn</label><output id="scene-audio-gain-output" for="scene-audio-gain">80%</output></div><input id="scene-audio-gain" type="range" min="0" max="200" step="5" value="80"><small class="hint">0% tắt tiếng · áp dụng khi xem trước và xuất.</small></div>
-            <div class="field music-field"><div class="field-label-row"><span class="field-label">Bản phối âm thanh</span><button class="text-button compact" id="clear-audio" type="button">Gỡ nhạc</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label>
+            </section>
+            <section class="inspector-tab-panel" id="inspector-panel-audio" role="tabpanel" aria-labelledby="inspector-tab-audio" data-inspector-panel="audio" hidden>
+              <div class="field scene-audio-controls" id="scene-audio-controls" hidden><div class="field-label-row"><label for="scene-audio-gain">Âm lượng video nguồn</label><output id="scene-audio-gain-output" for="scene-audio-gain">80%</output></div><input id="scene-audio-gain" type="range" min="0" max="200" step="5" value="80"><small class="hint">0% tắt tiếng · áp dụng khi xem trước và xuất.</small></div>
+              <div class="field music-field"><div class="field-label-row"><span class="field-label">Bản phối âm thanh</span><button class="text-button compact" id="clear-audio" type="button">Gỡ nhạc</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label>
               <details class="audio-mixer-settings" id="audio-mixer-settings" hidden>
                 <summary>Âm lượng, fade và điểm cắt</summary>
                 <div class="audio-mixer-body">
@@ -190,6 +201,7 @@
               </div>
               <small class="hint">Bật nút ♫ dưới khung xem trước để nghe bản phối hoàn chỉnh. Âm thanh được xử lý cục bộ.</small>
             </div>
+            </section>
           </div>
           <button class="ai-helper-toggle" id="ai-helper-toggle" type="button" aria-expanded="false" aria-controls="ai-helper-panel" hidden>
             <span class="ai-spark" aria-hidden="true">✦</span>

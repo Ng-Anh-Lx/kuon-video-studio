@@ -4348,6 +4348,41 @@
   }
 
   elements.inspectorTitle = $('#inspector-title');
+  const inspectorTabs = Array.from(document.querySelectorAll('[data-inspector-tab]'));
+  const inspectorPanels = Array.from(document.querySelectorAll('[data-inspector-panel]'));
+  function activateInspectorTab(tab, focus = false) {
+    const activeTab = typeof tab === 'string'
+      ? inspectorTabs.find((item) => item.dataset.inspectorTab === tab)
+      : tab;
+    if (!activeTab) return;
+    inspectorTabs.forEach((item) => {
+      const active = item === activeTab;
+      item.setAttribute('aria-selected', String(active));
+      item.tabIndex = active ? 0 : -1;
+    });
+    inspectorPanels.forEach((panel) => {
+      panel.hidden = panel.dataset.inspectorPanel !== activeTab.dataset.inspectorTab;
+    });
+    if (focus) activeTab.focus();
+  }
+  const inspectorTabList = $('.inspector-tabs');
+  inspectorTabList.addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-inspector-tab]');
+    if (tab) activateInspectorTab(tab);
+  });
+  inspectorTabList.addEventListener('keydown', (event) => {
+    const currentTab = event.target.closest('[data-inspector-tab]');
+    if (!currentTab) return;
+    const currentIndex = inspectorTabs.indexOf(currentTab);
+    let nextIndex;
+    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % inspectorTabs.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + inspectorTabs.length) % inspectorTabs.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = inspectorTabs.length - 1;
+    else return;
+    event.preventDefault();
+    activateInspectorTab(inspectorTabs[nextIndex], true);
+  });
   elements.templateGrid.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') event.target.closest('[data-template]')?.click();
   });
