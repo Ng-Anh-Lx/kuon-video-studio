@@ -21,6 +21,8 @@
     const fps = Number(options.fps ?? 30);
     const width = Number(options.width ?? 0);
     const height = Number(options.height ?? 0);
+    const requireAudio = Boolean(options.requireAudio);
+    const expectedDuration = Number(options.expectedDuration ?? 0);
 
     if (!['quality', 'bitrate'].includes(mode)) throw new TypeError('Chế độ chất lượng MP4 không hợp lệ.');
     if (!['vbr', 'cbr'].includes(rateControl)) throw new TypeError('Chế độ bitrate MP4 không hợp lệ.');
@@ -35,7 +37,10 @@
       throw new RangeError('Kích thước MP4 không hợp lệ.');
     }
 
-    return { mode, rateControl, preset, crf, bitrate, fps, width, height };
+    if (expectedDuration < 0 || !Number.isFinite(expectedDuration)) {
+      throw new RangeError('Thời lượng MP4 dự kiến không hợp lệ.');
+    }
+    return { mode, rateControl, preset, crf, bitrate, fps, width, height, requireAudio, expectedDuration };
   }
 
   function transcodeArguments(inputName = 'input.webm', outputName = 'output.mp4', options = {}) {
@@ -43,7 +48,8 @@
     const args = [
       '-i', inputName,
       '-map', '0:v:0',
-      '-map', '0:a?',
+      '-map',
+      settings.requireAudio ? '0:a:0' : '0:a?',
       '-c:v', 'libx264',
       '-preset', settings.preset,
       '-pix_fmt', 'yuv420p',
@@ -120,26 +126,37 @@
     const pixelFormat = videoLine.match(/,\s*([a-z0-9_]+)(?:\([^)]*\))?,\s*\d{2,5}x\d{2,5}\b/i)?.[1];
     const audioLine = lines.find((line) => /\bAudio:\s*/i.test(line));
     const durationLine = lines.find((line) => /\bDuration:\s*/i.test(line));
-    const duration = durationLine?.match(/\bDuration:\s*(\d+):(\d+):([\d.]+)/i);
+    const durationMatch = durationLine?.match(/\bDuration:\s*(\d+):(\d+):([\d.]+)/i);
+    const duration = durationMatch
+      ? Number(durationMatch[1]) * 3600 + Number(durationMatch[2]) * 60 + Number(durationMatch[3])
+      : null;
     const bitrateMatch = videoLine.match(/\b([\d.]+)\s*(kb|mb|b)\/s\b/i);
     const bitrateUnit = bitrateMatch?.[2]?.toLowerCase();
     const videoBitrate = bitrateMatch
       ? Number(bitrateMatch[1]) * (bitrateUnit === 'mb' ? 1_000_000 : bitrateUnit === 'kb' ? 1_000 : 1)
       : null;
+    const audioCodec = audioLine?.match(/\bAudio:\s*([a-z0-9_]+)/i)?.[1]?.toLowerCase() || null;
+    const sampleRateMatch = audioLine?.match(/(\d{5,6})\s*Hz/i);
+    const channels = /,\s*stereo(?:,|$)/i.test(audioLine || '')
+      ? 2
+      : /,\s*mono(?:,|$)/i.test(audioLine || '') ? 1
+        : /,\s*([0-9]+)\s*channels(?:,|$)/i.test(audioLine || '') ? Number(audioLine.match(/,\s*([0-9]+)\s*channels(?:,|$)/i)?.[1]) : null;
+    const audioDurationMatch = audioLine?.match(/(?:,|\s)(\d+(?:\.\d+)?)\s*s(?:,|$)/i);
 
     if (!codec || !dimensions || !frameRate || !pixelFormat) {
       throw new Error('Metadata MP4 thiếu codec, kích thước, FPS hoặc pixel format.');
     }
     return {
       videoCodec: codec,
-      audioCodec: audioLine?.match(/\bAudio:\s*([a-z0-9_]+)/i)?.[1]?.toLowerCase() || null,
+      audioCodec,
+      sampleRate: sampleRateMatch ? Number(sampleRateMatch[1]) : null,
+      channels,
+      audioDuration: audioDurationMatch ? Number(audioDurationMatch[1]) : duration,
       pixelFormat: pixelFormat.toLowerCase(),
       width: Number(dimensions[1]),
       height: Number(dimensions[2]),
       fps: Number(frameRate[1]),
-      duration: duration
-        ? Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])
-        : null,
+      duration,
       videoBitrate,
       fastStart: hasFastStart(data)
     };
@@ -157,6 +174,26 @@
     }
     if (expected.fps && Math.abs(metadata.fps - expected.fps) > 0.1) {
       throw new Error(`FPS MP4 thực tế ${metadata.fps} không khớp mục tiêu ${expected.fps}.`);
+    }
+    if (expected.requireAudio) {
+      if (metadata.audioCodec !== 'aac') {
+        throw new Error('Dự án có âm thanh nhưng tệp MP4 không chứa luồng AAC.');
+      }
+      if (!metadata.sampleRate || metadata.sampleRate < 8000 || metadata.sampleRate > 192000) {
+        throw new Error('Luồng AAC không cung cấp sample rate hợp lệ.');
+      }
+      if (!metadata.channels || metadata.channels < 1 || metadata.channels > 8) {
+        throw new Error('Luồng AAC không cung cấp số kênh hợp lệ.');
+      }
+      if (Number.isFinite(expected.expectedDuration) && expected.expectedDuration > 0 &&
+        Number.isFinite(metadata.duration) && metadata.duration > 0 &&
+        Math.abs(metadata.duration - expected.expectedDuration) > 1) {
+        throw new Error(`Thời lượng MP4 ${metadata.duration.toFixed(2)}s lệch quá 1s so với timeline ${expected.expectedDuration.toFixed(2)}s.`);
+      }
+      if (Number.isFinite(metadata.audioDuration) && Number.isFinite(metadata.duration) &&
+        Math.abs(metadata.audioDuration - metadata.duration) > 1) {
+        throw new Error(`Luồng AAC lệch hơn 1s so với video (${metadata.audioDuration.toFixed(2)}s vs ${metadata.duration.toFixed(2)}s).`);
+      }
     }
     return metadata;
   }
@@ -273,6 +310,10 @@
       const metadata = validateMp4Metadata(parseMp4Metadata(logs, data), settings);
       const outputBlob = new Blob([data], { type: 'video/mp4' });
       data = null;
+      await Promise.allSettled([
+        ffmpeg.deleteFile('input.webm'),
+        ffmpeg.deleteFile('output.mp4')
+      ]);
       return { blob: outputBlob, metadata };
     } catch (error) {
       if (signal?.aborted) throw new Error('Đã hủy chuyển mã MP4.');

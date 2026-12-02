@@ -60,10 +60,10 @@
         });
       }
       normalizeList(scene.mediaLayers).forEach((layer) => {
+        const localStart = Math.min(duration, layer.start);
+        const localEnd = layer.end > 0 ? Math.min(duration, layer.end) : duration;
         if (layer.type !== 'audio') {
           const row = visualRow++;
-          const localStart = Math.min(duration, layer.start);
-          const localEnd = Math.min(duration, layer.end || duration);
           lanes.visual[row] ||= [];
           if (localEnd > localStart) {
             lanes.visual[row].push({
@@ -85,8 +85,8 @@
             layerId: layer.id,
             type: layer.type,
             fileName: layer.fileName,
-            start: sceneStart,
-            end: sceneStart + duration
+            start: sceneStart + localStart,
+            end: sceneStart + localEnd
           });
           audioRow++;
         }
@@ -103,5 +103,34 @@
     return item.type !== 'audio' && elapsed >= item.start && (!item.end || elapsed < item.end);
   }
 
-  return Object.freeze({ MAX_LAYERS, normalize, normalizeList, buildTimelineLanes, isVisibleAt });
+  function timelineStateAt(layer, sceneStart, sceneDuration, elapsedAbsolute, mediaDuration = 0) {
+    const item = normalize(layer);
+    const duration = Math.max(0, Number(sceneDuration) || 0);
+    const absolute = Math.max(0, Number(elapsedAbsolute) || 0);
+    const localStart = Math.min(duration, item.start);
+    const localEnd = item.end > 0 ? Math.min(duration, item.end) : duration;
+    const layerStart = Math.max(0, Number(sceneStart) || 0) + localStart;
+    const layerEnd = Math.max(layerStart, Math.max(0, Number(sceneStart) || 0) + localEnd);
+    const active = absolute >= layerStart && absolute < layerEnd;
+    if (!active) return { active: false, elapsed: 0, contentTime: 0, layerStart, layerEnd };
+
+    const elapsedInLayer = Math.max(0, absolute - layerStart);
+    const trimStart = Math.max(0, item.trimStart);
+    const trimEnd = item.trimEnd > trimStart ? item.trimEnd : mediaDuration;
+    const availableDuration = Math.max(0, trimEnd - trimStart);
+    let contentTime = trimStart + elapsedInLayer * item.speed;
+    if (availableDuration > 0) contentTime = trimStart + ((contentTime - trimStart) % availableDuration);
+    if (availableDuration <= 0) contentTime = trimStart;
+
+    return { active: true, elapsed: elapsedInLayer, contentTime, layerStart, layerEnd };
+  }
+
+  return Object.freeze({
+    MAX_LAYERS,
+    normalize,
+    normalizeList,
+    buildTimelineLanes,
+    isVisibleAt,
+    timelineStateAt
+  });
 }));

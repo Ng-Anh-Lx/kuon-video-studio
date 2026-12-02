@@ -30,6 +30,17 @@ test('MP4 bitrate mode passes target rate control settings without CRF', () => {
   const vbr = mp4Export.transcodeArguments('input.webm', 'output.mp4', {
     mode: 'bitrate', rateControl: 'vbr', bitrate: 8_000_000
   });
+
+  test('MP4 transcode requires an audio stream only when export has audio', () => {
+    const optionalAudio = mp4Export.transcodeArguments('input.webm', 'output.mp4', { requireAudio: false });
+    assert.deepEqual(optionalAudio.slice(optionalAudio.indexOf('-map'), optionalAudio.indexOf('-map') + 4), [
+      '-map', '0:v:0', '-map', '0:a?'
+    ]);
+    const requiredAudio = mp4Export.transcodeArguments('input.webm', 'output.mp4', { requireAudio: true });
+    assert.deepEqual(requiredAudio.slice(requiredAudio.indexOf('-map'), requiredAudio.indexOf('-map') + 4), [
+      '-map', '0:v:0', '-map', '0:a:0'
+    ]);
+  });
   assert.deepEqual(vbr.slice(vbr.indexOf('-b:v'), vbr.indexOf('-c:a')), [
     '-b:v', '8000000', '-maxrate', '12000000', '-bufsize', '16000000'
   ]);
@@ -53,6 +64,35 @@ test('rejects invalid MP4 settings instead of silently substituting encoder valu
   assert.throws(() => mp4Export.transcodeArguments('input.webm', 'output.mp4', { fps: 0 }), /FPS/);
 });
 
+test('MP4 metadata requires AAC and valid audio duration when audio is requested', () => {
+  const data = new Uint8Array([
+    0, 0, 0, 8, 102, 116, 121, 112,
+    0, 0, 0, 8, 109, 111, 111, 118,
+    0, 0, 0, 8, 109, 100, 97, 116
+  ]);
+  const withAudio = mp4Export.parseMp4Metadata([
+    'Duration: 00:00:03.00',
+    'Stream #0:0: Video: h264 (avc1), yuv420p(tv), 1280x720, 30 fps',
+    'Stream #0:1: Audio: aac (LC), 48000 Hz, stereo, fltp, 192 kb/s'
+  ], data);
+  assert.deepEqual(
+    mp4Export.validateMp4Metadata(withAudio, {
+      width: 1280, height: 720, fps: 30,
+      requireAudio: true, expectedDuration: 3
+    }),
+    withAudio
+  );
+  assert.throws(() => mp4Export.validateMp4Metadata({
+    ...withAudio,
+    audioCodec: null
+  }, { requireAudio: true, expectedDuration: 3 }), /không chứa luồng AAC/);
+
+  assert.throws(() => mp4Export.validateMp4Metadata({
+    ...withAudio,
+    audioDuration: 5
+  }, { requireAudio: true, expectedDuration: 3 }), /leachs|lệch/i);
+});
+
 test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and fast-start atom order', () => {
   const data = new Uint8Array([
     0, 0, 0, 8, 102, 116, 121, 112,
@@ -68,6 +108,9 @@ test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and 
     {
       videoCodec: 'h264',
       audioCodec: null,
+      sampleRate: null,
+      channels: null,
+      audioDuration: 3,
       pixelFormat: 'yuv420p',
       width: 1280,
       height: 720,

@@ -2257,14 +2257,34 @@
       video.currentTime = trim.start;
       if (video.paused) video.play().catch(() => {});
     }
+  }
 
-    function loopTrimmedLayer(video, layer) {
-      const trim = videoTrim.normalize(layer, video.duration || layer.videoDuration);
-      if (videoTrim.shouldLoop(video.currentTime, trim)) {
-        video.currentTime = trim.start;
-        if (video.paused) video.play().catch(() => {});
-      }
+  function loopTrimmedLayer(video, layer) {
+    const trim = videoTrim.normalize(layer, video.duration || layer.videoDuration);
+    if (videoTrim.shouldLoop(video.currentTime, trim)) {
+      video.currentTime = trim.start;
+      if (video.paused) video.play().catch(() => {});
     }
+  }
+
+  function syncTimelineMediaLayer(element, layer, sceneStart, sceneDuration, absoluteElapsed, forceMuted = false) {
+    if (!(element instanceof HTMLMediaElement) || !element.duration) return false;
+    const state = mediaLayerTools.timelineStateAt(
+      layer, sceneStart, sceneDuration, absoluteElapsed, element.duration
+    );
+    if (!state.active) {
+      if (!element.paused) element.pause();
+      element.muted = true;
+      return false;
+    }
+
+    element.muted = forceMuted;
+    const desired = state.contentTime;
+    if (Math.abs(element.currentTime - desired) > 0.25) {
+      try { element.currentTime = Math.max(0, desired); } catch (_) {}
+    }
+    if (element.paused) element.play().catch(() => {});
+    return true;
   }
 
   function renderVideoTrimControls(scene, isVideo) {
@@ -2621,6 +2641,21 @@
       image: image?.complete && image.naturalWidth ? image : null,
       layers: preparedLayers
     };
+    const absoluteElapsed = timelineStartForScene(scene.id) + elapsed;
+    (scene.mediaLayers || []).forEach((rawLayer) => {
+      const layer = mediaLayerTools.normalize(rawLayer);
+      const element = previewLayerElements.get(layer.id);
+      if (element instanceof HTMLMediaElement) {
+        syncTimelineMediaLayer(
+          element,
+          layer,
+          timelineStartForScene(scene.id),
+          scene.duration,
+          absoluteElapsed,
+          !previewAudioEnabled
+        );
+      }
+    });
     if (!prepared.video && !prepared.image && !prepared.layers.length) {
       if (prepared.video || prepared.image) return;
     }
@@ -3779,7 +3814,13 @@
       crf: Number(elements.exportCrf.value),
       preset: elements.exportPreset.value,
       bitrate,
-      fps
+      fps,
+      requireAudio: Boolean(audioUrl) || project.scenes.some((scene) =>
+        (mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
+        (scene.mediaLayers || []).some((layer) =>
+          ['audio', 'video'].includes(layer.type) &&
+          layerMediaUrls.has(layer.id) && !layer.mediaMissing)),
+      expectedDuration: totalDuration()
     };
     const canvas = document.createElement('canvas');
     const ratio = outputDimensions(project.format, highResolution ? 1080 : 720);
@@ -4021,21 +4062,6 @@
             throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
           }
         }
-        for (const layer of media?.layers || []) {
-          const element = layer.video || layer.audio;
-          if (!element) continue;
-          const trim = layer.video ? videoTrim.normalize(layer.layer, element.duration) : null;
-          element.currentTime = trim?.start || 0;
-          if (layer.video) element.playbackRate = layer.layer.speed;
-          try {
-            await withAbort(element.play(), controller.signal);
-          } catch (error) {
-            if (!controller.signal.aborted) {
-              warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
-              element.muted = true;
-            }
-          }
-        }
         const sceneStart = recorderStartedAt + elapsedAll * 1000;
         let frameDeadline = sceneStart;
         let previousFrameAt = null;
@@ -4044,6 +4070,20 @@
           const frameAt = performance.now();
           const elapsed = (frameAt - sceneStart) / 1000;
           if (elapsed >= scene.duration) break;
+          const absoluteElapsed = elapsedAll + elapsed;
+          for (const layer of media?.layers || []) {
+            const element = layer.video || layer.audio;
+            if (!element) continue;
+            const active = syncTimelineMediaLayer(
+              element,
+              layer.layer,
+              elapsedAll,
+              scene.duration,
+              absoluteElapsed,
+              false
+            );
+            if (!active && layer.audio) element.muted = true;
+          }
           drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface, previousSceneFrame);
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
@@ -4462,7 +4502,12 @@
         const element = previewLayerElements.get(layer.id);
         if (!(element instanceof HTMLMediaElement) || !['audio', 'video'].includes(layer.type)) continue;
         if (!connectPreviewLayerAudio(element, layer)) throw new Error(`Không thể kết nối lớp "${layer.fileName}".`);
-        await element.play();
+        const sceneStart = timelineStartForScene(activeScene().id);
+        const sceneDuration = activeScene().duration;
+        const absoluteElapsed = sceneStart + previewElapsed;
+        if (syncTimelineMediaLayer(element, layer, sceneStart, sceneDuration, absoluteElapsed, false)) {
+          await element.play();
+        }
       }
       elements.soundToggle.setAttribute('aria-pressed', 'true');
       setStatus('Đang nghe thử bản phối gồm nhạc nền và tất cả lớp âm thanh.');

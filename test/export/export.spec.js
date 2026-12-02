@@ -306,6 +306,12 @@ test('exports a playable H.264 MP4 with selected VBR target and verified metadat
   await page.locator('#export-mp4-mode').selectOption('bitrate');
   await page.locator('#export-rate-control').selectOption('vbr');
   await page.locator('#export-bitrate').selectOption('5000000');
+  await page.locator('#audio-input').setInputFiles({
+    name: 'mp4-export-fixture.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  await expect(page.locator('#audio-name')).toContainText('mp4-export-fixture.wav');
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
@@ -318,6 +324,7 @@ test('exports a playable H.264 MP4 with selected VBR target and verified metadat
   expect(status).toContain('H.264');
   expect(status).toContain('1280×720');
   expect(status).toContain('FPS mã hóa MP4 theo metadata: 30.00');
+  expect(status).toContain('âm thanh AAC');
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/\.mp4$/);
   const output = await fs.readFile(await download.path());

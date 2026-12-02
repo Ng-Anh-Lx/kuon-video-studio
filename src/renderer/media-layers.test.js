@@ -46,8 +46,28 @@ test('timeline lanes project scene-bound layers onto project time', () => {
     lanes.audio.map((row) => row.map(({ layerId, start, end }) => ({ layerId, start, end }))),
     [
       [{ layerId: 'source-audio:scene-a', start: 0, end: 4 }],
-      [{ layerId: 'audio-a', start: 0, end: 4 }],
-      [{ layerId: 'video-a', start: 0, end: 4 }]
+      [{ layerId: 'audio-a', start: 2, end: 3 }],
+      [{ layerId: 'video-a', start: 1, end: 2 }]
     ]
   );
+});
+
+test('timeline playback seeks media only inside its absolute start/end window', () => {
+  const video = {
+    type: 'video', start: 2, end: 4, trimStart: 5,
+    trimEnd: 10, speed: 2, volume: 1
+  };
+  assert.equal(mediaLayers.timelineStateAt(video, 10, 6, 11.5).active, false);
+  assert.deepEqual(
+    (({ active, elapsed, contentTime }) => ({ active, elapsed, contentTime }))(
+      mediaLayers.timelineStateAt(video, 10, 6, 13, 20)
+    ),
+    { active: true, elapsed: 1, contentTime: 7 }
+  );
+  assert.equal(mediaLayers.timelineStateAt(video, 10, 6, 16, 20).active, false);
+
+  const audio = { type: 'audio', start: 1, end: 3, volume: 1 };
+  assert.equal(mediaLayers.timelineStateAt(audio, 4, 5, 4, 12).active, false);
+  assert.equal(mediaLayers.timelineStateAt(audio, 4, 5, 5.5, 12).active, true);
+  assert.equal(mediaLayers.timelineStateAt(audio, 4, 5, 7, 12).active, false);
 });
