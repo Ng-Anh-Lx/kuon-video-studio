@@ -332,6 +332,41 @@ test('project-wide image tracks remain visible across scene boundaries in previe
   expect(pageErrors).toEqual([]);
 });
 
+test('MP4 requires AAC for an independent audio timeline clip', async ({ page }) => {
+  test.setTimeout(240_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page, {
+    outputFormat: 'mp4',
+    resolution: '720',
+    fps: '30',
+    format: 'landscape'
+  });
+
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'timeline-only-audio.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  await expect(page.locator('[data-project-track-clip]')).toHaveCount(1);
+  await expect(page.locator('[data-project-track-field="volume"]')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 210_000 });
+  const status = await page.locator('#status-message').innerText();
+  expect(status).toContain('Đã xuất');
+  expect(status).toContain('âm thanh AAC');
+
+  const download = await downloadPromise;
+  const output = await fs.readFile(await download.path());
+  const playback = await inspectPlayableVideo(page, output, 'video/mp4');
+  expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
 const exportMatrix = [
   { resolution: '720', fps: '30', format: 'landscape', width: 1280, height: 720 },
   { resolution: '720', fps: '60', format: 'square', width: 720, height: 720 },

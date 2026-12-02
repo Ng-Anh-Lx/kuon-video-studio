@@ -74,6 +74,15 @@
     return item.trimStart + (offset % sourceDuration);
   }
 
+  function requiresAudioOutput(clips, projectDuration = Infinity) {
+    return normalizeList(clips, projectDuration).some((clip) =>
+      (clip.type === 'audio' || clip.type === 'video') &&
+      clip.volume > 0 &&
+      !clip.mediaMissing &&
+      clip.end > clip.start
+    );
+  }
+
   return Object.freeze({
     MAX_CLIPS,
     MEDIA_TYPES,
@@ -81,6 +90,7 @@
     normalizeList,
     buildTimelineLanes,
     isActiveAt,
-    sourceTimeAt
+    sourceTimeAt,
+    requiresAudioOutput
   });
 }));

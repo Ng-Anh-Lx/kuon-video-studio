@@ -50,7 +50,7 @@ test('sets WebM intermediate limits from available device memory', () => {
   assert.equal(safeIntermediateLimitMiB(4), 200);
   assert.equal(safeIntermediateLimitMiB(8), 300);
   assert.equal(safeIntermediateLimitMiB(16), 400);
-  assert.equal(safeIntermediateLimitMiB(0), 400);
+  assert.equal(safeIntermediateLimitMiB(0), 256);
 });
 
 test('finds selected media that is missing or unavailable before export', () => {

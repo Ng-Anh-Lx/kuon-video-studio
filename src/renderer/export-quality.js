@@ -69,8 +69,9 @@
       if (memory <= 2) return 128;
       if (memory <= 4) return 200;
       if (memory <= 8) return 300;
+      return 400;
     }
-    return 400;
+    return 256;
   }
 
   function findUnavailableMediaScenes(scenes, availableSceneIds) {

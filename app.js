@@ -4158,7 +4158,7 @@
     });
   }
 
-  async function inspectRecordedVideo(url, signal, isMp4 = false) {
+  async function inspectRecordedVideo(url, signal, isMp4 = false, expectedDuration = 0) {
     const video = document.createElement('video');
     video.preload = 'auto';
     video.muted = true;
@@ -4207,6 +4207,34 @@
           throw new Error('Khung cuối của video không giải mã được.');
         }
       }
+      if (!isMp4) {
+        video.currentTime = 0;
+        await new Promise((resolve, reject) => {
+          let timeoutTimer = 0;
+          const finish = (error = null) => {
+            clearTimeout(timeoutTimer);
+            video.removeEventListener('ended', onEnded);
+            video.removeEventListener('error', onError);
+            if (error) reject(error);
+            else resolve();
+          };
+          const onEnded = () => finish();
+          const onError = () => finish(new Error('Lỗi giải mã trong quá trình phát toàn bộ WebM.'));
+          video.addEventListener('ended', onEnded, { once: true });
+          video.addEventListener('error', onError, { once: true });
+          video.play().catch((error) => finish(error));
+          const duration = Number.isFinite(expectedDuration) && expectedDuration > 0
+            ? expectedDuration
+            : 120;
+          timeoutTimer = setTimeout(
+            () => finish(new Error('Timeout khi phát toàn bộ WebM tới cuối.')),
+            Math.max(120_000, duration * 2_000)
+          );
+        });
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          throw new Error('WebM không còn khung hình giải mã được ở cuối luồng.');
+        }
+      }
       return { duration: validDuration };
     } catch (error) {
       if (signal.aborted) throw error;
@@ -4242,7 +4270,8 @@
         (mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
         (scene.mediaLayers || []).some((layer) =>
           ['audio', 'video'].includes(layer.type) &&
-          layerMediaUrls.has(layer.id) && !layer.mediaMissing)),
+          layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
+        projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration()),
       expectedDuration: totalDuration()
     };
     const canvas = document.createElement('canvas');
@@ -4635,7 +4664,12 @@
         extension = 'mp4';
       }
       downloadUrl = URL.createObjectURL(blob);
-      const { duration: outputDuration } = await inspectRecordedVideo(downloadUrl, controller.signal, extension === 'mp4');
+      const { duration: outputDuration } = await inspectRecordedVideo(
+        downloadUrl,
+        controller.signal,
+        extension === 'mp4',
+        totalDuration()
+      );
       if (controller.signal.aborted && !recorderFailure) {
         URL.revokeObjectURL(downloadUrl);
         downloadUrl = '';

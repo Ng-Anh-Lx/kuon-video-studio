@@ -37,3 +37,21 @@ test('caps the number of clips and computes active source playback time', () => 
   assert.equal(timeline.sourceTimeAt(clip, 4), 4);
   assert.equal(timeline.sourceTimeAt(clip, 6), 4);
 });
+
+test('project timeline requires AAC only for active audible tracks', () => {
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 1 }
+  ], 10), true);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 0 }
+  ], 10), false);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'video', start: 1, end: 4, volume: 0.5 }
+  ], 10), true);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'image', start: 1, end: 4, volume: 1 }
+  ], 10), false);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 1, mediaMissing: true }
+  ], 10), false);
+});
