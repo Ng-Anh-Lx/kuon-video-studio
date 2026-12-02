@@ -2,12 +2,19 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const mp4Export = require('./mp4-export.js');
 
-test('MP4 conversion explicitly selects H.264 and AAC with mobile-compatible pixel format', () => {
-  const args = mp4Export.transcodeArguments();
+test('MP4 quality mode uses configurable CRF, preset, FPS, AAC, yuv420p and fast-start', () => {
+  const args = mp4Export.transcodeArguments('input.webm', 'output.mp4', {
+    mode: 'quality', crf: 19, preset: 'medium', fps: 60
+  });
   assert.ok(args.includes('libx264'));
   assert.ok(args.includes('aac'));
   assert.ok(args.includes('yuv420p'));
   assert.ok(args.includes('+faststart'));
+  assert.ok(args.includes('19'));
+  assert.ok(args.includes('medium'));
+  assert.ok(args.includes('60'));
+  assert.ok(args.includes('-crf'));
+  assert.ok(!args.includes('-b:v'));
   assert.equal(args.at(-1), 'output.mp4');
 });
 
@@ -17,6 +24,65 @@ test('MP4 conversion accepts explicit input and output filenames', () => {
     ['-i', 'draft.webm', '-map']
   );
   assert.equal(mp4Export.transcodeArguments('draft.webm', 'final.mp4').at(-1), 'final.mp4');
+});
+
+test('MP4 bitrate mode passes target rate control settings without CRF', () => {
+  const vbr = mp4Export.transcodeArguments('input.webm', 'output.mp4', {
+    mode: 'bitrate', rateControl: 'vbr', bitrate: 8_000_000
+  });
+  assert.deepEqual(vbr.slice(vbr.indexOf('-b:v'), vbr.indexOf('-c:a')), [
+    '-b:v', '8000000', '-maxrate', '12000000', '-bufsize', '16000000'
+  ]);
+  assert.ok(!vbr.includes('-crf'));
+
+  const cbr = mp4Export.transcodeArguments('input.webm', 'output.mp4', {
+    mode: 'bitrate', rateControl: 'cbr', bitrate: 5_000_000
+  });
+  assert.deepEqual(cbr.slice(cbr.indexOf('-b:v'), cbr.indexOf('-c:a')), [
+    '-b:v', '5000000',
+    '-minrate', '5000000',
+    '-maxrate', '5000000',
+    '-bufsize', '5000000',
+    '-x264-params', 'nal-hrd=cbr:force-cfr=1'
+  ]);
+});
+
+test('rejects invalid MP4 settings instead of silently substituting encoder values', () => {
+  assert.throws(() => mp4Export.transcodeArguments('input.webm', 'output.mp4', { crf: 40 }), /CRF/);
+  assert.throws(() => mp4Export.transcodeArguments('input.webm', 'output.mp4', { preset: 'unknown' }), /Preset/);
+  assert.throws(() => mp4Export.transcodeArguments('input.webm', 'output.mp4', { fps: 0 }), /FPS/);
+});
+
+test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and fast-start atom order', () => {
+  const data = new Uint8Array([
+    0, 0, 0, 8, 102, 116, 121, 112,
+    0, 0, 0, 8, 109, 111, 111, 118,
+    0, 0, 0, 8, 109, 100, 97, 116
+  ]);
+  const metadata = mp4Export.parseMp4Metadata([
+    'Duration: 00:00:03.00, start: 0.000000, bitrate: 800 kb/s',
+    'Stream #0:0: Video: h264 (avc1), yuv420p(tv), 1280x720, 800 kb/s, 30 fps'
+  ], data);
+  assert.deepEqual(
+    mp4Export.validateMp4Metadata(metadata, { width: 1280, height: 720, fps: 30 }),
+    {
+      videoCodec: 'h264',
+      audioCodec: null,
+      pixelFormat: 'yuv420p',
+      width: 1280,
+      height: 720,
+      fps: 30,
+      duration: 3,
+      videoBitrate: 800_000,
+      fastStart: true
+    }
+  );
+  assert.throws(() => mp4Export.validateMp4Metadata(metadata, { fps: 60 }), /FPS MP4 thực tế/);
+  assert.equal(mp4Export.hasFastStart(new Uint8Array([
+    0, 0, 0, 8, 102, 116, 121, 112,
+    0, 0, 0, 8, 109, 100, 97, 116,
+    0, 0, 0, 8, 109, 111, 111, 118
+  ])), false);
 });
 
 test('FFmpeg worker module imports resolve to absolute CDN URLs from a blob worker', () => {

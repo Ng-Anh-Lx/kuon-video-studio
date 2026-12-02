@@ -59,9 +59,17 @@ function createWavFixture() {
 }
 
 async function createSingleImageProject(page, output = {}) {
+  await page.addInitScript(() => {
+    localStorage.removeItem('kuon-video-templates-v1');
+    localStorage.removeItem('kuon-video-project-v1');
+  });
+  await page.route('**/*supabase-js*', (route) => route.abort());
+  await page.route('**/*.supabase.co/**', (route) => route.abort());
   await page.goto('/');
-  await page.locator('[data-template="birthday"]').click();
+  await expect(page.locator('[data-template]').first()).toBeVisible({ timeout: 10_000 });
+  await page.locator('[data-template]').first().click();
 
+  if (output.outputFormat) await page.locator('#export-format').selectOption(output.outputFormat);
   if (output.format) await page.locator('#format-select').selectOption(output.format);
   if (output.resolution) await page.locator('#export-resolution').selectOption(output.resolution);
   if (output.fps) await page.locator('#export-fps').selectOption(output.fps);
@@ -99,10 +107,10 @@ async function exportAndInspect(page) {
   return inspectPlayableVideo(page, output);
 }
 
-async function inspectPlayableVideo(page, bytes) {
+async function inspectPlayableVideo(page, bytes, mimeType = 'video/webm') {
   const base64 = bytes.toString('base64');
-  return page.evaluate(async (encoded) => {
-    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+  return page.evaluate(async ({ encoded, type }) => {
+    const blob = await fetch(`data:${type};base64,${encoded}`).then((response) => response.blob());
     const url = URL.createObjectURL(blob);
     const video = document.createElement('video');
     video.muted = true;
@@ -142,7 +150,7 @@ async function inspectPlayableVideo(page, bytes) {
       video.remove();
       URL.revokeObjectURL(url);
     }
-  }, base64);
+  }, { encoded: base64, type: mimeType });
 }
 
 async function inspectVideoPixels(page, bytes, times) {
@@ -262,7 +270,8 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
 });
 
 const exportMatrix = [
-  { resolution: '720', fps: '60', format: 'square', width: 900, height: 900 },
+  { resolution: '720', fps: '30', format: 'landscape', width: 1280, height: 720 },
+  { resolution: '720', fps: '60', format: 'square', width: 720, height: 720 },
   { resolution: '1080', fps: '30', format: 'landscape', width: 1920, height: 1080 },
   { resolution: '1080', fps: '60', format: 'portrait', width: 1080, height: 1920 }
 ];
@@ -283,6 +292,42 @@ for (const config of exportMatrix) {
     expect(pageErrors).toEqual([]);
   });
 }
+
+test('exports a playable H.264 MP4 with selected VBR target and verified metadata', async ({ page }) => {
+  test.setTimeout(240_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page, {
+    outputFormat: 'mp4',
+    resolution: '720',
+    fps: '30',
+    format: 'landscape'
+  });
+  await page.locator('#export-mp4-mode').selectOption('bitrate');
+  await page.locator('#export-rate-control').selectOption('vbr');
+  await page.locator('#export-bitrate').selectOption('5000000');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
+  }, null, { timeout: 210_000 });
+  const status = await page.locator('#status-message').innerText();
+  expect(status).toContain('Đã xuất');
+  expect(status).toContain('H.264');
+  expect(status).toContain('1280×720');
+  expect(status).toContain('FPS mã hóa MP4 theo metadata: 30.00');
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/\.mp4$/);
+  const output = await fs.readFile(await download.path());
+  expect(output.toString('ascii', 4, 8)).toBe('ftyp');
+  const playback = await inspectPlayableVideo(page, output, 'video/mp4');
+  expect(playback.width).toBe(1280);
+  expect(playback.height).toBe(720);
+  expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
 
 test('mixes background music into the exported WebM', async ({ page }) => {
   const pageErrors = [];

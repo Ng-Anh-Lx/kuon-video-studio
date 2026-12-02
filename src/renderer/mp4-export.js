@@ -10,20 +10,155 @@
   const FFMPEG_MODULE_BASE = 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm';
   const FFMPEG_CORE_URL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
 
-  function transcodeArguments(inputName = 'input.webm', outputName = 'output.mp4') {
-    return [
+  const PRESETS = new Set(['ultrafast', 'veryfast', 'medium']);
+
+  function normalizeTranscodeOptions(options = {}) {
+    const mode = options.mode || 'quality';
+    const rateControl = options.rateControl || 'vbr';
+    const preset = options.preset || 'medium';
+    const crf = Number(options.crf ?? 21);
+    const bitrate = Number(options.bitrate ?? 8_000_000);
+    const fps = Number(options.fps ?? 30);
+    const width = Number(options.width ?? 0);
+    const height = Number(options.height ?? 0);
+
+    if (!['quality', 'bitrate'].includes(mode)) throw new TypeError('Chế độ chất lượng MP4 không hợp lệ.');
+    if (!['vbr', 'cbr'].includes(rateControl)) throw new TypeError('Chế độ bitrate MP4 không hợp lệ.');
+    if (!PRESETS.has(preset)) throw new TypeError('Preset H.264 không được hỗ trợ.');
+    if (!Number.isInteger(crf) || crf < 18 || crf > 28) throw new RangeError('CRF phải nằm trong khoảng 18–28.');
+    if (!Number.isSafeInteger(bitrate) || bitrate < 1_000_000 || bitrate > 100_000_000) {
+      throw new RangeError('Bitrate MP4 phải nằm trong khoảng 1–100 Mbps.');
+    }
+    if (!Number.isInteger(fps) || fps < 1 || fps > 120) throw new RangeError('FPS MP4 không hợp lệ.');
+    if ((width && (!Number.isInteger(width) || width < 2)) ||
+      (height && (!Number.isInteger(height) || height < 2))) {
+      throw new RangeError('Kích thước MP4 không hợp lệ.');
+    }
+
+    return { mode, rateControl, preset, crf, bitrate, fps, width, height };
+  }
+
+  function transcodeArguments(inputName = 'input.webm', outputName = 'output.mp4', options = {}) {
+    const settings = normalizeTranscodeOptions(options);
+    const args = [
       '-i', inputName,
       '-map', '0:v:0',
       '-map', '0:a?',
       '-c:v', 'libx264',
-      '-preset', 'ultrafast',
-      '-crf', '23',
+      '-preset', settings.preset,
       '-pix_fmt', 'yuv420p',
+      '-fps_mode', 'cfr',
+      '-r', String(settings.fps)
+    ];
+
+    if (settings.mode === 'quality') {
+      args.push('-crf', String(settings.crf));
+    } else {
+      args.push('-b:v', String(settings.bitrate));
+      if (settings.rateControl === 'cbr') {
+        args.push(
+          '-minrate', String(settings.bitrate),
+          '-maxrate', String(settings.bitrate),
+          '-bufsize', String(settings.bitrate),
+          '-x264-params', 'nal-hrd=cbr:force-cfr=1'
+        );
+      } else {
+        args.push(
+          '-maxrate', String(Math.round(settings.bitrate * 1.5)),
+          '-bufsize', String(settings.bitrate * 2)
+        );
+      }
+    }
+
+    args.push(
       '-c:a', 'aac',
       '-b:a', '192k',
       '-movflags', '+faststart',
       outputName
-    ];
+    );
+    return args;
+  }
+
+  function hasFastStart(data) {
+    if (!(data instanceof Uint8Array) || data.byteLength < 16) return false;
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    let offset = 0;
+    let moovOffset = -1;
+    let mediaDataOffset = -1;
+
+    while (offset + 8 <= data.byteLength) {
+      let size = view.getUint32(offset, false);
+      const type = String.fromCharCode(data[offset + 4], data[offset + 5], data[offset + 6], data[offset + 7]);
+      let headerSize = 8;
+      if (size === 1) {
+        if (offset + 16 > data.byteLength) return false;
+        const high = view.getUint32(offset + 8, false);
+        const low = view.getUint32(offset + 12, false);
+        size = high * 0x100000000 + low;
+        headerSize = 16;
+      } else if (size === 0) {
+        size = data.byteLength - offset;
+      }
+      if (size < headerSize || offset + size > data.byteLength) return false;
+      if (type === 'moov') moovOffset = offset;
+      if (type === 'mdat' && mediaDataOffset < 0) mediaDataOffset = offset;
+      offset += size;
+    }
+
+    return moovOffset >= 0 && mediaDataOffset >= 0 && moovOffset < mediaDataOffset;
+  }
+
+  function parseMp4Metadata(messages, data) {
+    const lines = (Array.isArray(messages) ? messages : [messages])
+      .filter((line) => typeof line === 'string');
+    const videoLine = lines.find((line) => /\bVideo:\s*/i.test(line));
+    if (!videoLine) throw new Error('Không đọc được metadata luồng video MP4.');
+
+    const codec = videoLine.match(/\bVideo:\s*([a-z0-9_]+)/i)?.[1]?.toLowerCase();
+    const dimensions = videoLine.match(/\b(\d{2,5})x(\d{2,5})\b/);
+    const frameRate = videoLine.match(/\b(\d+(?:\.\d+)?)\s*fps\b/i);
+    const pixelFormat = videoLine.match(/,\s*([a-z0-9_]+)(?:\([^)]*\))?,\s*\d{2,5}x\d{2,5}\b/i)?.[1];
+    const audioLine = lines.find((line) => /\bAudio:\s*/i.test(line));
+    const durationLine = lines.find((line) => /\bDuration:\s*/i.test(line));
+    const duration = durationLine?.match(/\bDuration:\s*(\d+):(\d+):([\d.]+)/i);
+    const bitrateMatch = videoLine.match(/\b([\d.]+)\s*(kb|mb|b)\/s\b/i);
+    const bitrateUnit = bitrateMatch?.[2]?.toLowerCase();
+    const videoBitrate = bitrateMatch
+      ? Number(bitrateMatch[1]) * (bitrateUnit === 'mb' ? 1_000_000 : bitrateUnit === 'kb' ? 1_000 : 1)
+      : null;
+
+    if (!codec || !dimensions || !frameRate || !pixelFormat) {
+      throw new Error('Metadata MP4 thiếu codec, kích thước, FPS hoặc pixel format.');
+    }
+    return {
+      videoCodec: codec,
+      audioCodec: audioLine?.match(/\bAudio:\s*([a-z0-9_]+)/i)?.[1]?.toLowerCase() || null,
+      pixelFormat: pixelFormat.toLowerCase(),
+      width: Number(dimensions[1]),
+      height: Number(dimensions[2]),
+      fps: Number(frameRate[1]),
+      duration: duration
+        ? Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])
+        : null,
+      videoBitrate,
+      fastStart: hasFastStart(data)
+    };
+  }
+
+  function validateMp4Metadata(metadata, expected = {}) {
+    if (metadata.videoCodec !== 'h264') throw new Error('Tệp MP4 không chứa video H.264.');
+    if (metadata.pixelFormat !== 'yuv420p') throw new Error('Tệp MP4 không dùng pixel format yuv420p.');
+    if (!metadata.fastStart) throw new Error('MP4 thiếu metadata fast-start hợp lệ.');
+    if (expected.width && metadata.width !== expected.width) {
+      throw new Error(`Độ rộng MP4 thực tế ${metadata.width}px không khớp ${expected.width}px.`);
+    }
+    if (expected.height && metadata.height !== expected.height) {
+      throw new Error(`Chiều cao MP4 thực tế ${metadata.height}px không khớp ${expected.height}px.`);
+    }
+    if (expected.fps && Math.abs(metadata.fps - expected.fps) > 0.1) {
+      throw new Error(`FPS MP4 thực tế ${metadata.fps} không khớp mục tiêu ${expected.fps}.`);
+    }
+    return metadata;
   }
 
   function rewriteWorkerModuleImports(source) {
@@ -58,7 +193,9 @@
     } finally {
       reader.releaseLock();
     }
-    return URL.createObjectURL(new Blob(chunks, { type: contentType }));
+    const blob = new Blob(chunks, { type: contentType });
+    chunks.length = 0;
+    return URL.createObjectURL(blob);
   }
 
   async function fetchWorkerBlobUrl(signal) {
@@ -68,9 +205,11 @@
     return URL.createObjectURL(new Blob([rewriteWorkerModuleImports(source)], { type: 'text/javascript' }));
   }
 
-  async function convertWebmToMp4(blob, { signal, onProgress } = {}) {
+  async function convertWebmToMp4(blob, options = {}) {
+    const { signal, onProgress, ...transcodeOptions } = options;
     if (!(blob instanceof Blob) || !blob.size) throw new TypeError('Cần tệp WebM hợp lệ để chuyển sang MP4.');
     if (signal?.aborted) throw new Error('Đã hủy chuyển mã MP4.');
+    const settings = normalizeTranscodeOptions(transcodeOptions);
 
     onProgress?.({ stage: 'loading-library', progress: null });
     const { FFmpeg } = await import(FFMPEG_MODULE_URL);
@@ -82,7 +221,10 @@
     let abortHandler;
     const logs = [];
     const onLog = ({ message }) => {
-      if (typeof message === 'string') logs.push(message);
+      if (typeof message === 'string') {
+        logs.push(message);
+        if (logs.length > 200) logs.shift();
+      }
     };
     const onEncodeProgress = ({ progress }) => {
       onProgress?.({
@@ -114,16 +256,24 @@
       }
 
       onProgress?.({ stage: 'preparing', progress: null });
-      await ffmpeg.writeFile('input.webm', new Uint8Array(await blob.arrayBuffer()));
+      let inputData = new Uint8Array(await blob.arrayBuffer());
+      await ffmpeg.writeFile('input.webm', inputData);
+      inputData = null;
       onProgress?.({ stage: 'encoding', progress: 0 });
-      const exitCode = await ffmpeg.exec(transcodeArguments(), 60 * 60 * 1000);
+      const exitCode = await ffmpeg.exec(transcodeArguments('input.webm', 'output.mp4', settings), 60 * 60 * 1000);
       if (exitCode !== 0) {
         const detail = logs.slice(-8).join(' ').trim();
         throw new Error(`FFmpeg dừng với mã lỗi ${exitCode}.${detail ? ` ${detail}` : ''}`);
       }
-      const data = await ffmpeg.readFile('output.mp4');
+      let data = await ffmpeg.readFile('output.mp4');
       if (!(data instanceof Uint8Array) || !data.length) throw new Error('FFmpeg không tạo được dữ liệu MP4.');
-      return new Blob([data], { type: 'video/mp4' });
+      onProgress?.({ stage: 'validating', progress: null });
+      logs.length = 0;
+      await ffmpeg.exec(['-hide_banner', '-i', 'output.mp4']);
+      const metadata = validateMp4Metadata(parseMp4Metadata(logs, data), settings);
+      const outputBlob = new Blob([data], { type: 'video/mp4' });
+      data = null;
+      return { blob: outputBlob, metadata };
     } catch (error) {
       if (signal?.aborted) throw new Error('Đã hủy chuyển mã MP4.');
       throw error;
@@ -138,5 +288,13 @@
     }
   }
 
-  return Object.freeze({ transcodeArguments, rewriteWorkerModuleImports, convertWebmToMp4 });
+  return Object.freeze({
+    transcodeArguments,
+    normalizeTranscodeOptions,
+    parseMp4Metadata,
+    validateMp4Metadata,
+    hasFastStart,
+    rewriteWorkerModuleImports,
+    convertWebmToMp4
+  });
 }));

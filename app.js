@@ -87,7 +87,12 @@
     soundToggle: $('#sound-toggle'), play: $('#play-button'), progress: $('#preview-progress'),
     currentTime: $('#current-time'), totalTime: $('#total-time'), exportButtons: [$('#export-top'), $('#export-main')],
     exportHint: $('#export-hint'), exportFormat: $('#export-format'), exportResolution: $('#export-resolution'), exportFps: $('#export-fps'),
-    exportBitrate: $('#export-bitrate'), cancelExport: $('#cancel-export'),
+    exportBitrate: $('#export-bitrate'), exportBitrateLabel: $('#export-bitrate-label'),
+    exportMp4ModeWrap: $('#export-mp4-mode-wrap'), exportMp4Mode: $('#export-mp4-mode'),
+    exportRateControlWrap: $('#export-rate-control-wrap'), exportRateControl: $('#export-rate-control'),
+    exportCrfWrap: $('#export-crf-wrap'), exportCrf: $('#export-crf'),
+    exportPresetWrap: $('#export-preset-wrap'), exportPreset: $('#export-preset'),
+    cancelExport: $('#cancel-export'),
     exportQualityWarning: $('#export-quality-warning'),
     status: $('#status-message'), saveLabel: $('#save-label'), editState: $('#edit-state'),
     saveCloud: $('#save-cloud-project'), projectList: $('#project-list'), cloudProjectLink: $('#cloud-project-link')
@@ -262,7 +267,7 @@
   function outputDimensions(format, resolution = 720) {
     const high = Number(resolution) === 1080;
     if (format === 'landscape') return high ? [1920, 1080] : [1280, 720];
-    if (format === 'square') return high ? [1080, 1080] : [900, 900];
+    if (format === 'square') return high ? [1080, 1080] : [720, 720];
     return high ? [1080, 1920] : [720, 1280];
   }
   function updateOutputQualityWarning() {
@@ -315,6 +320,16 @@
     }
     elements.exportHint.textContent =
       `Ước tính phần video khoảng ${estimateMb.toFixed(1)} MB cho ${duration.toFixed(1)} giây (chưa gồm âm thanh/container). ${warnings.join(' ')}`.trim();
+  }
+  function updateMp4Controls() {
+    const isMp4 = elements.exportFormat.value === 'mp4';
+    const qualityMode = elements.exportMp4Mode.value === 'quality';
+    elements.exportMp4ModeWrap.hidden = !isMp4;
+    elements.exportRateControlWrap.hidden = !isMp4 || qualityMode;
+    elements.exportCrfWrap.hidden = !isMp4 || !qualityMode;
+    elements.exportPresetWrap.hidden = !isMp4;
+    elements.exportBitrateLabel.textContent = isMp4 && qualityMode ? 'Bitrate WebM tạm' :
+      isMp4 ? 'Bitrate MP4 đích' : 'Bitrate';
   }
   const setStatus = (message, error = false) => {
     elements.status.textContent = message;
@@ -1920,7 +1935,7 @@
     none: 'Không có hoạt ảnh chuyển cảnh ở đầu hoặc cuối cảnh.',
     fade: 'Mờ dần ở cả đầu và cuối cảnh.',
     cut: 'Cắt thẳng sang cảnh kế tiếp, không có hoạt ảnh.',
-    'cross-dissolve': 'Chỉ hòa dần khi vào cảnh. Khi có cảnh trước, cảnh mới hiện trên khung hình cuối tĩnh của cảnh đó; hai video không chuyển động đồng thời.',
+    'cross-dissolve': 'Hòa hai hình ảnh bằng alpha. Khi cảnh trước/cảnh sau có video, khung hình cuối tĩnh của cảnh trước vẫn có thể được dùng trong bước chuyển để tránh nhấp nháy.',
     zoom: 'Thu phóng ở cả đầu và cuối cảnh.',
     slide: 'Trượt ở cả đầu và cuối cảnh.',
     whip: 'Whip ở cả đầu và cuối cảnh.',
@@ -3758,6 +3773,14 @@
     const highResolution = elements.exportResolution.value === '1080';
     const fps = Number(elements.exportFps.value);
     const bitrate = Number(elements.exportBitrate.value);
+    const mp4Options = {
+      mode: elements.exportMp4Mode.value,
+      rateControl: elements.exportRateControl.value,
+      crf: Number(elements.exportCrf.value),
+      preset: elements.exportPreset.value,
+      bitrate,
+      fps
+    };
     const canvas = document.createElement('canvas');
     const ratio = outputDimensions(project.format, highResolution ? 1080 : 720);
     canvas.width = ratio[0]; canvas.height = ratio[1];
@@ -3799,6 +3822,10 @@
     elements.exportResolution.disabled = true;
     elements.exportFps.disabled = true;
     elements.exportBitrate.disabled = true;
+    elements.exportMp4Mode.disabled = true;
+    elements.exportRateControl.disabled = true;
+    elements.exportCrf.disabled = true;
+    elements.exportPreset.disabled = true;
     [elements.transition, elements.videoTrimStart, elements.videoTrimEnd, elements.clipSpeed, elements.musicVolume, elements.videoVolume,
       elements.mediaPositionX, elements.mediaPositionY, elements.mediaScale].forEach((input) => { input.disabled = true; });
     elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
@@ -4060,15 +4087,20 @@
         return;
       }
       let blob = new Blob(chunks, { type: mimeType });
+      chunks.length = 0;
       if (!blob.size) throw new Error('Tệp video được tạo nhưng không có dữ liệu.');
       let extension = 'webm';
+      let encodedMetadata = null;
       if (outputFormat === 'mp4') {
         if (blob.size > 400 * 1024 * 1024) {
           throw new Error('Tệp dựng trung gian vượt quá 400 MB; hãy xuất ở 720p hoặc giảm thời lượng để tránh thiếu bộ nhớ khi chuyển MP4.');
         }
         elements.exportHint.textContent = 'Đang tải FFmpeg và chuyển mã MP4 cục bộ…';
         setStatus('Đang chuyển mã H.264 trên thiết bị. Media không được tải lên máy chủ.');
-        blob = await mp4Export.convertWebmToMp4(blob, {
+        const mp4Result = await mp4Export.convertWebmToMp4(blob, {
+          ...mp4Options,
+          width: ratio[0],
+          height: ratio[1],
           signal: controller.signal,
           onProgress: ({ stage, progress }) => {
             if (controller.signal.aborted) return;
@@ -4080,6 +4112,8 @@
             setStatus(message);
           }
         });
+        blob = mp4Result.blob;
+        encodedMetadata = mp4Result.metadata;
         extension = 'mp4';
       }
       downloadUrl = URL.createObjectURL(blob);
@@ -4108,7 +4142,10 @@
       const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, totalDuration());
       const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
       const encodedFormat = extension === 'mp4' ? 'MP4' : 'WebM';
-      const fpsSummary = ` FPS mục tiêu ${fps}; tốc độ vẽ Canvas ước tính ${measuredFps.toFixed(1)} FPS; FPS mã hóa ${encodedFormat} chưa được đo trực tiếp.`;
+      const encodedFpsSummary = encodedMetadata
+        ? ` FPS mã hóa ${encodedFormat} theo metadata: ${encodedMetadata.fps.toFixed(2)}.`
+        : ` FPS mã hóa ${encodedFormat} chưa được đo trực tiếp.`;
+      const fpsSummary = ` FPS mục tiêu ${fps}; tốc độ vẽ Canvas ước tính ${measuredFps.toFixed(1)} FPS;${encodedFpsSummary}`;
       const bitrateMethod = outputDuration
         ? 'đo theo thời lượng tệp đã xác thực'
         : recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
@@ -4116,7 +4153,9 @@
         ? `MediaRecorder WebM trung gian báo bitrate video ${(recorderVideoBitrate / 1_000_000).toFixed(1)} Mbps`
         : 'MediaRecorder không cung cấp bitrate video';
       const bitrateSummary = outputFormat === 'mp4'
-        ? ` Bitrate trung bình toàn tệp ${bitrateMethod}: ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; MP4 dùng CRF 23, bitrate ${(bitrate / 1_000_000).toFixed(1)} Mbps đã chọn chỉ áp dụng cho WebM trung gian. ${recorderBitrateSummary}.`
+        ? ` MP4 ${mp4Options.mode === 'quality'
+          ? `dùng CRF ${mp4Options.crf} (${mp4Options.preset})`
+          : `dùng ${mp4Options.rateControl.toUpperCase()} mục tiêu ${(bitrate / 1_000_000).toFixed(1)} Mbps (${mp4Options.preset})`}; metadata báo H.264 ${encodedMetadata.width}×${encodedMetadata.height}, ${encodedMetadata.pixelFormat}${encodedMetadata.audioCodec ? `, âm thanh ${encodedMetadata.audioCodec.toUpperCase()}` : ', không có audio stream'}. Bitrate trung bình toàn tệp ${bitrateMethod}: ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; ${recorderBitrateSummary}.`
         : ` Bitrate trung bình toàn tệp ${bitrateMethod}: ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; ${recorderBitrateSummary} (mục tiêu ${(bitrate / 1_000_000).toFixed(1)} Mbps). Kích thước ước tính cho phần video ${(estimatedBytes / 1_000_000).toFixed(1)} MB.`;
       const bitrateWarning = recorderVideoBitrate > 0 && recorderVideoBitrate < bitrate * 0.8
         ? ' Trình duyệt cấu hình bitrate WebM trung gian thấp hơn đáng kể so với mức đã chọn.'
@@ -4125,7 +4164,7 @@
         ? ` Thiết bị không duy trì được tốc độ đã chọn; đã trễ ${missedFrameDeadlines} mốc khung hình. Cân nhắc giảm FPS hoặc độ phân giải.`
         : '';
       setStatus(`Đã xuất ${link.download} (${(blob.size / 1_000_000).toFixed(1)} MB) dưới dạng ${extension.toUpperCase()}.${bitrateSummary}${fpsSummary}${bitrateWarning}${fpsWarning}${warningText}`, warnings.length > 0 || fpsShortfall || Boolean(bitrateWarning));
-      elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; mục tiêu ${fps} FPS, vẽ Canvas ${measuredFps.toFixed(1)} FPS; FPS mã hóa chưa đo trực tiếp.`;
+      elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; mục tiêu ${fps} FPS, vẽ Canvas ${measuredFps.toFixed(1)} FPS${encodedMetadata ? `, mã hóa ${encodedMetadata.fps.toFixed(2)} FPS` : '; FPS mã hóa chưa đo trực tiếp'}.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
       const wasCancelled = controller.signal.aborted && !recorderFailure;
@@ -4200,6 +4239,10 @@
       elements.exportResolution.disabled = false;
       elements.exportFps.disabled = false;
       elements.exportBitrate.disabled = false;
+      elements.exportMp4Mode.disabled = false;
+      elements.exportRateControl.disabled = false;
+      elements.exportCrf.disabled = false;
+      elements.exportPreset.disabled = false;
       [elements.transition, elements.videoTrimStart, elements.videoTrimEnd, elements.clipSpeed, elements.musicVolume, elements.videoVolume,
         elements.mediaPositionX, elements.mediaPositionY, elements.mediaScale].forEach((input) => { input.disabled = false; });
       elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
@@ -4773,6 +4816,11 @@
     updateOutputQualityWarning();
     updateExportEstimate();
   });
+  elements.exportFormat.addEventListener('change', () => {
+    updateMp4Controls();
+    updateExportEstimate();
+  });
+  elements.exportMp4Mode.addEventListener('change', updateMp4Controls);
   elements.exportFps.addEventListener('change', updateExportEstimate);
   elements.exportBitrate.addEventListener('change', updateExportEstimate);
   elements.play.addEventListener('click', playTimeline);
