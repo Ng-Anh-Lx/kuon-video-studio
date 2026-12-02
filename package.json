@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "test": "node --test src/editor/scene-manager.test.js src/renderer/audio-beats.test.js src/renderer/audio-mixer.test.js src/renderer/audio-track.test.js src/renderer/audio-waveform.test.js src/renderer/export-quality.test.js src/renderer/local-transcriber.test.js src/renderer/media-crop.test.js src/renderer/media-layers.test.js src/renderer/timeline-scheduler.test.js src/renderer/project-timeline.test.js src/renderer/mp4-export.test.js src/renderer/scene-effects.test.js src/renderer/subtitle-cues.test.js src/renderer/text-layout.test.js src/renderer/transitions.test.js src/renderer/video-trim.test.js test/ai-api.test.js",
-    "test:export": "playwright test --config=test/export/playwright.config.js"
+    "test:export": "playwright test --config=test/export/playwright.config.js",
+    "benchmark:export": "playwright test --config=test/export/benchmark.config.js"
   },
   "engines": {
     "node": ">=20"

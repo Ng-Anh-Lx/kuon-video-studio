@@ -5218,7 +5218,7 @@
         }
         elements.exportHint.textContent = 'Đang tải FFmpeg và chuyển mã MP4 cục bộ…';
         setStatus('Đang chuyển mã H.264 trên thiết bị. Media không được tải lên máy chủ.');
-        const mp4Result = await mp4Export.convertWebmToMp4(blob, {
+        const conversion = mp4Export.convertWebmToMp4(blob, {
           ...mp4Options,
           width: ratio[0],
           height: ratio[1],
@@ -5233,6 +5233,8 @@
             setStatus(message);
           }
         });
+        blob = null;
+        const mp4Result = await conversion;
         blob = mp4Result.blob;
         encodedMetadata = mp4Result.metadata;
         extension = 'mp4';

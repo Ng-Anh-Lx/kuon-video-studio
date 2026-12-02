@@ -353,6 +353,7 @@
         const detail = logs.slice(-8).join(' ').trim();
         throw new Error(`FFmpeg dừng với mã lỗi ${exitCode}.${detail ? ` ${detail}` : ''}`);
       }
+      await ffmpeg.deleteFile('input.webm');
       let data = await ffmpeg.readFile('output.mp4');
       if (!(data instanceof Uint8Array) || !data.length) throw new Error('FFmpeg không tạo được dữ liệu MP4.');
       onProgress?.({ stage: 'validating', progress: null });
@@ -365,10 +366,7 @@
       validateIntegrityExit(integrityExit, logs);
       const outputBlob = new Blob([data], { type: 'video/mp4' });
       data = null;
-      await Promise.allSettled([
-        ffmpeg.deleteFile('input.webm'),
-        ffmpeg.deleteFile('output.mp4')
-      ]);
+      await Promise.allSettled([ffmpeg.deleteFile('output.mp4')]);
       return { blob: outputBlob, metadata };
     } catch (error) {
       if (signal?.aborted) throw new Error('Đã hủy chuyển mã MP4.');
