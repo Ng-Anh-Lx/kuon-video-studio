@@ -232,6 +232,10 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
   });
   await page.locator('#add-scene').click();
   await page.locator('#scene-transition-type').selectOption('cross-dissolve');
+  await page.locator('#scene-transition-duration').evaluate((input) => {
+    input.value = '1500';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await page.locator('#media-input').setInputFiles({
     name: 'blue-scene.png',
     mimeType: 'image/png',
@@ -262,7 +266,7 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
   expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
   const download = await downloadPromise;
   const output = await fs.readFile(await download.path());
-  const pixels = await inspectVideoPixels(page, output, [1.5, 3.1, 3.2, 3.3, 3.4, 4.5]);
+  const pixels = await inspectVideoPixels(page, output, [1.5, 3.15, 3.45, 3.75, 4.05, 5]);
   const [outgoing, incoming] = [pixels[0], pixels[5]];
   const blendedFrame = pixels.slice(1, 5).find((pixel) => pixel[0] > 40 && pixel[2] > 20);
   expect(outgoing[0]).toBeGreaterThan(outgoing[2] * 1.5);
