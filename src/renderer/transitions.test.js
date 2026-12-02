@@ -43,6 +43,7 @@ test('cross-dissolve intensity adjusts blend pacing without changing its endpoin
   assert.equal(transitions.evaluateTransition(config, 0, 3).alpha, 0);
   assert.ok(Math.abs(transitions.evaluateTransition(config, 0.25, 3).alpha - Math.pow(0.5, 1.5)) < 1e-9);
   assert.equal(transitions.evaluateTransition(config, 0.5, 3).alpha, 1);
+  assert.equal(transitions.evaluateTransition(config, 2.8, 3).alpha, 1);
 });
 
 test('zoom, slide, blur and whip settle to a neutral frame between edges', () => {

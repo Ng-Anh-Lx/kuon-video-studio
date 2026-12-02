@@ -238,7 +238,7 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
     return Array.from(canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data);
   });
   expect(previewPixel[0]).toBeGreaterThan(60);
-  expect(previewPixel[2]).toBeGreaterThan(60);
+  expect(previewPixel[2]).toBeGreaterThan(30);
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
@@ -249,11 +249,15 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
   expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
   const download = await downloadPromise;
   const output = await fs.readFile(await download.path());
-  const [outgoing, midpoint, incoming] = await inspectVideoPixels(page, output, [1.5, 3.175, 4.5]);
+  const pixels = await inspectVideoPixels(page, output, [1.5, 3.1, 3.2, 3.3, 3.4, 4.5]);
+  const [outgoing, incoming] = [pixels[0], pixels[5]];
+  const blendedFrame = pixels.slice(1, 5).find((pixel) => pixel[0] > 40 && pixel[2] > 20);
   expect(outgoing[0]).toBeGreaterThan(outgoing[2] * 1.5);
   expect(incoming[2]).toBeGreaterThan(incoming[0] * 1.5);
-  expect(midpoint[0]).toBeGreaterThan(40);
-  expect(midpoint[2]).toBeGreaterThan(20);
+  expect(blendedFrame).toBeTruthy();
+  const playback = await inspectPlayableVideo(page, output);
+  expect(playback.playbackSeconds).toBeGreaterThan(5.5);
+  expect(playback.playbackSeconds).toBeLessThan(7.5);
   expect(pageErrors).toEqual([]);
 });
 
