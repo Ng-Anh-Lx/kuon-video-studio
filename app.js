@@ -2287,17 +2287,32 @@
   }
 
   function connectSourceVideoAudio(video, scene, index, audioContext, masterGain) {
-    if (!audioContext || !masterGain || audioMixer.normalizeSceneGain(scene.sourceAudioGain) <= 0) return [];
+    if (!audioContext || !masterGain || audioMixer.normalizeSceneGain(scene.sourceAudioGain) <= 0) {
+      return { warnings: [], release: null };
+    }
     try {
       const audioSource = audioContext.createMediaElementSource(video);
       const gain = audioContext.createGain();
       gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
       audioSource.connect(gain).connect(masterGain);
       video.muted = false;
-      return [];
+      let released = false;
+      return {
+        warnings: [],
+        release: () => {
+          if (released) return;
+          released = true;
+          audioSource.disconnect();
+          gain.disconnect();
+          video.muted = true;
+        }
+      };
     } catch (error) {
       video.muted = true;
-      return [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`];
+      return {
+        warnings: [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`],
+        release: null
+      };
     }
   }
 
@@ -2339,8 +2354,8 @@
           });
         }
         updateOutputQualityWarning();
-        const warnings = connectSourceVideoAudio(video, scene, index, audioContext, masterGain);
-        return { media: { video }, warnings };
+        const audio = connectSourceVideoAudio(video, scene, index, audioContext, masterGain);
+        return { media: { video, releaseAudio: audio.release }, warnings: audio.warnings };
       }
 
       image = new Image();
@@ -2377,6 +2392,7 @@
 
   function releasePreparedScene(media) {
     if (media?.video) {
+      media.releaseAudio?.();
       media.video.pause();
       media.video.removeAttribute('src');
       media.video.load();
@@ -2478,40 +2494,39 @@
     });
   }
 
-  function readRecordedVideoDuration(url, signal) {
-    return new Promise((resolve) => {
-      const video = document.createElement('video');
-      video.preload = 'metadata';
-      let timeout = 0;
-      let finished = false;
-      const finish = (duration) => {
-        if (finished) return;
-        finished = true;
-        clearTimeout(timeout);
-        video.removeEventListener('loadedmetadata', onMetadata);
-        video.removeEventListener('error', onError);
-        signal.removeEventListener('abort', onAbort);
-        video.removeAttribute('src');
-        video.load();
-        resolve(duration);
-      };
-      const onMetadata = () => {
-        const lastSeekableRange = video.seekable.length - 1;
-        const duration = Number.isFinite(video.duration)
-          ? video.duration
-          : lastSeekableRange >= 0 ? video.seekable.end(lastSeekableRange) : 0;
-        finish(Number.isFinite(duration) && duration > 0 ? duration : 0);
-      };
-      const onError = () => finish(0);
-      const onAbort = () => finish(0);
-      timeout = setTimeout(() => finish(0), 8000);
-      video.addEventListener('loadedmetadata', onMetadata, { once: true });
-      video.addEventListener('error', onError, { once: true });
-      signal.addEventListener('abort', onAbort, { once: true });
-      if (signal.aborted) { onAbort(); return; }
-      video.src = url;
+  async function inspectRecordedVideo(url, signal) {
+    const video = document.createElement('video');
+    video.preload = 'auto';
+    video.muted = true;
+    video.playsInline = true;
+    try {
+      await waitForMediaEvent(
+        video,
+        'loadeddata',
+        10_000,
+        'Không giải mã được khung hình đầu tiên của video đã xuất.',
+        signal,
+        () => {
+          video.src = url;
+          video.load();
+        }
+      );
+      if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+        throw new Error('Video không có khung hình giải mã được.');
+      }
+      const lastSeekableRange = video.seekable.length - 1;
+      const duration = Number.isFinite(video.duration)
+        ? video.duration
+        : lastSeekableRange >= 0 ? video.seekable.end(lastSeekableRange) : 0;
+      return { duration: Number.isFinite(duration) && duration > 0 ? duration : 0 };
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new Error(`Không thể xác thực video đã xuất bằng bộ giải mã của trình duyệt: ${error.message}`);
+    } finally {
+      video.pause();
+      video.removeAttribute('src');
       video.load();
-    });
+    }
   }
 
   async function exportVideo() {
@@ -2546,7 +2561,7 @@
     let audioContext = null, audioDestination = null, audioElement = null, preparedMedia = null, recorder = null;
     let recorderStopped = null, recorderCompletion = null, recorderVideoBitrate = 0;
     let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
-    let recorderStartedAt = 0, recorderStoppedAt = 0;
+    let recorderStartedAt = 0, recorderStoppedAt = 0, downloadUrl = '';
     let masterGain = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
     let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null;
     const warnings = [];
@@ -2690,7 +2705,9 @@
         const media = preparedMedia;
         const sceneVideo = media?.video;
         if (sceneIndex === 0 && sceneVideo && audioContext && masterGain) {
-          warnings.push(...connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain));
+          const audio = connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain);
+          media.releaseAudio = audio.release;
+          warnings.push(...audio.warnings);
         }
         if (musicDuckingGain && audioContext) {
           const hasAudibleVideo = Boolean(sceneVideo && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0);
@@ -2782,10 +2799,11 @@
       }
       const blob = new Blob(chunks, { type: mimeType });
       if (!blob.size) throw new Error('Tệp video được tạo nhưng không có dữ liệu.');
-      const downloadUrl = URL.createObjectURL(blob);
-      const outputDuration = await readRecordedVideoDuration(downloadUrl, controller.signal);
+      downloadUrl = URL.createObjectURL(blob);
+      const { duration: outputDuration } = await inspectRecordedVideo(downloadUrl, controller.signal);
       if (controller.signal.aborted && !recorderFailure) {
         URL.revokeObjectURL(downloadUrl);
+        downloadUrl = '';
         const cancellationMessage = exportCancellationMessage || 'Đã hủy xuất video.';
         setStatus(cancellationMessage, exportCancellationIsError);
         elements.exportHint.textContent = `${cancellationMessage} Không tạo tệp.`;
@@ -2794,7 +2812,9 @@
       const link = document.createElement('a');
       link.href = downloadUrl; link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}.webm`;
       document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+      const handedOffUrl = downloadUrl;
+      setTimeout(() => URL.revokeObjectURL(handedOffUrl), 60_000);
+      downloadUrl = '';
       const warningText = warnings.length ? ` Cần lưu ý: ${warnings.join(' ')}` : '';
       const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
       const recordedDuration = recorderStoppedAt > recorderStartedAt
@@ -2860,6 +2880,7 @@
         elements.exportHint.textContent = message;
       }
     } finally {
+      if (downloadUrl) URL.revokeObjectURL(downloadUrl);
       exportAbortController = null;
       exportCancellationMessage = '';
       exportCancellationIsError = false;
@@ -2873,9 +2894,9 @@
         transitionSurface.canvas.width = 0;
         transitionSurface.canvas.height = 0;
       }
+      releasePreparedScene(preparedMedia);
       if (audioContext) await audioContext.close().catch(() => {});
       stream.getTracks().forEach((track) => track.stop());
-      releasePreparedScene(preparedMedia);
       activeSceneId = originalId; renderAll();
       exportBusy = false; elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">↧</span> Xuất video'; });
       startPreviewRenderLoop();

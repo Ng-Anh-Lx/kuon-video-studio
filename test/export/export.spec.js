@@ -1,0 +1,321 @@
+const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
+
+async function createPngFixture(page) {
+  const base64 = await page.evaluate(() => new Promise((resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 48;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      reject(new Error('Canvas 2D context is unavailable'));
+      return;
+    }
+    const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+    gradient.addColorStop(0, '#ff4455');
+    gradient.addColorStop(1, '#3355ff');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        reject(new Error('PNG fixture could not be encoded'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }, 'image/png');
+  }));
+  return Buffer.from(base64, 'base64');
+}
+
+function createWavFixture() {
+  const sampleRate = 44_100;
+  const sampleCount = sampleRate * 4;
+  const dataSize = sampleCount * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  for (let index = 0; index < sampleCount; index++) {
+    const sample = Math.sin(2 * Math.PI * 440 * index / sampleRate) * 0.2;
+    buffer.writeInt16LE(Math.round(sample * 32767), 44 + index * 2);
+  }
+  return buffer;
+}
+
+async function createSingleImageProject(page, output = {}) {
+  await page.goto('/');
+  await page.locator('[data-template="birthday"]').click();
+
+  if (output.format) await page.locator('#format-select').selectOption(output.format);
+  if (output.resolution) await page.locator('#export-resolution').selectOption(output.resolution);
+  if (output.fps) await page.locator('#export-fps').selectOption(output.fps);
+
+  while (await page.locator('#scene-list [data-scene]').count() > 1) {
+    await page.locator('#scene-list [data-scene]').last().click();
+    await page.locator('#delete-scene').click();
+  }
+  await page.locator('#scene-duration').evaluate((input) => {
+    input.value = '3';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  await page.locator('#media-input').setInputFiles({
+    name: 'export-fixture.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page)
+  });
+  await expect(page.locator('#media-status')).toContainText('export-fixture.png');
+}
+
+async function exportAndInspect(page) {
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
+  }, null, { timeout: 45_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const download = await downloadPromise;
+  const outputPath = await download.path();
+  expect(outputPath).toBeTruthy();
+  const output = await fs.readFile(outputPath);
+  expect(output.length).toBeGreaterThan(0);
+  return inspectPlayableVideo(page, output);
+}
+
+async function inspectPlayableVideo(page, bytes) {
+  const base64 = bytes.toString('base64');
+  return page.evaluate(async (encoded) => {
+    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+    const url = URL.createObjectURL(blob);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.src = url;
+    document.body.append(video);
+    try {
+      await new Promise((resolve, reject) => {
+        video.addEventListener('loadeddata', resolve, { once: true });
+        video.addEventListener('error', () => reject(new Error(
+          `WebM decode failed (${video.error?.code}): ${video.error?.message}`
+        )), { once: true });
+        setTimeout(() => reject(new Error('WebM decode timed out')), 10_000);
+      });
+      const playbackStartedAt = performance.now();
+      await video.play();
+      await new Promise((resolve, reject) => {
+        video.addEventListener('ended', resolve, { once: true });
+        video.addEventListener('error', () => reject(new Error(
+          `WebM playback failed (${video.error?.code}): ${video.error?.message}`
+        )), { once: true });
+        setTimeout(() => reject(new Error('WebM playback did not reach the end')), 15_000);
+      });
+      const playbackSeconds = (performance.now() - playbackStartedAt) / 1000;
+      const decodedFrames = video.getVideoPlaybackQuality?.().totalVideoFrames || 0;
+      return {
+        duration: video.duration,
+        playbackSeconds,
+        width: video.videoWidth,
+        height: video.videoHeight,
+        decodedFrames,
+        decodedFps: playbackSeconds > 0 ? decodedFrames / playbackSeconds : 0,
+        decodedAudioBytes: video.webkitAudioDecodedByteCount || 0
+      };
+    } finally {
+      video.pause();
+      video.remove();
+      URL.revokeObjectURL(url);
+    }
+  }, base64);
+}
+
+test('exports a playable WebM using the browser MediaRecorder', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
+  }, null, { timeout: 45_000 });
+  const status = await page.locator('#status-message').innerText();
+  expect(status).toContain('Đã xuất');
+  const download = await downloadPromise;
+  const outputPath = await download.path();
+  expect(outputPath).toBeTruthy();
+
+  const output = await fs.readFile(outputPath);
+  expect(output.length).toBeGreaterThan(0);
+  const playback = await inspectPlayableVideo(page, output);
+  expect(playback.playbackSeconds).toBeGreaterThan(2.5);
+  expect(playback.playbackSeconds).toBeLessThan(5);
+  expect(playback.width).toBe(720);
+  expect(playback.height).toBe(1280);
+  expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+const exportMatrix = [
+  { resolution: '720', fps: '60', format: 'square', width: 900, height: 900 },
+  { resolution: '1080', fps: '30', format: 'landscape', width: 1920, height: 1080 },
+  { resolution: '1080', fps: '60', format: 'portrait', width: 1080, height: 1920 }
+];
+
+for (const config of exportMatrix) {
+  test(`exports playable ${config.width}x${config.height} video at ${config.fps} FPS`, async ({ page }) => {
+    page.setDefaultTimeout(30_000);
+    test.setTimeout(180_000);
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await createSingleImageProject(page, config);
+
+    const playback = await exportAndInspect(page);
+    expect(playback.width).toBe(config.width);
+    expect(playback.height).toBe(config.height);
+    expect(playback.decodedFrames).toBeGreaterThan(0);
+    expect(playback.decodedFps).toBeGreaterThan(0);
+    expect(pageErrors).toEqual([]);
+  });
+}
+
+test('mixes background music into the exported WebM', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.locator('#audio-input').setInputFiles({
+    name: 'export-fixture.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  await expect(page.locator('#audio-name')).toContainText('export-fixture.wav');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
+  }, null, { timeout: 45_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const download = await downloadPromise;
+  const outputPath = await download.path();
+  expect(outputPath).toBeTruthy();
+
+  const playback = await inspectPlayableVideo(page, await fs.readFile(outputPath));
+  expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(playback.decodedAudioBytes).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('rejects a WebM that the browser cannot decode instead of reporting success', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.evaluate(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob) => blob.type.startsWith('video/webm')
+      ? createObjectURL(new Blob(['invalid WebM'], { type: blob.type }))
+      : createObjectURL(blob);
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 1_500 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await expect(page.locator('#status-message')).toContainText('Không thể xác thực video đã xuất');
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('handles a MediaRecorder error without creating a download', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.evaluate(() => {
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (...args) {
+      const result = start.apply(this, args);
+      setTimeout(() => this.dispatchEvent(new Event('error')), 300);
+      return result;
+    };
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 1_500 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await expect(page.locator('#status-message')).toContainText('Lỗi trong khi mã hóa video.');
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('cancelling an active recording creates no download and restores the editor', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 1_500 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const cancelButton = document.querySelector('#cancel-export');
+    const progress = Number.parseFloat(document.querySelector('#preview-progress')?.style.width || '0');
+    return cancelButton && !cancelButton.hidden && progress > 0;
+  }, null, { timeout: 20_000 });
+  await page.locator('#cancel-export').click();
+
+  await expect(page.locator('#status-message')).toContainText('Đã hủy xuất video.');
+  await expect(page.locator('#cancel-export')).toBeHidden();
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('cancelling during media preparation creates no download and restores the editor', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.evaluate(() => {
+    const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+    window.__pendingImageLoads = 0;
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true,
+      get() {
+        return source.get.call(this);
+      },
+      set(value) {
+        if (String(value).startsWith('blob:')) {
+          window.__pendingImageLoads++;
+          setTimeout(() => source.set.call(this, value), 3_000);
+          return;
+        }
+        source.set.call(this, value);
+      }
+    });
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 1_500 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => window.__pendingImageLoads > 0, null, { timeout: 20_000 });
+  await page.locator('#cancel-export').click();
+
+  await expect(page.locator('#status-message')).toContainText('Đã hủy xuất video.');
+  await expect(page.locator('#cancel-export')).toBeHidden();
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});

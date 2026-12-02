@@ -3,9 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "node --test"
+    "test": "node --test src/editor/scene-manager.test.js src/renderer/audio-mixer.test.js src/renderer/export-quality.test.js src/renderer/media-crop.test.js src/renderer/text-layout.test.js src/renderer/transitions.test.js src/renderer/video-trim.test.js test/ai-api.test.js",
+    "test:export": "playwright test --config=test/export/playwright.config.js"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }
