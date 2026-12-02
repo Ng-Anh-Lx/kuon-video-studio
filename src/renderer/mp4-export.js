@@ -198,6 +198,29 @@
     return metadata;
   }
 
+  function integrityArguments(outputName = 'output.mp4') {
+    return [
+      '-v', 'error',
+      '-i', outputName,
+      '-map', '0:v:0',
+      '-map', '0:a:0?',
+      '-f', 'null',
+      '-'
+    ];
+  }
+
+  function validateIntegrityExit(exitCode, logs = []) {
+    if (exitCode !== 0) {
+      const detail = logs.slice(-8).join(' ').trim();
+      throw new Error(`MP4 thất bại trong kiểm tra toàn luồng (mã ${exitCode}).${detail ? ` ${detail}` : ''}`);
+    }
+    const fatal = logs.find((line) =>
+      /\b(?:invalid data|corrupt|decode error|no data found|error while decoding)\b/i.test(line)
+    );
+    if (fatal) throw new Error(`MP4 bị lỗi hoặc dữ liệu hỏng: ${fatal}`);
+    return true;
+  }
+
   function rewriteWorkerModuleImports(source) {
     const rewritten = source.replace(
       /(from\s+|import\s*\(\s*)(["'])\.\/([^"']+\.js)\2/g,
@@ -308,6 +331,10 @@
       logs.length = 0;
       await ffmpeg.exec(['-hide_banner', '-i', 'output.mp4']);
       const metadata = validateMp4Metadata(parseMp4Metadata(logs, data), settings);
+      onProgress?.({ stage: 'integrity', progress: null });
+      logs.length = 0;
+      const integrityExit = await ffmpeg.exec(integrityArguments('output.mp4'), 60 * 60 * 1000);
+      validateIntegrityExit(integrityExit, logs);
       const outputBlob = new Blob([data], { type: 'video/mp4' });
       data = null;
       await Promise.allSettled([
@@ -335,6 +362,8 @@
     parseMp4Metadata,
     validateMp4Metadata,
     hasFastStart,
+    integrityArguments,
+    validateIntegrityExit,
     rewriteWorkerModuleImports,
     convertWebmToMp4
   });

@@ -63,6 +63,16 @@
     return Number.isFinite(estimatedBytes) && estimatedBytes >= 128 * 1024 * 1024;
   }
 
+  function safeIntermediateLimitMiB(deviceMemoryGiB) {
+    const memory = Number(deviceMemoryGiB);
+    if (Number.isFinite(memory) && memory > 0) {
+      if (memory <= 2) return 128;
+      if (memory <= 4) return 200;
+      if (memory <= 8) return 300;
+    }
+    return 400;
+  }
+
   function findUnavailableMediaScenes(scenes, availableSceneIds) {
     if (!Array.isArray(scenes)) return [];
     const availableIds = availableSceneIds instanceof Set ? availableSceneIds : new Set();
@@ -83,6 +93,7 @@
     estimateAverageBitrate,
     isHighExportLoad,
     shouldWarnAboutOutputMemory,
+    safeIntermediateLimitMiB,
     findUnavailableMediaScenes
   });
 }));

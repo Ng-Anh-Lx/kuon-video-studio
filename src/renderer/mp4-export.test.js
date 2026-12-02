@@ -128,6 +128,22 @@ test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and 
   ])), false);
 });
 
+test('MP4 full-stream integrity uses a null output probe and rejects decode corruption', () => {
+  assert.deepEqual(
+    mp4Export.integrityArguments('final.mp4').slice(0, 7),
+    ['-v', 'error', '-i', 'final.mp4', '-map', '0:v:0', '-map']
+  );
+  assert.equal(mp4Export.validateIntegrityExit(0, []), true);
+  assert.throws(
+    () => mp4Export.validateIntegrityExit(0, ['corrupt decoded frame']),
+    /bị lỗi|hỏng/
+  );
+  assert.throws(
+    () => mp4Export.validateIntegrityExit(69, []),
+    /thất bại trong kiểm tra toàn luồng/
+  );
+});
+
 test('FFmpeg worker module imports resolve to absolute CDN URLs from a blob worker', () => {
   const worker = [
     'import { FFMessageType } from "./const.js";',

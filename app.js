@@ -23,6 +23,8 @@
   if (!mp4Export) throw new Error('Không tải được mô-đun xuất MP4.');
   const mediaLayerTools = window.VideoStudioMediaLayers;
   if (!mediaLayerTools) throw new Error('Không tải được mô-đun lớp media.');
+  const timelineScheduler = window.VideoStudioTimelineScheduler;
+  if (!timelineScheduler) throw new Error('Không tải được timeline scheduler.');
   const subtitleTools = window.VideoStudioSubtitleCues;
   if (!subtitleTools) throw new Error('Không tải được mô-đun phụ đề.');
   const audioBeats = window.VideoStudioAudioBeats;
@@ -259,7 +261,7 @@
     }
   };
   const activeScene = () => project?.scenes.find((scene) => scene.id === activeSceneId) || null;
-  const totalDuration = () => project?.scenes.reduce((sum, scene) => sum + Number(scene.duration), 0) || 0;
+  const totalDuration = () => timelineScheduler.totalDuration(project?.scenes || []);
   const normalizeVolume = (value, fallback) => {
     if (value === null || value === undefined || value === '') return fallback;
     const volume = Number(value);
@@ -1534,12 +1536,7 @@
   }
 
   function timelineStartForScene(sceneId) {
-    let start = 0;
-    for (const scene of project?.scenes || []) {
-      if (scene.id === sceneId) return start;
-      start += Number(scene.duration) || 0;
-    }
-    return start;
+    return timelineScheduler.sceneStart(project?.scenes || [], sceneId);
   }
 
   function updateTimelinePlayhead(seconds) {
@@ -3810,7 +3807,7 @@
     });
   }
 
-  async function inspectRecordedVideo(url, signal) {
+  async function inspectRecordedVideo(url, signal, isMp4 = false) {
     const video = document.createElement('video');
     video.preload = 'auto';
     video.muted = true;
@@ -3834,7 +3831,32 @@
       const duration = Number.isFinite(video.duration)
         ? video.duration
         : lastSeekableRange >= 0 ? video.seekable.end(lastSeekableRange) : 0;
-      return { duration: Number.isFinite(duration) && duration > 0 ? duration : 0 };
+      const validDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+      if (validDuration <= 0) {
+        if (isMp4) throw new Error('MP4 đã xuất thiếu thời lượng hợp lệ.');
+      }
+      if (validDuration > 1 && isMp4) {
+        const probeTime = Math.max(0, validDuration - 0.1);
+        await new Promise((resolve, reject) => {
+          const finish = (error = null) => {
+            video.removeEventListener('seeked', onSeeked);
+            video.removeEventListener('error', onError);
+            if (error) reject(error);
+            else resolve();
+          };
+          const onSeeked = () => finish();
+          const onError = () => finish(new Error('Không seek được đến khung cuối.'));
+          video.addEventListener('seeked', onSeeked, { once: true });
+          video.addEventListener('error', onError, { once: true });
+          try { video.currentTime = probeTime; }
+          catch (error) { finish(error); }
+          setTimeout(() => finish(new Error('Timeout khi seek đến khung cuối.')), 10_000);
+        });
+        if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          throw new Error('Khung cuối của video không giải mã được.');
+        }
+      }
+      return { duration: validDuration };
     } catch (error) {
       if (signal.aborted) throw error;
       throw new Error(`Không thể xác thực video đã xuất bằng bộ giải mã của trình duyệt: ${error.message}`);
@@ -4182,8 +4204,10 @@
       let extension = 'webm';
       let encodedMetadata = null;
       if (outputFormat === 'mp4') {
-        if (blob.size > 400 * 1024 * 1024) {
-          throw new Error('Tệp dựng trung gian vượt quá 400 MB; hãy xuất ở 720p hoặc giảm thời lượng để tránh thiếu bộ nhớ khi chuyển MP4.');
+        const deviceMemoryGiB = Number(navigator.deviceMemory) || 0;
+        const intermediateLimitMiB = exportQuality.safeIntermediateLimitMiB(deviceMemoryGiB);
+        if (blob.size > intermediateLimitMiB * 1024 * 1024) {
+          throw new Error(`Tệp dựng trung gian vượt quá ${intermediateLimitMiB} MB cho máy có ~${deviceMemoryGiB || 'không xác định'} GB RAM; hãy xuất ở 720p hoặc giảm thời lượng để tránh thiếu bộ nhớ khi chuyển MP4.`);
         }
         elements.exportHint.textContent = 'Đang tải FFmpeg và chuyển mã MP4 cục bộ…';
         setStatus('Đang chuyển mã H.264 trên thiết bị. Media không được tải lên máy chủ.');
@@ -4207,7 +4231,7 @@
         extension = 'mp4';
       }
       downloadUrl = URL.createObjectURL(blob);
-      const { duration: outputDuration } = await inspectRecordedVideo(downloadUrl, controller.signal);
+      const { duration: outputDuration } = await inspectRecordedVideo(downloadUrl, controller.signal, extension === 'mp4');
       if (controller.signal.aborted && !recorderFailure) {
         URL.revokeObjectURL(downloadUrl);
         downloadUrl = '';

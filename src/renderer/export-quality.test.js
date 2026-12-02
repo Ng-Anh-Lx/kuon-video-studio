@@ -3,7 +3,7 @@ const test = require('node:test');
 const {
   coverScale, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps,
   estimateOutputBytes, estimateAverageBitrate, isHighExportLoad,
-  shouldWarnAboutOutputMemory, findUnavailableMediaScenes
+  shouldWarnAboutOutputMemory, safeIntermediateLimitMiB, findUnavailableMediaScenes
 } = require('./export-quality.js');
 
 test('detects sources that need upscaling after cover-cropping to the output ratio', () => {
@@ -43,6 +43,14 @@ test('warns for demanding configurations and large in-memory exports', () => {
   assert.equal(isHighExportLoad(1280, 720, 30, 5_000_000), false);
   assert.equal(shouldWarnAboutOutputMemory(144_000_000), true);
   assert.equal(shouldWarnAboutOutputMemory(50_000_000), false);
+});
+
+test('sets WebM intermediate limits from available device memory', () => {
+  assert.equal(safeIntermediateLimitMiB(1), 128);
+  assert.equal(safeIntermediateLimitMiB(4), 200);
+  assert.equal(safeIntermediateLimitMiB(8), 300);
+  assert.equal(safeIntermediateLimitMiB(16), 400);
+  assert.equal(safeIntermediateLimitMiB(0), 400);
 });
 
 test('finds selected media that is missing or unavailable before export', () => {
