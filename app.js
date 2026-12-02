@@ -4190,23 +4190,33 @@
         const probeTime = Math.max(0, validDuration - 0.1);
         await new Promise((resolve, reject) => {
           let timeoutTimer = 0;
+          let settled = false;
           const finish = (error = null) => {
+            if (settled) return;
+            settled = true;
             clearTimeout(timeoutTimer);
             video.removeEventListener('seeked', onSeeked);
             video.removeEventListener('error', onError);
+            signal.removeEventListener('abort', onAbort);
             if (error) reject(error);
             else resolve();
           };
           const onSeeked = () => finish();
           const onError = () => finish(new Error('Không seek được đến khung cuối.'));
+          const onAbort = () => finish(new Error('Đã hủy xuất video.'));
           video.addEventListener('seeked', onSeeked, { once: true });
           video.addEventListener('error', onError, { once: true });
-          try { video.currentTime = probeTime; }
-          catch (error) { finish(error); }
+          signal.addEventListener('abort', onAbort, { once: true });
+          if (signal.aborted) {
+            onAbort();
+            return;
+          }
           timeoutTimer = setTimeout(
             () => finish(new Error('Timeout khi seek đến khung cuối.')),
             10_000
           );
+          try { video.currentTime = probeTime; }
+          catch (error) { finish(error); }
         });
         if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
           throw new Error('Khung cuối của video không giải mã được.');
@@ -4216,18 +4226,27 @@
         video.currentTime = 0;
         await new Promise((resolve, reject) => {
           let timeoutTimer = 0;
+          let settled = false;
           const finish = (error = null) => {
+            if (settled) return;
+            settled = true;
             clearTimeout(timeoutTimer);
             video.removeEventListener('ended', onEnded);
             video.removeEventListener('error', onError);
+            signal.removeEventListener('abort', onAbort);
             if (error) reject(error);
             else resolve();
           };
           const onEnded = () => finish();
           const onError = () => finish(new Error('Lỗi giải mã trong quá trình phát toàn bộ WebM.'));
+          const onAbort = () => finish(new Error('Đã hủy xuất video.'));
           video.addEventListener('ended', onEnded, { once: true });
           video.addEventListener('error', onError, { once: true });
-          video.play().catch((error) => finish(error));
+          signal.addEventListener('abort', onAbort, { once: true });
+          if (signal.aborted) {
+            onAbort();
+            return;
+          }
           const duration = Number.isFinite(expectedDuration) && expectedDuration > 0
             ? expectedDuration
             : 120;
@@ -4235,6 +4254,11 @@
             () => finish(new Error('Timeout khi phát toàn bộ WebM tới cuối.')),
             Math.max(120_000, duration * 2_000)
           );
+          try {
+            video.play().catch((error) => finish(error));
+          } catch (error) {
+            finish(error);
+          }
         });
         if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
           throw new Error('WebM không còn khung hình giải mã được ở cuối luồng.');

@@ -628,6 +628,38 @@ test('cancelling an active recording creates no download and restores the editor
   expect(pageErrors).toEqual([]);
 });
 
+test('cancelling WebM integrity validation stops playback promptly', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    window.__validationPlayAttempts = 0;
+    HTMLMediaElement.prototype.play = function (...args) {
+      if (this instanceof HTMLVideoElement && this.src.startsWith('blob:')) {
+        window.__validationPlayAttempts++;
+        return Promise.resolve();
+      }
+      return play.apply(this, args);
+    };
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 1_500 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => window.__validationPlayAttempts > 0, null, { timeout: 30_000 });
+  const cancelStartedAt = await page.evaluate(() => performance.now());
+  await page.locator('#cancel-export').click();
+
+  await expect(page.locator('#status-message')).toContainText('Đã hủy xuất video.');
+  const cancellationDuration = await page.evaluate((startedAt) => performance.now() - startedAt, cancelStartedAt);
+  expect(cancellationDuration).toBeLessThan(3_000);
+  await expect(page.locator('#cancel-export')).toBeHidden();
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
 test('cancelling during media preparation creates no download and restores the editor', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
