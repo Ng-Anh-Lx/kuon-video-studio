@@ -32,7 +32,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
 - Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung; mỗi track có âm thanh được trộn vào bản phối và hỗ trợ waveform, fades cùng keyframe gain. Các lớp vẫn gắn với cảnh chứa chúng, chưa thể kéo qua ranh giới cảnh thành clip độc lập.
 - Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
-- Phân tích nhạc nền để tìm điểm nhấn, căn thời lượng cảnh theo nhịp và kích hoạt hiệu ứng chuyển động ở từng cảnh; phân tích chạy trên thiết bị.
+- Phân tích nhạc nền bằng onset energy, ước lượng BPM và dựng beat grid; căn thời lượng cảnh theo mốc nhịp và kích hoạt hiệu ứng chuyển động ở từng cảnh. BPM/downbeat là kết quả ước lượng trên thiết bị, có thể chỉnh thủ công.
 - Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.
 - Hiển thị ước tính dung lượng, cảnh báo cấu hình nặng và bitrate WebM thấp. Kết quả phân biệt FPS mục tiêu, tốc độ vẽ Canvas và FPS mã hóa; FPS mã hóa không được đo trực tiếp trong ứng dụng.
 - Trước khi ghi, ứng dụng giải mã và dựng thử nội dung từng cảnh; lỗi media chính sẽ dừng xuất với thông báo cảnh cụ thể. Bộ xuất giữ chunks WebM trong bộ nhớ; cảnh báo dung lượng từ 128 MiB là ước tính, không phải giới hạn RAM.

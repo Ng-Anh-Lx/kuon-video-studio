@@ -1816,7 +1816,7 @@
     elements.detectBeats.textContent = beatAnalysisBusy ? 'Đang phân tích…' : 'Phân tích điểm nhấn';
     elements.syncToBeats.disabled = !(project?.beatMarkers?.length >= 2) || exportBusy;
     elements.beatCount.textContent = project?.beatMarkers?.length
-      ? `${project.beatMarkers.length} điểm nhấn`
+      ? `${project.beatBpm ? `${project.beatBpm} BPM · ` : ''}${project.beatMarkers.length} mốc nhịp`
       : 'Chưa phân tích';
     elements.addBeatMarker.disabled = !project || exportBusy;
     renderBeatMarkerList();
@@ -1983,7 +1983,7 @@
     if (!audioUrl || beatAnalysisBusy || exportBusy) return;
     beatAnalysisBusy = true;
     updateAudioToolControls();
-    setStatus('Đang phân tích năng lượng âm thanh cục bộ…');
+    setStatus('Đang phân tích onset, BPM và lưới nhịp cục bộ…');
     let context = null;
     try {
       const response = audioFile ? null : await fetch(audioUrl);
@@ -1993,16 +1993,21 @@
       const buffer = await context.decodeAudioData(await blob.arrayBuffer());
       if (buffer.duration > 30 * 60) throw new Error('Phân tích nhịp hỗ trợ nhạc nền tối đa 30 phút.');
       const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
-      const markers = audioBeats.detectPeaks(channels, buffer.sampleRate).slice(0, 1000);
+      const analysis = audioBeats.analyze(channels, buffer.sampleRate);
+      const markers = analysis.markers.slice(0, 1000);
       if (!project) return;
       recordUndo();
       project.beatMarkers = markers;
+      project.beatBpm = analysis.bpm;
+      project.beatDownbeat = analysis.downbeat;
+      project.beatConfidence = analysis.confidence;
+      project.beatGrid = analysis.beatGrid.slice(0, 1000);
       renderTimeline();
       updateAudioToolControls();
       saveProject();
       setStatus(markers.length
-        ? `Đã phát hiện ${markers.length} điểm nhấn âm thanh. Có thể căn thời lượng cảnh theo các điểm này.`
-        : 'Không phát hiện điểm nhấn đủ rõ; hãy thử tệp âm thanh khác.');
+        ? `Đã dựng beat grid khoảng ${analysis.bpm || '?'} BPM${analysis.confidence ? ` (độ tin cậy ${Math.round(analysis.confidence * 100)}%)` : ''}. Đã có ${markers.length} mốc nhịp; có thể chỉnh thủ công.`
+        : 'Không phát hiện nhịp đủ rõ; hãy thử tệp âm thanh khác.');
     } catch (error) {
       setStatus(`Không phân tích được nhạc nền. ${error.message}`, true);
     } finally {
@@ -5642,7 +5647,13 @@
       localAudioSaved = false;
       localAudioKey = '';
       audioUrl = '';
-      if (project) project.beatMarkers = [];
+      if (project) {
+        project.beatMarkers = [];
+        project.beatGrid = [];
+        project.beatBpm = 0;
+        project.beatDownbeat = 0;
+        project.beatConfidence = 0;
+      }
       previewAudio = null;
       elements.audioName.textContent = 'Thêm tệp âm thanh';
       if (project) {
@@ -5686,7 +5697,13 @@
       localAudioSaved = true;
       localAudioKey = localAudioKeyForFile;
       audioUrl = nextUrl;
-      if (project) project.beatMarkers = [];
+      if (project) {
+        project.beatMarkers = [];
+        project.beatGrid = [];
+        project.beatBpm = 0;
+        project.beatDownbeat = 0;
+        project.beatConfidence = 0;
+      }
       clearAudioWaveform();
       previewAudio = createPreviewAudio(audioUrl, dimensions.duration);
       generateAudioWaveform();
