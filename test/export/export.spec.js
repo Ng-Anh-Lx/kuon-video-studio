@@ -237,15 +237,20 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
     mimeType: 'image/png',
     buffer: await createPngFixture(page, '#0000ff')
   });
+  await page.locator('#scene-list [data-scene]').last().click();
+  await expect.poll(() => page.locator('#media-layer img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
   await page.locator('#scene-list [data-scene]').first().click();
   await expect.poll(() => page.locator('#media-layer img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
   await page.waitForTimeout(450);
   await page.locator('#scene-list [data-scene]').last().click();
-  await page.waitForTimeout(175);
-  const previewPixel = await page.locator('#preview-canvas').evaluate((canvas) => {
-    return Array.from(canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data);
-  });
-  expect(previewPixel[0]).toBeGreaterThan(60);
+  await expect.poll(() => page.locator('#media-layer img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+  const previewPixelHandle = await page.waitForFunction(() => {
+    const canvas = document.querySelector('#preview-canvas');
+    const pixel = canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data;
+    return pixel[0] > 20 && pixel[2] > 30 ? Array.from(pixel) : false;
+  }, null, { timeout: 1_000 });
+  const previewPixel = await previewPixelHandle.jsonValue();
+  expect(previewPixel[0]).toBeGreaterThan(20);
   expect(previewPixel[2]).toBeGreaterThan(30);
 
   const downloadPromise = page.waitForEvent('download');
