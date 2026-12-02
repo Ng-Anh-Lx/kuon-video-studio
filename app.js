@@ -3539,6 +3539,9 @@
       }
     });
     syncSceneSourceVideo(video, scene, elapsed);
+    prepared.video = video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && !video.seeking
+      ? video
+      : null;
     syncProjectTimelinePlayback(projectLayers, projectStart + elapsed, previewAudioEnabled);
     updatePreviewAudioTrackGains(absoluteElapsed);
     if (previewAudioEnabled) applyPreviewMusicSettings();
@@ -4005,13 +4008,13 @@
     let elapsedBefore = project.scenes.slice(0, index).reduce((sum, scene) => sum + scene.duration, 0);
     const frame = (now) => {
       if (!playing) return;
-      const elapsed = timelineSchedulerTools.elapsedAt(playStarted, now);
-      const absolute = timelineSchedulerTools.elapsedAt(playStarted, now, elapsedBefore);
+      const elapsed = timelineScheduler.elapsedAt(playStarted, now);
+      const absolute = timelineScheduler.elapsedAt(playStarted, now, elapsedBefore);
       const callbackInterval = previewLastFrameAt ? now - previewLastFrameAt : 0;
       previewLastFrameAt = now;
       const targetInterval = 1000 / Math.max(1, Number(project.format?.fps) || 30);
       const measuredDrift = callbackInterval > 0
-        ? timelineSchedulerTools.clockDriftMilliseconds(targetInterval / 1000, callbackInterval / 1000)
+        ? timelineScheduler.clockDriftMilliseconds(targetInterval / 1000, callbackInterval / 1000)
         : 0;
       if (Math.abs(measuredDrift) > targetInterval * 0.5) previewMissedFrames++;
       previewTimingDriftMs = Math.max(previewTimingDriftMs, Math.abs(measuredDrift));
@@ -5168,7 +5171,7 @@
         while (!controller.signal.aborted && performance.now() - sceneStart < scene.duration * 1000) {
           await Promise.race([waitUntil(frameDeadline, controller.signal), recorderCompletion]);
           const frameAt = performance.now();
-          const elapsed = timelineSchedulerTools.scheduledFrameTime(sceneStart, frameDeadline, scene.duration);
+          const elapsed = timelineScheduler.scheduledFrameTime(sceneStart, frameDeadline, scene.duration);
           if (elapsed >= scene.duration) break;
           const absoluteElapsed = elapsedAll + elapsed;
           for (const layer of media?.layers || []) {
@@ -5263,7 +5266,7 @@
           }
           elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
           elements.currentTime.textContent = formatTime(overall);
-          const nextDeadline = timelineSchedulerTools.advanceFrameDeadline(frameDeadline, frameFinishedAt, frameInterval);
+          const nextDeadline = timelineScheduler.advanceFrameDeadline(frameDeadline, frameFinishedAt, frameInterval);
           frameDeadline = nextDeadline.deadline;
           missedFrameDeadlines += nextDeadline.missed;
           if (frameFinishedAt >= nextPerformanceUpdate) {
