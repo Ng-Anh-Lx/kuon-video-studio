@@ -11,6 +11,10 @@
   if (!videoTrim) throw new Error('Không tải được mô-đun cắt video.');
   const textLayout = window.VideoStudioTextLayout;
   if (!textLayout) throw new Error('Không tải được mô-đun bố cục chữ.');
+  const transitions = window.VideoStudioTransitions;
+  if (!transitions) throw new Error('Không tải được mô-đun hiệu ứng chuyển cảnh.');
+  const audioMixer = window.VideoStudioAudioMixer;
+  if (!audioMixer) throw new Error('Không tải được mô-đun trộn âm thanh.');
   const sceneEffects = window.VideoStudioSceneEffects;
   if (!sceneEffects) throw new Error('Không tải được mô-đun hiệu ứng cảnh.');
   const audioWaveform = window.VideoStudioAudioWaveform;
@@ -33,12 +37,20 @@
     undo: $('#undo-action'), redo: $('#redo-action'), duplicateScene: $('#duplicate-scene'),
     title: $('#scene-title'), caption: $('#scene-caption'), duration: $('#scene-duration'),
     durationOutput: $('#duration-output'), durationTotal: $('#duration-total'),
-    transitionType: $('#scene-transition-type'), transitionDirection: $('#scene-transition-direction'),
+    transition: $('#scene-transition-type'), transitionType: $('#scene-transition-type'),
+    transitionDirection: $('#scene-transition-direction'),
     transitionDirectionField: $('#transition-direction-field'), transitionDuration: $('#scene-transition-duration'),
     transitionDurationOutput: $('#scene-transition-duration-output'), transitionEasing: $('#scene-transition-easing'),
     transitionIntensity: $('#scene-transition-intensity'), transitionIntensityOutput: $('#scene-transition-intensity-output'),
     sceneAudioControls: $('#scene-audio-controls'), sceneAudioGain: $('#scene-audio-gain'),
     sceneAudioGainOutput: $('#scene-audio-gain-output'),
+    audioMixerSettings: $('#audio-mixer-settings'), musicGain: $('#music-gain'),
+    musicGainOutput: $('#music-gain-output'), masterGain: $('#master-gain'),
+    masterGainOutput: $('#master-gain-output'), musicFadeIn: $('#music-fade-in'),
+    musicFadeInOutput: $('#music-fade-in-output'), musicFadeOut: $('#music-fade-out'),
+    musicFadeOutOutput: $('#music-fade-out-output'), musicStart: $('#music-start'),
+    musicEnd: $('#music-end'), musicDucking: $('#music-ducking'),
+    musicDuckingOutput: $('#music-ducking-output'),
     previewFrame: $('#preview-frame'), previewArt: $('#preview-art'), previewCanvas: $('#preview-canvas'), mediaLayer: $('#media-layer'),
     videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'), videoTrimEnd: $('#video-trim-end'),
     previewTitle: $('#preview-title'), previewCaption: $('#preview-caption'),
@@ -53,11 +65,11 @@
     mediaBrightness: $('#media-brightness'), mediaBrightnessOutput: $('#media-brightness-output'),
     keyframePanel: $('#keyframe-panel'), resetKeyframes: $('#reset-keyframes'),
     videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'),
-    videoTrimEnd: $('#video-trim-end'), musicVolume: $('#music-volume'),
+    videoTrimEnd: $('#video-trim-end'), musicVolume: $('#music-gain'),
     clipSpeed: $('#clip-speed'), mediaLayerInput: $('#media-layer-input'),
     mediaLayerList: $('#media-layer-list'), mediaLayerCount: $('#media-layer-count'),
-    musicVolumeOutput: $('#music-volume-output'), videoVolume: $('#video-volume'),
-    videoVolumeOutput: $('#video-volume-output'),
+    musicVolumeOutput: $('#music-gain-output'), videoVolume: $('#scene-audio-gain'),
+    videoVolumeOutput: $('#scene-audio-gain-output'),
     audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
     waveformPanel: $('#waveform-panel'), waveformCanvas: $('#audio-waveform'),
     waveformDuration: $('#waveform-duration'), waveformStatus: $('#waveform-status'),
@@ -163,6 +175,7 @@
   const previewVideoAudioNodes = new WeakMap();
   const previewLayerAudioNodes = new WeakMap();
   let previewTransitionPreviousFrame = null;
+  let previewTransitionSurface = null;
   let transitionLayerCanvas = null;
   const PROJECT_KEY = 'kuon-video-project-v1';
   const LOCAL_MEDIA_DB = 'kuon-video-studio-media';
@@ -783,12 +796,6 @@
           trimStart: Number(scene.trimStart) || 0,
           trimEnd: Number(scene.trimEnd) || 0,
           playbackSpeed: Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1)),
-          mediaLayers: (scene.mediaLayers || []).map((layer) => ({
-            ...mediaLayerTools.normalize(layer),
-            localMediaSaved: Boolean(layer.localMediaSaved),
-            localMediaKey: layer.localMediaKey || ''
-          })),
-          playbackSpeed: Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1)),
           mediaLayers: mediaLayerTools.normalizeList(scene.mediaLayers).map((layer) => {
             const source = (scene.mediaLayers || []).find((item) => item.id === layer.id);
             return {
@@ -800,7 +807,6 @@
               positionX: layer.positionX, positionY: layer.positionY, scale: layer.scale
             };
           }),
-          transition: transitions.normalizeTransition(scene.transition),
           keyframes: sceneEffects.normalizeKeyframes(scene.keyframes),
           imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
           colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
@@ -1474,6 +1480,7 @@
     renderActiveScene();
     renderTimeline();
     renderSubtitleControls();
+    renderAudioControls();
     renderCommunityPublishControls();
     updateAudioToolControls();
     elements.format.value = project.format;
@@ -1975,6 +1982,7 @@
     if (!scene) return;
     recordUndo('scene-audio-gain');
     scene.sourceAudioGain = audioMixer.normalizeSceneGain(Number(elements.sceneAudioGain.value) / 100);
+    project.videoVolume = scene.sourceAudioGain;
     elements.sceneAudioGainOutput.textContent = `${Math.round(scene.sourceAudioGain * 100)}%`;
     updateVolumeControls();
     saveProject();
@@ -2000,6 +2008,7 @@
       ...project.audioSettings,
       [field]: Object.prototype.hasOwnProperty.call(scaledFields, field) ? scaledFields[field] : value
     }, Number(previewAudio?.duration) || project.audioSettings.musicDuration);
+    if (field === 'musicGain') project.musicVolume = project.audioSettings.musicGain;
     renderAudioControls();
     updateVolumeControls();
     saveProject();
@@ -3208,6 +3217,19 @@
     });
   }
 
+  function connectSourceVideoAudio(video, scene, index, audioContext, audioDestination) {
+    try {
+      const source = audioContext.createMediaElementSource(video);
+      const gain = audioContext.createGain();
+      gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
+      source.connect(gain).connect(audioDestination);
+      video.muted = false;
+      return [];
+    } catch (error) {
+      return [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`];
+    }
+  }
+
   async function prepareSceneMedia(scene, index, audioContext, audioDestination, signal) {
     const media = { video: null, image: null, layers: [] };
     const warnings = [];
@@ -3244,15 +3266,7 @@
             });
           }
           if (audioContext && audioDestination) {
-            try {
-              const audioSource = audioContext.createMediaElementSource(video);
-              const gain = audioContext.createGain();
-              gain.gain.value = normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME);
-              audioSource.connect(gain).connect(audioDestination);
-              video.muted = false;
-            } catch (error) {
-              warnings.push(`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`);
-            }
+            warnings.push(...connectSourceVideoAudio(video, scene, index, audioContext, audioDestination));
           }
           media.video = video;
         } else {
@@ -4340,8 +4354,6 @@
   elements.videoTrimStart.addEventListener('change', () => updateVideoTrim('trimStart'));
   elements.videoTrimEnd.addEventListener('change', () => updateVideoTrim('trimEnd'));
   elements.clipSpeed.addEventListener('change', updateClipSpeed);
-  elements.musicVolume.addEventListener('input', () => updateProjectVolume('musicVolume', elements.musicVolume, elements.musicVolumeOutput));
-  elements.videoVolume.addEventListener('input', () => updateProjectVolume('videoVolume', elements.videoVolume, elements.videoVolumeOutput));
   elements.mediaPositionX.addEventListener('input', () => updateMediaCrop('mediaPositionX'));
   elements.mediaPositionY.addEventListener('input', () => updateMediaCrop('mediaPositionY'));
   elements.mediaScale.addEventListener('input', () => updateMediaCrop('mediaScale'));
@@ -4352,6 +4364,19 @@
   elements.colorFilter.addEventListener('change', () => updateSceneEffect(elements.colorFilter));
   elements.mediaBrightness.addEventListener('input', () => updateSceneEffect(elements.mediaBrightness));
   elements.resetKeyframes.addEventListener('click', resetSceneKeyframes);
+  elements.transitionType.addEventListener('change', () => updateTransition('type'));
+  elements.transitionDirection.addEventListener('change', () => updateTransition('direction'));
+  elements.transitionDuration.addEventListener('input', () => updateTransition('duration'));
+  elements.transitionEasing.addEventListener('change', () => updateTransition('easing'));
+  elements.transitionIntensity.addEventListener('input', () => updateTransition('intensity'));
+  elements.sceneAudioGain.addEventListener('input', updateSceneAudioGain);
+  elements.musicGain.addEventListener('input', () => updateAudioSetting('musicGain'));
+  elements.masterGain.addEventListener('input', () => updateAudioSetting('masterGain'));
+  elements.musicFadeIn.addEventListener('input', () => updateAudioSetting('fadeIn'));
+  elements.musicFadeOut.addEventListener('input', () => updateAudioSetting('fadeOut'));
+  elements.musicDucking.addEventListener('input', () => updateAudioSetting('ducking'));
+  elements.musicStart.addEventListener('change', () => updateAudioSetting('musicStart'));
+  elements.musicEnd.addEventListener('change', () => updateAudioSetting('musicEnd'));
   elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
   elements.mediaLayerInput.addEventListener('change', () => addMediaLayers(elements.mediaLayerInput.files));
   elements.mediaLayerList.addEventListener('input', updateMediaLayerControl);
