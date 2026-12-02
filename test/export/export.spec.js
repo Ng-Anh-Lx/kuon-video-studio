@@ -82,7 +82,6 @@ async function createSingleImageProject(page, output = {}) {
     input.value = '3';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-
   await page.locator('#media-input').setInputFiles({
     name: 'export-fixture.png',
     mimeType: 'image/png',
@@ -275,6 +274,61 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
   const playback = await inspectPlayableVideo(page, output);
   expect(playback.playbackSeconds).toBeGreaterThan(5.5);
   expect(playback.playbackSeconds).toBeLessThan(7.5);
+  expect(pageErrors).toEqual([]);
+});
+
+test('project-wide image tracks remain visible across scene boundaries in preview and export', async ({ page }) => {
+  test.setTimeout(120_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.locator('#add-scene').click();
+  await page.locator('#scene-duration').evaluate((input) => {
+    input.value = '3';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.locator('#scene-transition-type').selectOption('cut');
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'independent-overlay.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#ff0000')
+  });
+  await expect(page.locator('#project-track-list')).toContainText('independent-overlay.png');
+  const start = page.locator('[data-project-track-field="start"]');
+  await start.fill('2.5');
+  await start.press('Tab');
+  const end = page.locator('[data-project-track-field="end"]');
+  await end.fill('4.5');
+  await end.press('Tab');
+  const opacity = page.locator('[data-project-track-field="opacity"]');
+  await opacity.fill('100');
+  await opacity.press('Tab');
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('kuon-video-project-v1'));
+    return saved.timelineClips[0].opacity;
+  })).toBe(1);
+
+  const pixelIsRed = () => page.locator('#preview-canvas').evaluate((canvas) => {
+    const pixel = canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data;
+    return pixel[0] > pixel[1] * 1.5 && pixel[0] > pixel[2] * 1.5;
+  });
+  const secondSceneId = await page.locator('#scene-list [data-scene]').last().getAttribute('data-scene');
+  await page.locator(`#scene-list [data-scene="${secondSceneId}"]`).click();
+  await expect(page.locator(`#scene-list [data-scene="${secondSceneId}"].active`)).toBeVisible();
+  await expect.poll(pixelIsRed, { timeout: 5000 }).toBe(true);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Tệp video|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 60_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const output = await fs.readFile(await (await downloadPromise).path());
+  const [beforeBoundary, afterBoundary] = await inspectVideoPixels(page, output, [2.75, 3.25]);
+  for (const pixel of [beforeBoundary, afterBoundary]) {
+    expect(pixel[0]).toBeGreaterThan(pixel[1] * 1.05);
+    expect(pixel[0]).toBeGreaterThan(pixel[2] * 1.05);
+  }
   expect(pageErrors).toEqual([]);
 });
 

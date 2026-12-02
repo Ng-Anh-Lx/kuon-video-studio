@@ -25,6 +25,8 @@
   if (!mediaLayerTools) throw new Error('Không tải được mô-đun lớp media.');
   const timelineScheduler = window.VideoStudioTimelineScheduler;
   if (!timelineScheduler) throw new Error('Không tải được timeline scheduler.');
+  const projectTimelineTools = window.VideoStudioProjectTimeline;
+  if (!projectTimelineTools) throw new Error('Không tải được mô-đun timeline dự án.');
   const subtitleTools = window.VideoStudioSubtitleCues;
   if (!subtitleTools) throw new Error('Không tải được mô-đun phụ đề.');
   const audioBeats = window.VideoStudioAudioBeats;
@@ -71,6 +73,8 @@
     videoTrimEnd: $('#video-trim-end'), musicVolume: $('#music-gain'),
     clipSpeed: $('#clip-speed'), mediaLayerInput: $('#media-layer-input'),
     mediaLayerList: $('#media-layer-list'), mediaLayerCount: $('#media-layer-count'),
+    projectTimelineInput: $('#project-track-input'), projectTimelineList: $('#project-track-list'),
+    projectTimelineCount: $('#project-track-count'),
     musicVolumeOutput: $('#music-gain-output'), videoVolume: $('#scene-audio-gain'),
     videoVolumeOutput: $('#scene-audio-gain-output'),
     audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
@@ -203,6 +207,7 @@
   let mediaUrls = new Map();
   let layerMediaUrls = new Map();
   let previewLayerElements = new Map();
+  let selectedTimelineClipId = '';
   let textMeasurementContext = null;
   let playing = false;
   let playStarted = 0;
@@ -490,6 +495,7 @@
         ...project,
         subtitles: subtitleTools.normalizeList(project.subtitles),
         beatMarkers: [...(project.beatMarkers || [])],
+        timelineClips: (project.timelineClips || []).map((clip) => ({ ...clip })),
         scenes: project.scenes.map((scene) => ({
           ...scene,
           mediaLayers: (scene.mediaLayers || []).map((layer) => ({ ...layer }))
@@ -547,6 +553,7 @@
       ...state.project,
       subtitles: subtitleTools.normalizeList(state.project.subtitles),
       beatMarkers: [...(state.project.beatMarkers || [])],
+      timelineClips: (state.project.timelineClips || []).map((clip) => ({ ...clip })),
       scenes: state.project.scenes.map((scene) => ({
         ...scene,
         mediaLayers: (scene.mediaLayers || []).map((layer) => ({ ...layer }))
@@ -672,6 +679,9 @@
   function getCloudMediaPaths(record) {
     const paths = new Set();
     if (record?.audio_path) paths.add(record.audio_path);
+    (Array.isArray(record?.timeline_clips) ? record.timeline_clips : []).forEach((clip) => {
+      if (clip.mediaPath) paths.add(clip.mediaPath);
+    });
     (Array.isArray(record?.scenes) ? record.scenes : []).forEach((scene) => {
       if (scene.mediaPath) paths.add(scene.mediaPath);
       (Array.isArray(scene.mediaLayers) ? scene.mediaLayers : []).forEach((layer) => {
@@ -688,6 +698,7 @@
       template_snapshot: record.template_snapshot || null,
       format: record.format,
       scenes: record.scenes || [],
+      timeline_clips: Array.isArray(record.timeline_clips) ? record.timeline_clips : [],
       beat_markers: Array.isArray(record.beat_markers) ? record.beat_markers : [],
       subtitles: Array.isArray(record.subtitles) ? record.subtitles : [],
       audio_path: record.audio_path || null,
@@ -726,6 +737,19 @@
         });
       });
     });
+    (project.timelineClips || []).forEach((clip) => {
+      if (!clip.pendingFile) return;
+      const extension = clip.pendingFile.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'bin';
+      const path = `${currentUser.id}/${projectId}/timeline-${clip.id}-${crypto.randomUUID()}.${extension}`;
+      uploads.push({
+        file: clip.pendingFile,
+        path,
+        apply: () => {
+          clip.mediaPath = path;
+          clip.mediaSizeBytes = clip.pendingFile.size;
+        }
+      });
+    });
     if (audioPendingUpload && audioFile) {
       const extension = audioFile.name.split('.').pop()?.replace(/[^a-z0-9]/gi, '').toLowerCase() || 'audio';
       const path = `${currentUser.id}/${projectId}/audio-${crypto.randomUUID()}.${extension}`;
@@ -740,6 +764,9 @@
         (Array.isArray(scene.mediaLayers) ? scene.mediaLayers : []).forEach((layer) => {
           if (layer.mediaPath) storedMedia.set(layer.mediaPath, Number(layer.mediaSizeBytes) || MAX_MEDIA_BYTES);
         });
+      });
+      (Array.isArray(record.timeline_clips) ? record.timeline_clips : []).forEach((clip) => {
+        if (clip.mediaPath) storedMedia.set(clip.mediaPath, Number(clip.mediaSizeBytes) || MAX_MEDIA_BYTES);
       });
     };
     addRecordSizes(previous);
@@ -807,6 +834,9 @@
           ? Number(project.audioSizeBytes) || 0
           : previous?.audio_path ? Number(previous.audio_size_bytes) || MAX_MEDIA_BYTES : Number(project.audioSizeBytes) || 0
       };
+      const priorTimelineClips = (project.timelineClips || []).map((clip) => ({
+        id: clip.id, mediaPath: clip.mediaPath || '', mediaSizeBytes: Number(clip.mediaSizeBytes) || 0
+      }));
       const uploaded = await uploadProjectMedia(cloudProjectId, previous, previousRevisions || []);
       const scenes = project.scenes.map((scene) => {
         const crop = mediaCrop.normalizeCropSettings(scene);
@@ -839,6 +869,13 @@
           brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1))
         };
       });
+      const timelineClips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration()).map((clip) => ({
+        ...clip,
+        pendingFile: undefined,
+        mediaMissing: undefined,
+        localMediaSaved: undefined,
+        localMediaKey: undefined
+      }));
       const record = {
         id: cloudProjectId,
         user_id: currentUser.id,
@@ -847,6 +884,7 @@
         template_snapshot: templateSnapshot(project.templateSnapshot),
         format: project.format,
         scenes,
+        timeline_clips: timelineClips,
         audio_path: project.audioPath || null,
         audio_size_bytes: Number(project.audioSizeBytes) || 0,
         audio_settings: audioMixer.normalizeAudioSettings(project.audioSettings),
@@ -859,8 +897,10 @@
       let snapshotSaved = true;
       let audioSettingsSaved = true;
       let beatMarkersSaved = true;
+      let timelineClipsSaved = true;
+      let timelineMediaCleanupWarning = '';
       let saveError = error;
-      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles|beat_markers/i.test(error.message || '')) {
+      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles|beat_markers|timeline_clips/i.test(error.message || '')) {
         const compatibleRecord = { ...record };
         delete compatibleRecord.template_snapshot;
         delete compatibleRecord.audio_size_bytes;
@@ -869,12 +909,14 @@
         delete compatibleRecord.video_volume;
         delete compatibleRecord.subtitles;
         delete compatibleRecord.beat_markers;
+        delete compatibleRecord.timeline_clips;
         const retry = await cloudClient.from('projects').upsert(compatibleRecord);
         saveError = retry.error;
         if (!saveError) {
           snapshotSaved = false;
           audioSettingsSaved = false;
           beatMarkersSaved = false;
+          timelineClipsSaved = false;
         }
       }
       if (saveError) {
@@ -894,12 +936,33 @@
         });
         project.audioPath = priorAudio.path;
         project.audioSizeBytes = priorAudio.size;
+        (project.timelineClips || []).forEach((clip) => {
+          const prior = priorTimelineClips.find((item) => item.id === clip.id);
+          clip.mediaPath = prior?.mediaPath || '';
+          clip.mediaSizeBytes = prior?.mediaSizeBytes || 0;
+        });
         throw saveError;
+      }
+      if (!timelineClipsSaved) {
+        const timelineUploadPaths = uploaded
+          .filter((upload) => (project.timelineClips || []).some((clip) => clip.pendingFile === upload.file))
+          .map((upload) => upload.path);
+        if (timelineUploadPaths.length) {
+          const { error: cleanupError } = await cloudClient.storage.from('project-media').remove(timelineUploadPaths);
+          if (cleanupError) {
+            timelineMediaCleanupWarning = ` Không thể dọn media track chưa được lưu trực tuyến: ${cleanupError.message}`;
+          }
+          (project.timelineClips || []).forEach((clip) => {
+            const prior = priorTimelineClips.find((item) => item.id === clip.id);
+            if (timelineUploadPaths.includes(clip.mediaPath)) clip.mediaPath = prior?.mediaPath || '';
+          });
+        }
       }
       project.scenes.forEach((scene) => {
         delete scene.pendingFile;
         (scene.mediaLayers || []).forEach((layer) => { delete layer.pendingFile; });
       });
+      if (timelineClipsSaved) (project.timelineClips || []).forEach((clip) => { delete clip.pendingFile; });
       audioPendingUpload = false;
       let revisionWarning = '';
       if (previous && JSON.stringify(projectRecordSnapshot(previous)) !== JSON.stringify(projectRecordSnapshot(record))) {
@@ -945,7 +1008,8 @@
         ? 'Dự án đã được lưu trên tài khoản.'
         : `Dự án đã lưu.${audioSettingsSaved ? ' Chạy supabase/projects.sql để lưu kèm khuôn và giới hạn dung lượng.' : ' Cài đặt mixer chưa được đồng bộ; hãy chạy lại supabase/projects.sql.'}`;
       const beatWarning = beatMarkersSaved ? '' : ' Điểm nhấn nhạc chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
-      setStatus(`${saveMessage}${beatWarning}${revisionWarning ? ` ${revisionWarning}` : ''}`, Boolean(revisionWarning) || !beatMarkersSaved);
+      const timelineWarning = timelineClipsSaved ? '' : ' Track độc lập chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
+      setStatus(`${saveMessage}${beatWarning}${timelineWarning}${timelineMediaCleanupWarning}${revisionWarning ? ` ${revisionWarning}` : ''}`, Boolean(revisionWarning) || Boolean(timelineMediaCleanupWarning) || !beatMarkersSaved || !timelineClipsSaved);
       await loadCloudProjects();
       setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
     } catch (error) {
@@ -1125,7 +1189,7 @@
       name: data.name,
       templateSnapshot: data.template_snapshot || null,
       format: data.format,
-      scenes: Array.isArray(data.scenes) ? data.scenes : [],
+      timelineClips: projectTimelineTools.normalizeList(data.timeline_clips),
       audioSettings: data.audio_settings || {
         musicGain: normalizeVolume(data.music_volume, DEFAULT_MUSIC_VOLUME)
       },
@@ -1173,6 +1237,21 @@
         }
       }
     }
+    for (const clip of project.timelineClips || []) {
+      const savedClip = saved.timelineClips.find((item) => item.id === clip.id);
+      if (!savedClip?.mediaPath) continue;
+      clip.mediaPath = savedClip.mediaPath;
+      const { data: signed, error: signedError } = await cloudClient.storage.from('project-media').createSignedUrl(savedClip.mediaPath, 3600);
+      if (signedError) {
+        clip.mediaMissing = true;
+        setStatus(`Không tải được track "${clip.fileName}". ${signedError.message}`, true);
+      } else if (signed?.signedUrl) {
+        clip.fileName = savedClip.fileName || clip.fileName || savedClip.mediaPath.split('/').pop();
+        clip.mediaSizeBytes = Number(savedClip.mediaSizeBytes) || 0;
+        clip.mediaMissing = false;
+        layerMediaUrls.set(clip.id, signed.signedUrl);
+      }
+    }
     if (data.audio_path) {
       const { data: signed, error: signedError } = await cloudClient.storage.from('project-media').createSignedUrl(data.audio_path, 3600);
       if (signedError) {
@@ -1204,6 +1283,11 @@
       videoVolume: normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME),
       subtitles: subtitleTools.normalizeList(project.subtitles),
       beatMarkers: (project.beatMarkers || []).slice(0, 1000),
+      timelineClips: projectTimelineTools.normalizeList(project.timelineClips, totalDuration()).map((clip) => ({
+        ...clip,
+        localMediaSaved: Boolean(clip.localMediaSaved),
+        localMediaKey: clip.localMediaKey || ''
+      })),
       localAudioSaved,
       localAudioKey,
       localMediaSceneIds: project.scenes.filter((scene) => scene.localMediaSaved).map((scene) => scene.id),
@@ -1259,6 +1343,9 @@
     (saved.scenes || []).forEach((scene) => (scene.mediaLayers || []).forEach((layer) => {
       if (layer.localMediaSaved && layer.localMediaKey) keepKeys.add(layer.localMediaKey);
     }));
+    (saved.timelineClips || []).forEach((clip) => {
+      if (clip.localMediaSaved && clip.localMediaKey) keepKeys.add(clip.localMediaKey);
+    });
     const audioKey = saved.localAudioKey || 'audio';
     if (saved.localAudioSaved) keepKeys.add(audioKey);
     const warnings = [];
@@ -1315,6 +1402,26 @@
             layer.mediaMissing = true;
             warnings.push(`Lớp "${layer.fileName}": ${error.message}`);
           }
+        }
+      }
+      for (const clip of project?.timelineClips || []) {
+        if (!clip.localMediaSaved || !clip.localMediaKey) continue;
+        try {
+          const record = await readLocalMedia(clip.localMediaKey);
+          if (!record?.blob) throw new Error('Không tìm thấy Blob đã lưu.');
+          const file = new File([record.blob], record.fileName || clip.fileName || 'media', { type: record.type || record.blob.type });
+          const dimensions = await inspectMediaFile(file, clip.type);
+          const url = URL.createObjectURL(file);
+          ownedMediaUrls.add(url);
+          layerMediaUrls.set(clip.id, url);
+          clip.fileName = file.name;
+          clip.mediaSizeBytes = file.size;
+          clip.videoDuration = dimensions.duration || clip.videoDuration;
+          clip.pendingFile = file;
+          clip.mediaMissing = false;
+        } catch (error) {
+          clip.mediaMissing = true;
+          warnings.push(`Track "${clip.fileName}": ${error.message}`);
         }
       }
       if (saved.localAudioSaved) {
@@ -1418,7 +1525,7 @@
     }
     const ratioLabel = String(template.tag || '').match(/(?:9:16|1:1|16:9)/)?.[0];
     const templateFormat = ratioLabel === '1:1' ? 'square' : ratioLabel === '16:9' ? 'landscape' : id === 'memory' ? 'square' : 'portrait';
-    project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, musicVolume: normalizeVolume(saved?.musicVolume, DEFAULT_MUSIC_VOLUME), videoVolume: normalizeVolume(saved?.videoVolume, DEFAULT_VIDEO_VOLUME), subtitles: subtitleTools.normalizeList(saved?.subtitles), beatMarkers: Array.isArray(saved?.beatMarkers) ? saved.beatMarkers.map(Number).filter(Number.isFinite).slice(0, 1000) : [], scenes: template.scenes.map((templateScene, index) => {
+    project = { templateId: id, name: saved?.name || template.name, category: template.category, templateSnapshot: templateSnapshot(template), format: saved?.format || templateFormat, audioSizeBytes: Number(saved?.audioSizeBytes) || 0, musicVolume: normalizeVolume(saved?.musicVolume, DEFAULT_MUSIC_VOLUME), videoVolume: normalizeVolume(saved?.videoVolume, DEFAULT_VIDEO_VOLUME), subtitles: subtitleTools.normalizeList(saved?.subtitles), beatMarkers: Array.isArray(saved?.beatMarkers) ? saved.beatMarkers.map(Number).filter(Number.isFinite).slice(0, 1000) : [], timelineClips: [], scenes: template.scenes.map((templateScene, index) => {
       const base = normalizeScene(templateScene);
       const prior = saved?.scenes?.[index];
       const crop = mediaCrop.normalizeCropSettings(prior);
@@ -1469,6 +1576,7 @@
         kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName)
       });
     });
+    project.timelineClips = projectTimelineTools.normalizeList(saved?.timelineClips, totalDuration());
     activeSceneId = project.scenes[0].id;
     elements.library.classList.add('is-hidden');
     elements.editor.classList.remove('is-hidden');
@@ -1516,6 +1624,7 @@
     renderScenes();
     renderActiveScene();
     renderTimeline();
+    renderProjectTimelineControls();
     renderSubtitleControls();
     renderAudioControls();
     renderCommunityPublishControls();
@@ -1596,6 +1705,9 @@
 
   function renderTimelineMediaTracks(total) {
     const lanes = mediaLayerTools.buildTimelineLanes(project.scenes);
+    const projectLanes = projectTimelineTools.buildTimelineLanes(project.timelineClips, total);
+    lanes.visual.push(...projectLanes.visual.map((row) => row.map((clip) => ({ ...clip, projectTimeline: true }))));
+    lanes.audio.push(...projectLanes.audio.map((row) => row.map((clip) => ({ ...clip, projectTimeline: true }))));
     if (audioUrl || project.audioPath) {
       lanes.audio.unshift([{
         sceneId: activeSceneId || project.scenes[0]?.id || '',
@@ -1623,7 +1735,7 @@
         const typeLabel = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
         const fileName = clip.fileName || `${typeLabel} lớp`;
         const laneLabel = laneType === 'audio' ? 'Âm thanh' : typeLabel;
-        const sceneLabel = `Cảnh ${clip.sceneIndex + 1}`;
+        const sceneLabel = clip.projectTimeline ? 'Track độc lập' : `Cảnh ${clip.sceneIndex + 1}`;
         const classNames = [
           'timeline-layer-clip',
           `timeline-media-clip-${clip.type}`,
@@ -1632,7 +1744,10 @@
         const left = clip.start * TIMELINE_PIXELS_PER_SECOND;
         const width = Math.max(1, (clip.end - clip.start) * TIMELINE_PIXELS_PER_SECOND);
         const timeLabel = `${formatTimelineTime(clip.start)}–${formatTimelineTime(clip.end)}`;
-        return `<button class="${classNames}" type="button" data-timeline-layer-select="${escapeHtml(clip.layerId)}" data-timeline-scene="${escapeHtml(clip.sceneId)}" data-timeline-inspector-tab="${laneType === 'audio' ? 'audio' : 'media'}" style="left:${left}px;width:${width}px" title="${escapeHtml(`${fileName} · ${sceneLabel} · ${timeLabel}`)}" aria-label="${escapeHtml(`${laneLabel}: ${fileName}, ${sceneLabel}, ${timeLabel}`)}">
+        const target = clip.projectTimeline
+          ? `data-timeline-project-clip="${escapeHtml(clip.id)}"`
+          : `data-timeline-layer-select="${escapeHtml(clip.layerId)}" data-timeline-scene="${escapeHtml(clip.sceneId)}" data-timeline-inspector-tab="${laneType === 'audio' ? 'audio' : 'media'}"`;
+        return `<button class="${classNames}" type="button" ${target} style="left:${left}px;width:${width}px" title="${escapeHtml(`${fileName} · ${sceneLabel} · ${timeLabel}`)}" aria-label="${escapeHtml(`${laneLabel}: ${fileName}, ${sceneLabel}, ${timeLabel}`)}">
           <span class="timeline-media-clip-type">${laneType === 'audio' ? '♫' : typeLabel}</span>
           <strong>${escapeHtml(fileName)}</strong>
         </button>`;
@@ -2258,7 +2373,8 @@
         audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain) * settings.masterGain;
     }
     activePreviewLayerAudio.forEach((item) => {
-      const layer = activeScene()?.mediaLayers?.find((candidate) => candidate.id === item.layerId);
+      const layer = activeScene()?.mediaLayers?.find((candidate) => candidate.id === item.layerId) ||
+        project?.timelineClips?.find((candidate) => candidate.id === item.layerId);
       if (layer) item.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
     });
   }
@@ -2330,6 +2446,25 @@
     }).join('');
   }
 
+  function renderProjectTimelineControls() {
+    const clips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration());
+    elements.projectTimelineCount.textContent = `${clips.length}/${projectTimelineTools.MAX_CLIPS} clip`;
+    elements.projectTimelineInput.disabled = exportBusy || clips.length >= projectTimelineTools.MAX_CLIPS;
+    elements.projectTimelineList.innerHTML = clips.map((clip) => {
+      const label = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
+      return `<article class="project-track-clip ${clip.id === selectedTimelineClipId ? 'is-selected' : ''}" data-project-track-clip="${escapeHtml(clip.id)}">
+        <div class="project-track-clip-heading"><strong>${escapeHtml(clip.fileName || 'Clip độc lập')}</strong><span>${label}</span><button class="text-button compact" type="button" data-project-track-remove="${escapeHtml(clip.id)}">Xóa</button></div>
+        <div class="project-track-clip-fields">
+          <label>Bắt đầu (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.start.toFixed(1)}" data-project-track-field="start" data-project-track-id="${escapeHtml(clip.id)}"></label>
+          <label>Kết thúc (giây)<input type="number" min="0.1" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.end.toFixed(1)}" data-project-track-field="end" data-project-track-id="${escapeHtml(clip.id)}"></label>
+          ${clip.type !== 'image' ? `<label>Âm lượng<input type="number" min="0" max="200" step="5" value="${Math.round(clip.volume * 100)}" data-project-track-field="volume" data-project-track-id="${escapeHtml(clip.id)}"></label>` : ''}
+          ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}"></label>` : ''}
+          ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}">${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
+        </div>
+      </article>`;
+    }).join('');
+  }
+
   function updateMediaLayerControl(event) {
     const input = event.target.closest('[data-layer-property]');
     if (!input || exportBusy) return;
@@ -2386,6 +2521,117 @@
     setStatus(`Đã xóa lớp "${layer.fileName}".`);
   }
 
+  async function addProjectTimelineClips(files) {
+    const projectAtSelection = project;
+    if (!projectAtSelection || !files?.length || exportBusy) return;
+    const capacity = projectTimelineTools.MAX_CLIPS - (project.timelineClips?.length || 0);
+    if (capacity <= 0) {
+      setStatus(`Timeline hỗ trợ tối đa ${projectTimelineTools.MAX_CLIPS} clip độc lập.`, true);
+      return;
+    }
+    let added = 0;
+    const errors = [];
+    for (const file of Array.from(files).slice(0, capacity)) {
+      const kind = file.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg)$/i.test(file.name)
+        ? 'audio'
+        : file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name) ? 'image' : 'video';
+      const id = uid();
+      const localMediaKey = `timeline:${id}`;
+      let stored = false;
+      let url = '';
+      try {
+        const dimensions = await inspectMediaFile(file, kind);
+        if (project !== projectAtSelection) return;
+        await storeLocalMedia(localMediaKey, file);
+        stored = true;
+        if (project !== projectAtSelection) {
+          await removeLocalMedia(localMediaKey);
+          return;
+        }
+        const total = totalDuration();
+        const start = Math.min(timelineStartForScene(activeSceneId), Math.max(0, total - 0.1));
+        const defaultDuration = kind === 'image' ? 3 : dimensions.duration;
+        const end = Math.min(total, start + defaultDuration);
+        if (!(end > start)) throw new Error('Không còn khoảng thời gian trống trong dự án.');
+        url = URL.createObjectURL(file);
+        const clip = projectTimelineTools.normalizeClip({
+          id, type: kind, fileName: file.name, mediaSizeBytes: file.size,
+          videoDuration: dimensions.duration || 0, trimStart: 0, trimEnd: dimensions.duration || 0,
+          start, end, opacity: 0.5, volume: 1, speed: 1,
+          localMediaSaved: true, localMediaKey
+        }, total);
+        clip.pendingFile = file;
+        if (!added) recordUndo();
+        project.timelineClips ||= [];
+        project.timelineClips.push(clip);
+        layerMediaUrls.set(id, url);
+        ownedMediaUrls.add(url);
+        added++;
+      } catch (error) {
+        errors.push(`${file.name}: ${error.message}`);
+        if (stored) await removeLocalMedia(localMediaKey);
+        if (url) URL.revokeObjectURL(url);
+      }
+    }
+    elements.projectTimelineInput.value = '';
+    if (added) {
+      renderAll();
+      saveProject();
+      pruneMediaUrls();
+    }
+    if (files.length > capacity) errors.push(`Chỉ có thể thêm ${capacity} clip độc lập vào dự án.`);
+    setStatus(errors.length
+      ? `${added ? `Đã thêm ${added} clip. ` : ''}${errors.join(' ')}`
+      : `Đã thêm ${added} clip vào track độc lập. Media được lưu trên thiết bị.`,
+    errors.length > 0);
+  }
+
+  function updateProjectTimelineClip(event) {
+    const input = event.target.closest('[data-project-track-field]');
+    if (!input || exportBusy) return;
+    const clip = project?.timelineClips?.find((item) => item.id === input.dataset.projectTrackId);
+    if (!clip) return;
+    const property = input.dataset.projectTrackField;
+    const raw = Number(input.value);
+    if (!Number.isFinite(raw)) {
+      setStatus('Thời gian và thông số track phải là số hợp lệ.', true);
+      renderProjectTimelineControls();
+      return;
+    }
+    const value = property === 'volume' || property === 'opacity' ? raw / 100 : raw;
+    const candidate = { ...clip, [property]: value };
+    if (property === 'start' || property === 'end') {
+      candidate.start = Math.max(0, Math.min(totalDuration(), Number(candidate.start)));
+      candidate.end = Math.max(0, Math.min(totalDuration(), Number(candidate.end)));
+      if (!(candidate.end > candidate.start)) {
+        setStatus('Thời điểm kết thúc phải lớn hơn thời điểm bắt đầu.', true);
+        renderProjectTimelineControls();
+        return;
+      }
+    }
+    recordUndo(`timeline-clip:${clip.id}:${property}`);
+    const pendingFile = clip.pendingFile;
+    Object.assign(clip, projectTimelineTools.normalizeClip(candidate, totalDuration()));
+    if (pendingFile) clip.pendingFile = pendingFile;
+    renderTimeline();
+    renderProjectTimelineControls();
+    renderPreviewFrame();
+    saveProject();
+  }
+
+  function removeProjectTimelineClip(clipId) {
+    const clip = project?.timelineClips?.find((item) => item.id === clipId);
+    if (!clip || exportBusy) return;
+    recordUndo();
+    project.timelineClips = project.timelineClips.filter((item) => item.id !== clipId);
+    layerMediaUrls.delete(clipId);
+    if (selectedTimelineClipId === clipId) selectedTimelineClipId = '';
+    renderAll();
+    saveProject();
+    pruneMediaUrls();
+    setStatus(`Đã xóa clip "${clip.fileName}".`);
+  }
+
   async function addMediaLayers(files) {
     const scene = activeScene();
     const projectAtSelection = project;
@@ -2395,6 +2641,7 @@
       setStatus(`Mỗi cảnh hỗ trợ tối đa ${mediaLayerTools.MAX_LAYERS} lớp media.`, true);
       return;
     }
+
     let added = 0;
     const errors = [];
     for (const file of Array.from(files).slice(0, capacity)) {
@@ -2631,6 +2878,30 @@
         });
       }
     });
+    (project.timelineClips || []).forEach((clip) => {
+      const clipUrl = layerMediaUrls.get(clip.id);
+      if (!clipUrl || clip.mediaMissing) return;
+      let element;
+      if (clip.type === 'image') {
+        element = new Image();
+        element.decoding = 'async';
+        element.src = clipUrl;
+      } else {
+        element = document.createElement(clip.type === 'audio' ? 'audio' : 'video');
+        element.src = clipUrl;
+        element.preload = 'auto';
+        element.muted = true;
+        element.loop = false;
+        if (clip.type === 'video') {
+          element.playsInline = true;
+          element.playbackRate = clip.speed;
+          element.addEventListener('timeupdate', () => loopTrimmedLayer(element, clip));
+        }
+        element.style.cssText = 'position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+        document.body.append(element);
+      }
+      previewLayerElements.set(clip.id, element);
+    });
     applyPreviewCrop(scene);
     updatePreviewRenderVariables(scene);
     previewSceneStartedAt = performance.now();
@@ -2643,6 +2914,41 @@
     return playing
       ? previewElapsed
       : Math.max(0, (performance.now() - previewSceneStartedAt) / 1000);
+  }
+
+  function syncProjectTimelinePlayback(layers, projectTime, audioEnabled, previewMode = true) {
+    for (const item of layers) {
+      const clip = item.timelineClip;
+      const element = item.video || item.audio;
+      if (!clip || !element) continue;
+      const active = projectTimelineTools.isActiveAt(clip, projectTime);
+      if (element instanceof HTMLVideoElement) {
+        element.playbackRate = clip.speed;
+        element.muted = !audioEnabled || clip.volume <= 0;
+      }
+      if (clip.type === 'audio' && !audioEnabled) {
+        element.pause();
+      } else if (active) {
+        const targetTime = projectTimelineTools.sourceTimeAt(clip, projectTime);
+        const tolerance = element instanceof HTMLVideoElement ? 0.75 : 0.35;
+        if (Math.abs(element.currentTime - targetTime) > tolerance) element.currentTime = targetTime;
+        if (previewMode && audioEnabled && clip.type !== 'image' && clip.volume > 0) connectPreviewLayerAudio(element, clip);
+        if (element.paused) element.play().catch((error) => {
+          if (audioEnabled) setStatus(`Không thể phát track "${clip.fileName}". ${error.message}`, true);
+        });
+      } else {
+        element.pause();
+      }
+      if (previewMode && audioEnabled && clip.type !== 'image') {
+        const activeAudio = activePreviewLayerAudio.find((entry) => entry.element === element);
+        if (activeAudio && previewAudioContext) {
+          const gain = active && clip.volume > 0
+            ? clip.volume * audioMixer.normalizeAudioSettings(project.audioSettings).masterGain
+            : 0;
+          activeAudio.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.02);
+        }
+      }
+    }
   }
 
   function renderPreviewFrame(elapsed = currentPreviewElapsed()) {
@@ -2666,10 +2972,25 @@
       if (!element || element instanceof HTMLMediaElement && element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
       return layer.type === 'image' ? { layer, image: element } : layer.type === 'video' ? { layer, video: element } : null;
     }).filter(Boolean);
+    const projectStart = timelineStartForScene(scene.id);
+    const projectLayers = (project.timelineClips || []).map((clip) => {
+      const element = previewLayerElements.get(clip.id);
+      if (!element || clip.end <= projectStart || clip.start >= projectStart + Number(scene.duration)) return null;
+      const layer = {
+        ...clip,
+        start: Math.max(0, clip.start - projectStart),
+        end: clip.end - projectStart
+      };
+      if (clip.type === 'image') {
+        return { layer, image: element, timelineClip: clip };
+      }
+      return clip.type === 'video' ? { layer, video: element, timelineClip: clip } : { layer, audio: element, timelineClip: clip };
+    }).filter(Boolean);
+    const allPreparedLayers = [...preparedLayers, ...projectLayers];
     const prepared = {
       video: video?.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? video : null,
       image: image?.complete && image.naturalWidth ? image : null,
-      layers: preparedLayers
+      layers: allPreparedLayers
     };
     const absoluteElapsed = timelineStartForScene(scene.id) + elapsed;
     (scene.mediaLayers || []).forEach((rawLayer) => {
@@ -2686,6 +3007,7 @@
         );
       }
     });
+    syncProjectTimelinePlayback(projectLayers, projectStart + elapsed, previewAudioEnabled);
     if (!prepared.video && !prepared.image && !prepared.layers.length) {
       if (prepared.video || prepared.image) return;
     }
@@ -3342,8 +3664,11 @@
       const layer = mediaLayerTools.normalize(rawLayer);
       if (!mediaLayerTools.isVisibleAt(layer, elapsed) || layer.opacity <= 0) return;
       const layerSource = video || image;
+      const imageReady = image && (image instanceof HTMLImageElement
+        ? image.complete && image.naturalWidth > 0
+        : image.width > 0 && image.height > 0);
       if (!layerSource || video && video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA ||
-        image && (!image.complete || !image.naturalWidth)) return;
+        image && !imageReady) return;
       drawCover(ctx, layerSource, width, height, layer.opacity, {
         mediaPositionX: layer.positionX,
         mediaPositionY: layer.positionY,
@@ -3606,8 +3931,20 @@
       }
     }
 
-    for (const rawLayer of scene.mediaLayers || []) {
+    const projectStart = timelineStartForScene(scene.id);
+    const projectLayers = (project.timelineClips || [])
+      .filter((clip) => layerMediaUrls.has(clip.id) && !clip.mediaMissing &&
+        clip.end > projectStart && clip.start < projectStart + Number(scene.duration))
+      .map((clip) => ({
+        ...clip,
+        start: Math.max(0, clip.start - projectStart),
+        end: clip.end - projectStart,
+        projectTimeline: true,
+        timelineClip: clip
+      }));
+    for (const rawLayer of [...(scene.mediaLayers || []), ...projectLayers]) {
       const layer = mediaLayerTools.normalize(rawLayer);
+      const timelineClip = rawLayer.projectTimeline ? rawLayer.timelineClip : null;
       const layerUrl = layerMediaUrls.get(layer.id);
       if (!layerUrl || layer.mediaMissing) {
         if (layer.fileName && layer.mediaMissing) warnings.push(`Lớp "${layer.fileName}" đang thiếu media.`);
@@ -3623,7 +3960,7 @@
             throw new Error('Ảnh lớp thiếu kích thước hợp lệ hoặc quá lớn.');
           }
           if (/\.gif$/i.test(layer.fileName)) {
-            media.layers.push({ layer, image: source });
+            media.layers.push({ layer, image: source, timelineClip });
             continue;
           }
           const scale = Math.min(1, MAX_PREPARED_IMAGE_EDGE / Math.max(source.naturalWidth, source.naturalHeight));
@@ -3634,7 +3971,7 @@
           if (!bitmapContext) throw new Error('Không tạo được vùng xử lý lớp ảnh.');
           bitmapContext.drawImage(source, 0, 0, bitmap.width, bitmap.height);
           source.removeAttribute('src');
-          media.layers.push({ layer, image: bitmap });
+          media.layers.push({ layer, image: bitmap, timelineClip });
           continue;
         }
 
@@ -3661,9 +3998,12 @@
           layer.trimEnd = trim.end;
           element.addEventListener('timeupdate', () => loopTrimmedLayer(element, layer));
           element.addEventListener('ended', () => loopTrimmedLayer(element, layer));
-          if (trim.start > 0) {
+          const initialTime = timelineClip
+            ? projectTimelineTools.sourceTimeAt(timelineClip, Math.max(projectStart, timelineClip.start))
+            : trim.start;
+          if (Math.abs(element.currentTime - initialTime) > 0.05) {
             await waitForMediaEvent(element, 'seeked', 10_000, 'Thời gian chờ tua lớp video đã hết.', signal, () => {
-              element.currentTime = trim.start;
+              element.currentTime = initialTime;
             });
           }
         }
@@ -3685,8 +4025,8 @@
           }
         }
         media.layers.push(layer.type === 'audio'
-          ? { layer, audio: element, releaseAudio }
-          : { layer, video: element, releaseAudio });
+          ? { layer, audio: element, releaseAudio, timelineClip }
+          : { layer, video: element, releaseAudio, timelineClip });
       } catch (error) {
         if (element) { element.pause(); element.removeAttribute('src'); element.load(); }
         if (signal?.aborted) {
@@ -3925,7 +4265,9 @@
     const hasSourceVideo = project.scenes.some((scene) =>
       mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
       project.scenes.some((scene) => (scene.mediaLayers || []).some((layer) =>
-        ['audio', 'video'].includes(layer.type) && layerMediaUrls.has(layer.id) && !layer.mediaMissing));
+        ['audio', 'video'].includes(layer.type) && layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
+      (project.timelineClips || []).some((clip) =>
+        ['audio', 'video'].includes(clip.type) && layerMediaUrls.has(clip.id) && !clip.mediaMissing);
     stopPreviewRenderLoop();
     exportBusy = true; toggleExport(true);
     elements.back.disabled = true;
@@ -4023,6 +4365,26 @@
           source.connect(musicGain).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
         }
         await withAbort(audioContext.resume(), controller.signal);
+      }
+      if (audioContext && masterGain) {
+        for (const layer of preparedMedia?.layers || []) {
+          const element = layer.video || layer.audio;
+          if (!element || layer.releaseAudio || layer.layer.volume <= 0) continue;
+          try {
+            const source = audioContext.createMediaElementSource(element);
+            const gain = audioContext.createGain();
+            gain.gain.value = layer.layer.volume;
+            source.connect(gain).connect(masterGain);
+            element.muted = false;
+            layer.releaseAudio = () => {
+              source.disconnect();
+              gain.disconnect();
+              element.muted = true;
+            };
+          } catch (error) {
+            warnings.push(`Lớp "${layer.layer.fileName}": không thể trộn âm thanh (${error.message}).`);
+          }
+        }
       }
       const chunks = [];
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
@@ -4134,6 +4496,29 @@
             throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
           }
         }
+        for (const layer of media?.layers || []) {
+          const element = layer.video || layer.audio;
+          if (!element) continue;
+          const trim = layer.video ? videoTrim.normalize(layer.layer, element.duration) : null;
+          const timelineClip = layer.timelineClip;
+          const layerTime = timelineClip
+            ? projectTimelineTools.sourceTimeAt(timelineClip, Math.max(elapsedAll, timelineClip.start))
+            : trim?.start || 0;
+          element.currentTime = layerTime;
+          if (layer.video) element.playbackRate = layer.layer.speed;
+          if (timelineClip && !projectTimelineTools.isActiveAt(timelineClip, elapsedAll)) {
+            element.pause();
+            continue;
+          }
+          try {
+            await withAbort(element.play(), controller.signal);
+          } catch (error) {
+            if (!controller.signal.aborted) {
+              warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
+              element.muted = true;
+            }
+          }
+        }
         const sceneStart = recorderStartedAt + elapsedAll * 1000;
         let frameDeadline = sceneStart;
         let previousFrameAt = null;
@@ -4156,6 +4541,12 @@
             );
             if (!active && layer.audio) element.muted = true;
           }
+          syncProjectTimelinePlayback(
+            (preparedMedia.layers || []).filter((layer) => layer.timelineClip),
+            elapsedAll + elapsed,
+            true,
+            false
+          );
           drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface, previousSceneFrame);
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
@@ -4181,6 +4572,12 @@
         }
         const nextScene = project.scenes[sceneIndex + 1];
         if (nextScene && transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve') {
+          syncProjectTimelinePlayback(
+            (preparedMedia.layers || []).filter((layer) => layer.timelineClip),
+            elapsedAll + Number(scene.duration),
+            true,
+            false
+          );
           drawScene(ctx, scene, canvas.width, canvas.height, scene.duration, preparedMedia, transitionSurface);
           previousSceneFrame = copyCanvasFrame(canvas, previousSceneFrame);
         } else {
@@ -4533,7 +4930,9 @@
     const hasVideoInProject = project?.scenes.some((scene) =>
       mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
       project?.scenes.some((scene) => (scene.mediaLayers || []).some((layer) =>
-        ['audio', 'video'].includes(layer.type) && layerMediaUrls.has(layer.id) && !layer.mediaMissing));
+        ['audio', 'video'].includes(layer.type) && layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
+      (project?.timelineClips || []).some((clip) =>
+        ['audio', 'video'].includes(clip.type) && layerMediaUrls.has(clip.id) && !clip.mediaMissing);
     if (!enabled) {
       previewAudioEnabled = false;
       previewAudio?.pause();
@@ -4583,6 +4982,7 @@
           await element.play();
         }
       }
+      renderPreviewFrame();
       elements.soundToggle.setAttribute('aria-pressed', 'true');
       setStatus('Đang nghe thử bản phối gồm nhạc nền và tất cả lớp âm thanh.');
     } catch (error) {
@@ -4792,6 +5192,14 @@
     renderAll();
   });
   elements.timelineScroll.addEventListener('click', (event) => {
+    const projectClip = event.target.closest('[data-timeline-project-clip]');
+    if (projectClip && !exportBusy) {
+      selectedTimelineClipId = projectClip.dataset.timelineProjectClip;
+      renderProjectTimelineControls();
+      elements.projectTimelineList.querySelector(`[data-project-track-clip="${CSS.escape(selectedTimelineClipId)}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
     const button = event.target.closest('[data-timeline-layer-select]');
     if (!button || exportBusy) return;
     const scene = project.scenes.find((item) => item.id === button.dataset.timelineScene);
@@ -4889,6 +5297,20 @@
   elements.musicEnd.addEventListener('change', () => updateAudioSetting('musicEnd'));
   elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
   elements.mediaLayerInput.addEventListener('change', () => addMediaLayers(elements.mediaLayerInput.files));
+  elements.projectTimelineInput.addEventListener('change', () => addProjectTimelineClips(elements.projectTimelineInput.files));
+  elements.projectTimelineList.addEventListener('change', updateProjectTimelineClip);
+  elements.projectTimelineList.addEventListener('click', (event) => {
+    const removeButton = event.target.closest('[data-project-track-remove]');
+    if (removeButton) {
+      removeProjectTimelineClip(removeButton.dataset.projectTrackRemove);
+      return;
+    }
+    const clip = event.target.closest('[data-project-track-clip]');
+    if (!clip) return;
+    selectedTimelineClipId = clip.dataset.projectTrackClip;
+    elements.projectTimelineList.querySelectorAll('.is-selected').forEach((item) => item.classList.remove('is-selected'));
+    clip.classList.add('is-selected');
+  });
   elements.mediaLayerList.addEventListener('input', updateMediaLayerControl);
   elements.mediaLayerList.addEventListener('change', updateMediaLayerControl);
   elements.mediaLayerList.addEventListener('click', (event) => {

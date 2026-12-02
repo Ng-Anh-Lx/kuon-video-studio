@@ -3,13 +3,6 @@
   gap: 10px;
   padding: 14px 0;
   border-top: 1px solid rgba(255,255,255,.09);
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: #ffcb75;
-  opacity: .8;
 }
 
 .timeline-beat-marker::after {
@@ -128,6 +121,65 @@
 .community-rights input { accent-color: #9de8d0; }
 
 .export-controls label { display: grid; gap: 4px; }
+
+.project-track-manager {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.09);
+}
+.project-track-heading,
+.project-track-clip-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.project-track-heading span,
+.project-track-clip-heading span {
+  color: #a7b0be;
+  font-size: .75rem;
+}
+.project-track-list { display: grid; gap: 8px; }
+.project-track-clip {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+}
+.project-track-clip.is-selected { border-color: rgba(157,232,208,.75); }
+.project-track-clip-heading strong { min-width: 0; overflow-wrap: anywhere; font-size: .82rem; }
+.project-track-clip-heading button { color: #ffb1b1; }
+.project-track-clip-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.project-track-clip-fields label {
+  display: grid;
+  gap: 5px;
+  color: #c8d0db;
+  font-size: .75rem;
+}
+.project-track-clip-fields input,
+.project-track-clip-fields select {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: #171922;
+  color: #f7f8fb;
+}
+.project-track-clip-fields input:focus-visible,
+.project-track-clip-fields select:focus-visible {
+  outline: 2px solid #9de8d0;
+  outline-offset: 2px;
+}
 
 @media (max-width: 720px) {
   .subtitle-row { grid-template-columns: 1fr 1fr; }
