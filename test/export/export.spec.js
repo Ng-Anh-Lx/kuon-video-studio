@@ -404,24 +404,37 @@ test('media layer start/end keeps a delayed layer absent before its timeline win
     mimeType: 'image/png',
     buffer: await createPngFixture(page, '#00ff00')
   });
-  await expect(page.locator('[data-media-layer]')).toHaveCount(1);
+  await page.locator('#media-layer-input').setInputFiles({
+    name: 'early-layer.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#ff00ff')
+  });
+  await expect(page.locator('[data-media-layer]')).toHaveCount(2);
   await page.locator('#inspector-tab-media').click();
-  await page.locator('[data-layer-property="start"]').fill('1');
-  await page.locator('[data-layer-property="end"]').fill('2');
-  await page.locator('[data-layer-property="start"]').dispatchEvent('change');
-  await page.locator('[data-layer-property="end"]').dispatchEvent('change');
+  const starts = page.locator('[data-layer-property="start"]');
+  const ends = page.locator('[data-layer-property="end"]');
+  await starts.nth(0).fill('1');
+  await ends.nth(0).fill('2');
+  await starts.nth(0).dispatchEvent('change');
+  await ends.nth(0).dispatchEvent('change');
+  await starts.nth(1).fill('0');
+  await ends.nth(1).fill('1');
+  await starts.nth(1).dispatchEvent('change');
+  await ends.nth(1).dispatchEvent('change');
 
   await page.waitForTimeout(500);
   const delayedState = await page.evaluate(() => {
     const scene = document.querySelector('#scene-duration');
     return {
-      start: document.querySelector('[data-layer-property="start"]')?.value,
-      end: document.querySelector('[data-layer-property="end"]')?.value,
+      starts: Array.from(document.querySelectorAll('[data-layer-property="start"]')).map((input) => input.value),
+      ends: Array.from(document.querySelectorAll('[data-layer-property="end"]')).map((input) => input.value),
       sceneDuration: scene?.value
     };
   });
-  expect(delayedState.start).toBe('1');
-  expect(delayedState.end).toBe('2');
+  expect(delayedState.starts).toContain('1');
+  expect(delayedState.ends).toContain('2');
+  expect(delayedState.starts).toContain('0');
+  expect(delayedState.ends).toContain('1');
 
   await page.locator('#export-format').selectOption('webm');
   const downloadPromise = page.waitForEvent('download');
@@ -559,6 +572,39 @@ test('cancelling during media preparation creates no download and restores the e
   await expect(page.locator('#cancel-export')).toBeHidden();
   await expect(page.locator('#export-main')).toBeEnabled();
   expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('exports a 30-second timeline with multiple media layers', async ({ page }) => {
+  test.setTimeout(180_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  for (let index = 1; index < 10; index++) {
+    await page.locator('#add-scene').click();
+    await page.locator('#scene-duration').evaluate((input) => {
+      input.value = '3';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.locator('#media-input').setInputFiles({
+      name: `long-fixture-${index}.png`,
+      mimeType: 'image/png',
+      buffer: await createPngFixture(page, index % 2 ? '#ff0000' : '#0000ff')
+    });
+  }
+  await page.locator('#media-layer-input').setInputFiles({
+    name: 'long-layer.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#00ff00')
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 150_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  await downloadPromise;
   expect(pageErrors).toEqual([]);
 });
 

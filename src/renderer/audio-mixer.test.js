@@ -25,3 +25,15 @@ test('scene audio gain preserves the existing default and accepts mute', () => {
   assert.equal(audioMixer.normalizeSceneGain(0), 0);
   assert.equal(audioMixer.normalizeSceneGain(3), 2);
 });
+
+test('peak and limiter helpers detect clipping and reduce gain without increasing output', () => {
+  const result = audioMixer.peakAndClip([
+    new Float32Array([0.25, -0.5, 1, -1]),
+    new Float32Array([0.125, 0.75])
+  ]);
+  assert.equal(result.peak, 1);
+  assert.equal(result.clipping, true);
+  assert.equal(result.clippedSamples, 2);
+  assert.equal(audioMixer.limiterGain(1.2, 0.98), 0.8166666666666667);
+  assert.equal(audioMixer.limiterGain(2, 0.98), 0.49);
+});

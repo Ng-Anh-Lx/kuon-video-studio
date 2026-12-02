@@ -60,5 +60,43 @@
     return normalized.musicGain * normalized.masterGain * envelope * duck;
   }
 
-  return Object.freeze({ normalizeAudioSettings, normalizeSceneGain, musicEnvelope });
+  function peakAndClip(channels) {
+    if (!Array.isArray(channels) || !channels.length) {
+      return { peak: 0, clipping: false, clippedSamples: 0, totalSamples: 0 };
+    }
+    let peak = 0;
+    let clippedSamples = 0;
+    let totalSamples = 0;
+    channels.forEach((channel) => {
+      if (!channel?.length) return;
+      for (let index = 0; index < channel.length; index++) {
+        const sample = Number(channel[index]) || 0;
+        const magnitude = Math.abs(sample);
+        if (magnitude > peak) peak = magnitude;
+        if (magnitude >= 0.999) clippedSamples++;
+        totalSamples++;
+      }
+    });
+    peak = clamp(peak, 0, 1, 0);
+    return {
+      peak,
+      clipping: clippedSamples > 0,
+      clippedSamples,
+      totalSamples
+    };
+  }
+
+  function limiterGain(peak, ceiling = 0.98) {
+    const measuredPeak = clamp(peak, 0, 100, 0);
+    const safeCeiling = clamp(ceiling, 0.1, 1, 0.98);
+    return measuredPeak > safeCeiling ? safeCeiling / measuredPeak : 1;
+  }
+
+  return Object.freeze({
+    normalizeAudioSettings,
+    normalizeSceneGain,
+    musicEnvelope,
+    peakAndClip,
+    limiterGain
+  });
 }));

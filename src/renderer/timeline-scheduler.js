@@ -28,11 +28,12 @@
 
   function sceneAt(scenes, absoluteTime) {
     const absolute = Math.max(0, Number(absoluteTime) || 0);
+    const normalizedScenes = normalizeScenes(scenes);
     let start = 0;
-    for (let index = 0; index < normalizeScenes(scenes).length; index++) {
-      const scene = normalizeScenes(scenes)[index];
+    for (let index = 0; index < normalizedScenes.length; index++) {
+      const scene = normalizedScenes[index];
       const end = start + scene.duration;
-      if (absolute < end || index === normalizeScenes(scenes).length - 1) {
+      if (absolute < end || index === normalizedScenes.length - 1) {
         return { scene, index, start, end, localTime: Math.max(0, absolute - start) };
       }
       start = end;

@@ -4074,11 +4074,6 @@
         warnings.push(...prepared.warnings);
         const media = preparedMedia;
         const sceneVideo = media?.video;
-        if (sceneIndex === 0 && sceneVideo && audioContext && masterGain) {
-          const audio = connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain);
-          media.releaseAudio = audio.release;
-          warnings.push(...audio.warnings);
-        }
         if (musicDuckingGain && audioContext) {
           const hasAudibleSceneAudio = hasAudibleAudioSources(scene, media);
           const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;

@@ -91,6 +91,25 @@ test('MP4 metadata requires AAC and valid audio duration when audio is requested
     ...withAudio,
     audioDuration: 5
   }, { requireAudio: true, expectedDuration: 3 }), /leachs|lệch/i);
+
+  const synchronized = mp4Export.parseMp4Metadata([
+    'Duration: 00:00:05.00',
+    'Stream #0:0: Video: h264 (avc1), yuv420p(tv), 1280x720, 30 fps, 0.000000 start, 5.000000 duration',
+    'Stream #0:1: Audio: aac (LC), 48000 Hz, stereo, fltp, 192 kb/s, 0.021333 start, 4.980000 duration'
+  ], data);
+  assert.equal(synchronized.videoStartTime, 0);
+  assert.equal(synchronized.audioStartTime, 0.021333);
+  assert.equal(
+    mp4Export.validateMp4Metadata(synchronized, {
+      width: 1280, height: 720, fps: 30,
+      requireAudio: true, expectedDuration: 5
+    }),
+    synchronized
+  );
+  assert.throws(() => mp4Export.validateMp4Metadata({
+    ...synchronized,
+    audioStartTime: 1
+  }, { requireAudio: true, expectedDuration: 5 }), /start time/);
 });
 
 test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and fast-start atom order', () => {
@@ -111,6 +130,10 @@ test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and 
       sampleRate: null,
       channels: null,
       audioDuration: 3,
+      videoStartTime: null,
+      videoDuration: null,
+      audioStartTime: null,
+      audioStreamDuration: null,
       pixelFormat: 'yuv420p',
       width: 1280,
       height: 720,

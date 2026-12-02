@@ -142,6 +142,19 @@
       : /,\s*mono(?:,|$)/i.test(audioLine || '') ? 1
         : /,\s*([0-9]+)\s*channels(?:,|$)/i.test(audioLine || '') ? Number(audioLine.match(/,\s*([0-9]+)\s*channels(?:,|$)/i)?.[1]) : null;
     const audioDurationMatch = audioLine?.match(/(?:,|\s)(\d+(?:\.\d+)?)\s*s(?:,|$)/i);
+    const streamTiming = (line) => {
+      if (!line) return { start: null, duration: null };
+      const startNamed = line.match(/\bstart:\s*(\d+(?:\.\d+)?)/i);
+      const startSuffix = line.match(/\b(\d+(?:\.\d+)?)\s+start\b/i);
+      const durationNamed = line.match(/\bduration:\s*(\d+(?:\.\d+)?)/i);
+      const durationSuffix = line.match(/\b(\d+(?:\.\d+)?)\s+duration\b/i);
+      return {
+        start: startNamed ? Number(startNamed[1]) : startSuffix ? Number(startSuffix[1]) : null,
+        duration: durationNamed ? Number(durationNamed[1]) : durationSuffix ? Number(durationSuffix[1]) : null
+      };
+    };
+    const videoTiming = streamTiming(videoLine);
+    const audioTiming = streamTiming(audioLine);
 
     if (!codec || !dimensions || !frameRate || !pixelFormat) {
       throw new Error('Metadata MP4 thiếu codec, kích thước, FPS hoặc pixel format.');
@@ -152,6 +165,10 @@
       sampleRate: sampleRateMatch ? Number(sampleRateMatch[1]) : null,
       channels,
       audioDuration: audioDurationMatch ? Number(audioDurationMatch[1]) : duration,
+      videoStartTime: videoTiming.start,
+      videoDuration: videoTiming.duration,
+      audioStartTime: audioTiming.start,
+      audioStreamDuration: audioTiming.duration,
       pixelFormat: pixelFormat.toLowerCase(),
       width: Number(dimensions[1]),
       height: Number(dimensions[2]),
@@ -193,6 +210,14 @@
       if (Number.isFinite(metadata.audioDuration) && Number.isFinite(metadata.duration) &&
         Math.abs(metadata.audioDuration - metadata.duration) > 1) {
         throw new Error(`Luồng AAC lệch hơn 1s so với video (${metadata.audioDuration.toFixed(2)}s vs ${metadata.duration.toFixed(2)}s).`);
+      }
+      if (Number.isFinite(metadata.videoStartTime) && Number.isFinite(metadata.audioStartTime) &&
+        Math.abs(metadata.audioStartTime - metadata.videoStartTime) > 0.25) {
+        throw new Error(`Audio/video lệch start time ${Math.abs(metadata.audioStartTime - metadata.videoStartTime).toFixed(3)}s.`);
+      }
+      if (Number.isFinite(metadata.videoDuration) && Number.isFinite(metadata.audioStreamDuration) &&
+        Math.abs(metadata.audioStreamDuration - metadata.videoDuration) > 1) {
+        throw new Error(`Stream audio/video lệch duration ${Math.abs(metadata.audioStreamDuration - metadata.videoDuration).toFixed(3)}s.`);
       }
     }
     return metadata;
@@ -316,7 +341,10 @@
       }
 
       onProgress?.({ stage: 'preparing', progress: null });
-      let inputData = new Uint8Array(await blob.arrayBuffer());
+      let inputBlob = blob;
+      let inputData = new Uint8Array(await inputBlob.arrayBuffer());
+      inputBlob = null;
+      blob = null;
       await ffmpeg.writeFile('input.webm', inputData);
       inputData = null;
       onProgress?.({ stage: 'encoding', progress: 0 });
