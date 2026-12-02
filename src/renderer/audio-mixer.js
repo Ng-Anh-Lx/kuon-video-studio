@@ -11,6 +11,31 @@
     return Number.isFinite(number) ? Math.min(maximum, Math.max(minimum, number)) : fallback;
   };
 
+  function normalizeVolumeKeyframes(keyframes, duration) {
+    if (!Array.isArray(keyframes)) return [];
+    const limit = duration > 0 ? duration : 86400;
+    const normalized = keyframes.slice(0, 16).map((frame, index) => ({
+      time: clamp(frame?.time, 0, limit, index ? 1 : 0),
+      gain: clamp(frame?.gain, 0, 2, 1)
+    })).sort((a, b) => a.time - b.time);
+    return normalized.filter((frame, index) =>
+      index === normalized.length - 1 || frame.time !== normalized[index + 1].time);
+  }
+
+  function keyframeGainAt(keyframes, time) {
+    if (!keyframes.length) return 1;
+    if (time <= keyframes[0].time) return keyframes[0].gain;
+    for (let index = 1; index < keyframes.length; index++) {
+      const current = keyframes[index];
+      if (time <= current.time) {
+        const previous = keyframes[index - 1];
+        const progress = (time - previous.time) / (current.time - previous.time);
+        return previous.gain + (current.gain - previous.gain) * progress;
+      }
+    }
+    return keyframes[keyframes.length - 1].gain;
+  }
+
   function normalizeAudioSettings(settings = {}, durationOverride) {
     const suppliedDuration = Number(durationOverride);
     const savedDuration = Number(settings?.musicDuration);
@@ -31,13 +56,15 @@
 
     return {
       musicGain: clamp(settings?.musicGain, 0, 2, 0.7),
+      loudnessGain: clamp(settings?.loudnessGain, 0, 16, 1),
       masterGain: clamp(settings?.masterGain, 0, 2, 1),
       fadeIn: clamp(settings?.fadeIn, 0, 10, 0),
       fadeOut: clamp(settings?.fadeOut, 0, 10, 0),
       ducking: clamp(settings?.ducking, 0, 1, 0),
       musicStart,
       musicEnd,
-      musicDuration: duration
+      musicDuration: duration,
+      volumeKeyframes: normalizeVolumeKeyframes(settings?.volumeKeyframes, 0)
     };
   }
 
@@ -57,7 +84,8 @@
       envelope = Math.min(envelope, Math.max(0, (duration - elapsed) / fadeOut));
     }
     const duck = clamp(duckFactor, 0, 1, 1);
-    return normalized.musicGain * normalized.masterGain * envelope * duck;
+    return normalized.musicGain * normalized.loudnessGain * normalized.masterGain * envelope * duck *
+      keyframeGainAt(normalized.volumeKeyframes, elapsed);
   }
 
   function peakAndClip(channels) {
@@ -96,6 +124,7 @@
     normalizeAudioSettings,
     normalizeSceneGain,
     musicEnvelope,
+    keyframeGainAt,
     peakAndClip,
     limiterGain
   });

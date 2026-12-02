@@ -15,6 +15,8 @@
   if (!transitions) throw new Error('Không tải được mô-đun hiệu ứng chuyển cảnh.');
   const audioMixer = window.VideoStudioAudioMixer;
   if (!audioMixer) throw new Error('Không tải được mô-đun trộn âm thanh.');
+  const audioTrackTools = window.VideoStudioAudioTrack;
+  if (!audioTrackTools) throw new Error('Không tải được mô-đun điều khiển âm thanh theo track.');
   const sceneEffects = window.VideoStudioSceneEffects;
   if (!sceneEffects) throw new Error('Không tải được mô-đun hiệu ứng cảnh.');
   const audioWaveform = window.VideoStudioAudioWaveform;
@@ -48,7 +50,7 @@
     transitionIntensity: $('#scene-transition-intensity'), transitionIntensityOutput: $('#scene-transition-intensity-output'),
     transitionHelp: $('#transition-help'),
     sceneAudioControls: $('#scene-audio-controls'), sceneAudioGain: $('#scene-audio-gain'),
-    sceneAudioGainOutput: $('#scene-audio-gain-output'),
+    sceneAudioGainOutput: $('#scene-audio-gain-output'), sourceAudioAutomation: $('#source-audio-track-automation'),
     audioMixerSettings: $('#audio-mixer-settings'), musicGain: $('#music-gain'),
     musicGainOutput: $('#music-gain-output'), masterGain: $('#master-gain'),
     masterGainOutput: $('#master-gain-output'), musicFadeIn: $('#music-fade-in'),
@@ -56,6 +58,10 @@
     musicFadeOutOutput: $('#music-fade-out-output'), musicStart: $('#music-start'),
     musicEnd: $('#music-end'), musicDucking: $('#music-ducking'),
     musicDuckingOutput: $('#music-ducking-output'),
+    normalizeMusic: $('#normalize-music'), normalizeTarget: $('#normalize-target'),
+    normalizeStatus: $('#normalize-status'), addBeatMarker: $('#add-beat-marker'),
+    beatMarkerList: $('#beat-marker-list'),
+    musicKeyframeAdd: $('#music-keyframe-add'), musicKeyframeList: $('#music-keyframe-list'),
     previewFrame: $('#preview-frame'), previewArt: $('#preview-art'), previewCanvas: $('#preview-canvas'), mediaLayer: $('#media-layer'),
     videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'), videoTrimEnd: $('#video-trim-end'),
     previewTitle: $('#preview-title'), previewCaption: $('#preview-caption'),
@@ -182,12 +188,17 @@
   let audioDuration = 0;
   let waveformGeneration = 0;
   let waveformAbortController = null;
+  const trackWaveformPeaks = new Map();
+  const trackWaveformJobs = new Map();
+  const trackWaveformQueue = [];
+  let trackWaveformWorkerBusy = false;
   let draggedTimelineSceneId = '';
   const previewMusicAudioNodes = new WeakMap();
   let activePreviewVideo = null;
   let activePreviewVideoSource = null;
   let activePreviewVideoGain = null;
   let activePreviewLayerAudio = [];
+  let activePreviewAudioMeters = [];
   const previewVideoAudioNodes = new WeakMap();
   const previewLayerAudioNodes = new WeakMap();
   let previewTransitionPreviousFrame = null;
@@ -847,6 +858,11 @@
           mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
           transition: transitions.normalizeTransition(scene.transition),
           sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
+          sourceAudioFadeIn: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeIn) || 0)),
+          sourceAudioFadeOut: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeOut) || 0)),
+          sourceAudioVolumeKeyframes: audioTrackTools.normalizeTrack({
+            volumeKeyframes: scene.sourceAudioVolumeKeyframes
+          }, scene.duration).volumeKeyframes,
           videoDuration: Number(scene.videoDuration) || 0,
           trimStart: Number(scene.trimStart) || 0,
           trimEnd: Number(scene.trimEnd) || 0,
@@ -858,7 +874,8 @@
               mediaPath: source?.mediaPath || '', mediaSizeBytes: Number(source?.mediaSizeBytes) || 0,
               videoDuration: layer.videoDuration, start: layer.start, end: layer.end,
               trimStart: layer.trimStart, trimEnd: layer.trimEnd, speed: layer.speed,
-              volume: layer.volume, opacity: layer.opacity,
+              volume: layer.volume, fadeIn: layer.fadeIn, fadeOut: layer.fadeOut,
+              volumeKeyframes: layer.volumeKeyframes, opacity: layer.opacity,
               positionX: layer.positionX, positionY: layer.positionY, scale: layer.scale
             };
           }),
@@ -1300,6 +1317,11 @@
           mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
           transition: transitions.normalizeTransition(scene.transition),
           sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
+          sourceAudioFadeIn: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeIn) || 0)),
+          sourceAudioFadeOut: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeOut) || 0)),
+          sourceAudioVolumeKeyframes: audioTrackTools.normalizeTrack({
+            volumeKeyframes: scene.sourceAudioVolumeKeyframes
+          }, scene.duration).volumeKeyframes,
           videoDuration: Number(scene.videoDuration) || 0,
           trimStart: Number(scene.trimStart) || 0,
           trimEnd: Number(scene.trimEnd) || 0,
@@ -1536,6 +1558,12 @@
         mediaHeight: Number(prior?.mediaHeight) || 0, videoDuration: Number(prior?.videoDuration) || 0,
         trimStart: Number(prior?.trimStart) || 0, trimEnd: Number(prior?.trimEnd) || 0,
         playbackSpeed: Math.min(4, Math.max(0.25, Number(prior?.playbackSpeed) || 1)),
+        sourceAudioGain: audioMixer.normalizeSceneGain(prior?.sourceAudioGain),
+        sourceAudioFadeIn: Math.min(30, Math.max(0, Number(prior?.sourceAudioFadeIn) || 0)),
+        sourceAudioFadeOut: Math.min(30, Math.max(0, Number(prior?.sourceAudioFadeOut) || 0)),
+        sourceAudioVolumeKeyframes: audioTrackTools.normalizeTrack({
+          volumeKeyframes: prior?.sourceAudioVolumeKeyframes
+        }, Number(prior?.duration) || base.duration).volumeKeyframes,
         mediaLayers: mediaLayerTools.normalizeList(prior?.mediaLayers).map((layer) => ({
           ...layer,
           mediaMissing: Boolean(layer.fileName)
@@ -1560,6 +1588,11 @@
         ...scene, mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
         transition: transitions.normalizeTransition(scene.transition),
         sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
+        sourceAudioFadeIn: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeIn) || 0)),
+        sourceAudioFadeOut: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeOut) || 0)),
+        sourceAudioVolumeKeyframes: audioTrackTools.normalizeTrack({
+          volumeKeyframes: scene.sourceAudioVolumeKeyframes
+        }, Number(scene.duration) || 3).volumeKeyframes,
         videoDuration: Number(scene.videoDuration) || 0,
         trimStart: Number(scene.trimStart) || 0, trimEnd: Number(scene.trimEnd) || 0,
         playbackSpeed: Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1)),
@@ -1785,6 +1818,66 @@
     elements.beatCount.textContent = project?.beatMarkers?.length
       ? `${project.beatMarkers.length} điểm nhấn`
       : 'Chưa phân tích';
+    elements.addBeatMarker.disabled = !project || exportBusy;
+    renderBeatMarkerList();
+  }
+
+  function renderBeatMarkerList() {
+    if (!elements.beatMarkerList) return;
+    const markers = (project?.beatMarkers || []).slice(0, 1000);
+    elements.beatMarkerList.innerHTML = markers.map((marker, index) => `
+      <div class="beat-marker-row">
+        <label class="sr-only" for="beat-marker-${index}">Thời điểm điểm nhấn ${index + 1}</label>
+        <input id="beat-marker-${index}" type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.01" value="${Number(marker).toFixed(2)}" data-beat-marker-index="${index}" aria-label="Thời điểm điểm nhấn ${index + 1}">
+        <button class="text-button compact" type="button" data-beat-marker-remove="${index}" aria-label="Xóa điểm nhấn ${index + 1}">Xóa</button>
+      </div>`).join('');
+  }
+
+  function addBeatMarkerAtPlayhead() {
+    if (!project || exportBusy || (project.beatMarkers || []).length >= 1000) return;
+    const marker = Math.min(totalDuration(), Math.max(0,
+      timelineStartForScene(activeSceneId) + (playing ? previewElapsed : 0)));
+    if ((project.beatMarkers || []).some((time) => Math.abs(time - marker) < 0.02)) {
+      setStatus('Đã có điểm nhấn gần vị trí playhead.', true);
+      return;
+    }
+    recordUndo('beat-marker:add');
+    project.beatMarkers = [...(project.beatMarkers || []), marker].sort((a, b) => a - b);
+    renderTimeline();
+    renderBeatMarkerList();
+    updateAudioToolControls();
+    saveProject();
+  }
+
+  function updateBeatMarker(event) {
+    const input = event.target.closest('[data-beat-marker-index]');
+    if (!input || !project || exportBusy) return;
+    const index = Number(input.dataset.beatMarkerIndex);
+    const marker = Number(input.value);
+    if (!Number.isInteger(index) || !Number.isFinite(marker)) {
+      setStatus('Thời điểm điểm nhấn phải là số hợp lệ.', true);
+      renderBeatMarkerList();
+      return;
+    }
+    recordUndo('beat-marker:edit');
+    project.beatMarkers[index] = Math.min(totalDuration(), Math.max(0, marker));
+    project.beatMarkers.sort((a, b) => a - b);
+    renderTimeline();
+    renderBeatMarkerList();
+    saveProject();
+  }
+
+  function removeBeatMarker(event) {
+    const button = event.target.closest('[data-beat-marker-remove]');
+    if (!button || !project || exportBusy) return;
+    const index = Number(button.dataset.beatMarkerRemove);
+    if (!Number.isInteger(index) || index < 0 || index >= project.beatMarkers.length) return;
+    recordUndo('beat-marker:remove');
+    project.beatMarkers.splice(index, 1);
+    renderTimeline();
+    renderBeatMarkerList();
+    updateAudioToolControls();
+    saveProject();
   }
 
   function updateSubtitleCue(event) {
@@ -2115,6 +2208,36 @@
     elements.musicEnd.max = String(duration);
     elements.musicStart.value = settings.musicStart.toFixed(1);
     elements.musicEnd.value = settings.musicEnd.toFixed(1);
+    renderMusicVolumeKeyframes(settings);
+    elements.normalizeMusic.disabled = !audioUrl || exportBusy;
+    if (settings.loudnessGain !== 1) {
+      elements.normalizeStatus.textContent = `Đang áp dụng gain loudness ${settings.loudnessGain.toFixed(2)}×.`;
+    }
+
+    renderMusicVolumeKeyframes(settings);
+    elements.addBeatMarker.disabled = !project || exportBusy;
+    renderBeatMarkerList();
+  }
+
+  function renderMusicVolumeKeyframes(settings = project?.audioSettings) {
+    if (!elements.musicKeyframeList) return;
+    const frames = settings?.volumeKeyframes || [];
+    elements.musicKeyframeAdd.disabled = !project || exportBusy || frames.length >= audioTrackTools.MAX_KEYFRAMES;
+    elements.musicKeyframeList.innerHTML = frames.map((frame, index) => `
+      <div class="track-volume-keyframe">
+        <label>Thời điểm (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${frame.time.toFixed(1)}" data-audio-track-field="time" data-audio-track-index="${index}" data-audio-track-scope="music" data-audio-track-id="music"></label>
+        <label>Âm lượng %<input type="number" min="0" max="200" step="1" value="${Math.round(frame.gain * 100)}" data-audio-track-field="gain" data-audio-track-index="${index}" data-audio-track-scope="music" data-audio-track-id="music"></label>
+        <button class="text-button compact" type="button" data-audio-keyframe-remove="${index}" data-audio-track-id="music" data-audio-track-scope="music" aria-label="Xóa keyframe nhạc">×</button>
+      </div>`).join('');
+  }
+
+  function readAudioRms(analyser) {
+    if (!analyser) return 0;
+    const samples = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(samples);
+    let squares = 0;
+    samples.forEach((sample) => { squares += sample * sample; });
+    return Math.sqrt(squares / samples.length);
   }
 
   function applyPreviewMusicSettings() {
@@ -2126,9 +2249,17 @@
     const position = playing && scene
       ? timelineStartForScene(scene.id) + previewElapsed
       : 0;
-    const duckFactor = hasAudibleAudioSources(scene) ? 1 - settings.ducking : 1;
+    const rmsValues = activePreviewAudioMeters
+      .filter((meter) => meter.element && !meter.element.paused && !meter.element.muted)
+      .map((meter) => readAudioRms(meter.analyser) * Math.max(0, meter.gain?.gain.value ?? 1));
+    const rms = rmsValues.length
+      ? Math.sqrt(rmsValues.reduce((sum, value) => sum + value * value, 0) / rmsValues.length)
+      : 0;
+    const duckFactor = audioTrackTools.rmsDuckFactor(rms, settings.ducking);
     const gain = audioMixer.musicEnvelope(settings, position, totalDuration(), duckFactor);
-    if (previewMusicGain) previewMusicGain.gain.value = Math.max(0, gain);
+    if (previewMusicGain && previewAudioContext) {
+      previewMusicGain.gain.setTargetAtTime(Math.max(0, gain), previewAudioContext.currentTime, 0.06);
+    }
     else previewAudio.volume = Math.min(1, Math.max(0, gain));
   }
 
@@ -2199,6 +2330,7 @@
     scene.sourceAudioGain = audioMixer.normalizeSceneGain(Number(elements.sceneAudioGain.value) / 100);
     project.videoVolume = scene.sourceAudioGain;
     elements.sceneAudioGainOutput.textContent = `${Math.round(scene.sourceAudioGain * 100)}%`;
+    renderSourceAudioAutomation(scene);
     updateVolumeControls();
     saveProject();
   }
@@ -2229,6 +2361,54 @@
     saveProject();
   }
 
+  async function normalizeMusicLoudness() {
+    if (!audioUrl || !project || exportBusy) return;
+    elements.normalizeMusic.disabled = true;
+    elements.normalizeStatus.textContent = 'Đang đo loudness và true peak trên thiết bị…';
+    let context = null;
+    try {
+      let bytes;
+      if (audioFile) {
+        if (audioFile.size > MAX_WAVEFORM_SOURCE_BYTES) throw new Error('Tệp vượt giới hạn phân tích 100 MiB.');
+        bytes = await audioFile.arrayBuffer();
+      } else {
+        const response = await fetch(audioUrl, { credentials: 'omit' });
+        if (!response.ok) throw new Error(`Tải nhạc thất bại (HTTP ${response.status}).`);
+        bytes = await response.arrayBuffer();
+        if (bytes.byteLength > MAX_WAVEFORM_SOURCE_BYTES) throw new Error('Tệp vượt giới hạn phân tích 100 MiB.');
+      }
+      context = new (window.AudioContext || window.webkitAudioContext)();
+      const buffer = await context.decodeAudioData(bytes);
+      const decodedBytes = buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+      if (decodedBytes > MAX_WAVEFORM_DECODE_BYTES) throw new Error('Tệp vượt giới hạn giải mã 128 MiB.');
+      const channels = Array.from({ length: buffer.numberOfChannels }, (_, index) => buffer.getChannelData(index));
+      const measurement = audioTrackTools.measureEbuR128(channels, buffer.sampleRate);
+      if (!Number.isFinite(measurement.integratedLufs)) {
+        elements.normalizeStatus.textContent = 'Không thể chuẩn hóa tệp im lặng hoặc quá ngắn.';
+        return;
+      }
+      const target = Math.min(-10, Math.max(-36, Number(elements.normalizeTarget.value) || -14));
+      const gain = audioTrackTools.normalizationGain(measurement, target, -1);
+      recordUndo('audio:loudness');
+      project.audioSettings = audioMixer.normalizeAudioSettings({
+        ...project.audioSettings,
+        loudnessGain: gain
+      }, Number(previewAudio?.duration) || project.audioSettings.musicDuration);
+      renderAudioControls();
+      applyPreviewMusicSettings();
+      saveProject();
+      const peakLimited = gain < Math.pow(10, (target - measurement.integratedLufs) / 20) - 1e-6;
+      elements.normalizeStatus.textContent =
+        `Đo được ${measurement.integratedLufs.toFixed(1)} LUFS · true peak ${measurement.truePeakDbtp.toFixed(1)} dBTP · gain ${gain.toFixed(2)}×${peakLimited ? ' (giới hạn ở -1 dBTP)' : ''}.`;
+    } catch (error) {
+      elements.normalizeStatus.textContent = `Không thể chuẩn hóa loudness. ${error.message}`;
+      setStatus(`Không thể chuẩn hóa loudness. ${error.message}`, true);
+    } finally {
+      if (context && context.state !== 'closed') await context.close();
+      elements.normalizeMusic.disabled = !audioUrl || exportBusy;
+    }
+  }
+
   function disconnectActivePreviewVideo() {
     if (activePreviewVideo) {
       activePreviewVideo.pause();
@@ -2236,6 +2416,7 @@
     }
     activePreviewVideoSource?.disconnect();
     activePreviewVideoGain?.disconnect();
+    activePreviewAudioMeters = activePreviewAudioMeters.filter((meter) => meter.element !== activePreviewVideo);
     activePreviewVideo = null;
     activePreviewVideoSource = null;
     activePreviewVideoGain = null;
@@ -2260,6 +2441,8 @@
       gain.disconnect();
       element.muted = true;
     });
+    const disconnected = new Set(activePreviewLayerAudio.map((item) => item.element));
+    activePreviewAudioMeters = activePreviewAudioMeters.filter((meter) => !disconnected.has(meter.element));
     activePreviewLayerAudio = [];
   }
 
@@ -2275,9 +2458,9 @@
     if (!previewAudioContext) throw new Error('Bản phối xem trước chưa được khởi tạo.');
     if (!previewAudioCompressor) {
       previewAudioCompressor = previewAudioContext.createDynamicsCompressor();
-      previewAudioCompressor.threshold.value = -6;
-      previewAudioCompressor.knee.value = 3;
-      previewAudioCompressor.ratio.value = 12;
+      previewAudioCompressor.threshold.value = -1;
+      previewAudioCompressor.knee.value = 0;
+      previewAudioCompressor.ratio.value = 20;
       previewAudioCompressor.attack.value = 0.003;
       previewAudioCompressor.release.value = 0.25;
       previewAudioCompressor.connect(previewAudioContext.destination);
@@ -2311,16 +2494,22 @@
     try {
       let nodes = previewVideoAudioNodes.get(video);
       if (!nodes) {
-        nodes = { source: previewAudioContext.createMediaElementSource(video), gain: null };
+        nodes = { source: previewAudioContext.createMediaElementSource(video), gain: null, analyser: null };
         previewVideoAudioNodes.set(video, nodes);
       }
       if (!nodes.gain) nodes.gain = previewAudioContext.createGain();
+      if (!nodes.analyser) {
+        nodes.analyser = previewAudioContext.createAnalyser();
+        nodes.analyser.fftSize = 1024;
+      }
+      nodes.source.connect(nodes.analyser);
       activePreviewVideoSource = nodes.source;
       activePreviewVideoGain = nodes.gain;
       activePreviewVideoGain.gain.value =
         audioMixer.normalizeSceneGain(scene?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
       activePreviewVideoSource.connect(activePreviewVideoGain).connect(previewAudioOutput());
       activePreviewVideo = video;
+      activePreviewAudioMeters.push({ element: video, analyser: nodes.analyser, gain: nodes.gain });
       video.muted = false;
       return true;
     } catch (error) {
@@ -2339,14 +2528,21 @@
     try {
       let nodes = previewLayerAudioNodes.get(element);
       if (!nodes) {
-        nodes = { source: previewAudioContext.createMediaElementSource(element), gain: previewAudioContext.createGain() };
+        nodes = {
+          source: previewAudioContext.createMediaElementSource(element),
+          gain: previewAudioContext.createGain(),
+          analyser: previewAudioContext.createAnalyser()
+        };
+        nodes.analyser.fftSize = 1024;
         previewLayerAudioNodes.set(element, nodes);
       }
+      nodes.source.connect(nodes.analyser);
       const settings = audioMixer.normalizeAudioSettings(project?.audioSettings);
       nodes.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
       nodes.source.connect(nodes.gain).connect(previewAudioOutput());
       element.muted = false;
       activePreviewLayerAudio.push({ element, source: nodes.source, gain: nodes.gain, layerId: layer.id });
+      activePreviewAudioMeters.push({ element, analyser: nodes.analyser, gain: nodes.gain });
       return true;
     } catch (error) {
       element.muted = true;
@@ -2379,6 +2575,50 @@
     });
   }
 
+  function updatePreviewAudioTrackGains(absoluteTime) {
+    if (!previewAudioContext) return;
+    const master = audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
+    const scene = activeScene();
+    if (activePreviewVideoGain && scene) {
+      const local = absoluteTime - timelineStartForScene(scene.id);
+      const track = {
+        volume: scene.sourceAudioGain,
+        fadeIn: scene.sourceAudioFadeIn || 0,
+        fadeOut: scene.sourceAudioFadeOut || 0,
+        volumeKeyframes: scene.sourceAudioVolumeKeyframes || []
+      };
+      activePreviewVideoGain.gain.setTargetAtTime(
+        audioTrackTools.gainAt(track, local, scene.duration) * master,
+        previewAudioContext.currentTime,
+        0.025
+      );
+    }
+    activePreviewLayerAudio.forEach((item) => {
+      const clip = project?.timelineClips?.find((candidate) => candidate.id === item.layerId);
+      if (clip) {
+        const duration = Math.max(0, clip.end - clip.start);
+        const local = absoluteTime - clip.start;
+        const gain = local >= 0 && local < duration
+          ? audioTrackTools.gainAt(clip, local, duration) * master
+          : 0;
+        item.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.025);
+        return;
+      }
+      const scene = activeScene();
+      const layer = scene?.mediaLayers?.find((candidate) => candidate.id === item.layerId);
+      if (!layer) return;
+      const start = timelineStartForScene(scene.id) + Math.max(0, Number(layer.start) || 0);
+      const end = timelineStartForScene(scene.id) +
+        (layer.end > 0 ? Math.min(scene.duration, layer.end) : scene.duration);
+      const duration = Math.max(0, end - start);
+      const local = absoluteTime - start;
+      const gain = local >= 0 && local < duration
+        ? audioTrackTools.gainAt(layer, local, duration) * master
+        : 0;
+      item.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.025);
+    });
+  }
+
   function loopTrimmedVideo(video, scene) {
     const trim = videoTrim.normalize(scene, video.duration || scene.videoDuration);
     if (videoTrim.shouldLoop(video.currentTime, trim)) {
@@ -2406,7 +2646,7 @@
       return false;
     }
 
-    element.muted = forceMuted;
+    element.muted = forceMuted || Number(layer.volume) <= 0;
     const desired = state.contentTime;
     if (Math.abs(element.currentTime - desired) > 0.25) {
       try { element.currentTime = Math.max(0, desired); } catch (_) {}
@@ -2440,6 +2680,116 @@
     elements.clipSpeed.value = String(Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1)));
   }
 
+  function renderTrackAudioTools(track, scope, id, duration, showWaveform = true) {
+    if (track.type === 'image') return '';
+    const keyframes = audioTrackTools.normalizeTrack(track, duration).volumeKeyframes;
+    return `<div class="track-audio-tools">
+      ${showWaveform ? `<canvas class="track-audio-waveform" data-track-waveform="${escapeHtml(id)}" aria-label="Dạng sóng âm thanh ${escapeHtml(track.fileName || '')}"></canvas><small class="track-audio-waveform-status" data-track-waveform-status="${escapeHtml(id)}">Đang chờ dạng sóng.</small>` : ''}
+      <div class="track-audio-automation">
+        <div class="track-audio-fades">
+          <label>Fade-in (giây)<input type="number" min="0" max="${Math.min(30, duration).toFixed(1)}" step="0.1" value="${track.fadeIn || 0}" data-audio-track-field="fadeIn" data-audio-track-scope="${scope}" data-audio-track-id="${escapeHtml(id)}"></label>
+          <label>Fade-out (giây)<input type="number" min="0" max="${Math.min(30, duration).toFixed(1)}" step="0.1" value="${track.fadeOut || 0}" data-audio-track-field="fadeOut" data-audio-track-scope="${scope}" data-audio-track-id="${escapeHtml(id)}"></label>
+        </div>
+        <div class="field-label-row"><span class="field-label">Keyframe âm lượng</span><button class="text-button compact" type="button" data-audio-keyframe-add="${escapeHtml(id)}" data-audio-track-scope="${scope}">Thêm tại playhead</button></div>
+        <div class="track-volume-keyframes">${keyframes.map((frame, index) => `<div class="track-volume-keyframe">
+          <label>Thời điểm<input type="number" min="0" max="${duration.toFixed(1)}" step="0.1" value="${frame.time.toFixed(1)}" data-audio-track-field="time" data-audio-track-index="${index}" data-audio-track-scope="${scope}" data-audio-track-id="${escapeHtml(id)}"></label>
+          <label>Âm lượng %<input type="number" min="0" max="200" step="1" value="${Math.round(frame.gain * 100)}" data-audio-track-field="gain" data-audio-track-index="${index}" data-audio-track-scope="${scope}" data-audio-track-id="${escapeHtml(id)}"></label>
+          <button class="text-button compact" type="button" data-audio-keyframe-remove="${index}" data-audio-track-id="${escapeHtml(id)}" data-audio-track-scope="${scope}" aria-label="Xóa keyframe">×</button>
+        </div>`).join('')}</div>
+      </div>
+    </div>`;
+  }
+
+  function drawTrackWaveform(canvas, peaks) {
+    if (!canvas?.isConnected || !peaks?.length) return;
+    const width = Math.max(1, canvas.clientWidth);
+    const height = Math.max(1, canvas.clientHeight);
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    const context = canvas.getContext('2d');
+    if (!context) return;
+    context.scale(ratio, ratio);
+    const slot = width / peaks.length;
+    peaks.forEach((peak, index) => {
+      const bar = Math.max(2, peak * height * 0.9);
+      context.fillStyle = '#8de4c2';
+      context.fillRect(index * slot, (height - bar) / 2, Math.max(1, slot * 0.62), bar);
+    });
+  }
+
+  function renderTrackWaveformForId(id, message) {
+    document.querySelectorAll('[data-track-waveform]').forEach((canvas) => {
+      if (canvas.dataset.trackWaveform !== id) return;
+      const peaks = trackWaveformPeaks.get(id);
+      if (peaks) drawTrackWaveform(canvas, peaks);
+      const status = canvas.closest('.media-layer-item, .project-track-clip')
+        ?.querySelector('[data-track-waveform-status]');
+      if (status && message) status.textContent = message;
+    });
+  }
+
+  async function processTrackWaveformQueue() {
+    if (trackWaveformWorkerBusy) return;
+    trackWaveformWorkerBusy = true;
+    while (trackWaveformQueue.length) {
+      const item = trackWaveformQueue.shift();
+      const { id, url } = item;
+      let context;
+      try {
+        const response = await fetch(url, { credentials: 'omit' });
+        if (!response.ok) throw new Error(`Tải media thất bại (HTTP ${response.status}).`);
+        const bytes = await response.arrayBuffer();
+        if (bytes.byteLength > MAX_WAVEFORM_SOURCE_BYTES) throw new Error('Tệp vượt giới hạn 100 MiB.');
+        context = new (window.AudioContext || window.webkitAudioContext)();
+        const decoded = await context.decodeAudioData(bytes);
+        const size = decoded.duration * decoded.sampleRate * decoded.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+        if (size > MAX_WAVEFORM_DECODE_BYTES) throw new Error('Tệp vượt giới hạn giải mã 128 MiB.');
+        const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
+        trackWaveformPeaks.set(id, audioWaveform.buildPeaks(channels, 120));
+        renderTrackWaveformForId(id, 'Dạng sóng đã sẵn sàng.');
+      } catch (error) {
+        renderTrackWaveformForId(id, `Không tạo được dạng sóng: ${error.message}`);
+      } finally {
+        if (context && context.state !== 'closed') {
+          try {
+            await context.close();
+          } catch (error) {
+            renderTrackWaveformForId(id, `Không thể giải phóng bộ giải mã. ${error.message}`);
+          }
+        }
+        trackWaveformJobs.delete(id);
+      }
+    }
+    trackWaveformWorkerBusy = false;
+  }
+
+  function loadTrackWaveform(id, canvas) {
+    const url = layerMediaUrls.get(id) || mediaUrls.get(id);
+    if (!url || !canvas?.isConnected) return;
+    if (trackWaveformPeaks.has(id)) {
+      drawTrackWaveform(canvas, trackWaveformPeaks.get(id));
+      const status = canvas.closest('.media-layer-item, .project-track-clip')
+        ?.querySelector('[data-track-waveform-status]');
+      if (status) status.textContent = 'Dạng sóng đã sẵn sàng.';
+      return;
+    }
+    if (trackWaveformJobs.has(id)) return;
+    const status = canvas.closest('.media-layer-item, .project-track-clip')
+      ?.querySelector('[data-track-waveform-status]');
+    if (status) status.textContent = 'Đang chờ phân tích cục bộ…';
+    const job = { id, url };
+    trackWaveformJobs.set(id, job);
+    trackWaveformQueue.push(job);
+    processTrackWaveformQueue();
+  }
+
+  function renderTrackWaveforms(container) {
+    container.querySelectorAll('[data-track-waveform]').forEach((canvas) => {
+      loadTrackWaveform(canvas.dataset.trackWaveform, canvas);
+    });
+  }
+
   function renderMediaLayerControls(scene) {
     const layers = mediaLayerTools.normalizeList(scene.mediaLayers);
     elements.mediaLayerCount.textContent = `${layers.length}/${mediaLayerTools.MAX_LAYERS}`;
@@ -2451,9 +2801,10 @@
         <div class="audio-trim-fields"><label class="field"><span>Bắt đầu (giây)</span><input type="number" min="0" max="${scene.duration}" step="0.1" value="${layer.start}" data-layer-property="start" data-layer-id="${escapeHtml(layer.id)}"></label><label class="field"><span>Kết thúc (giây)</span><input type="number" min="0" max="${scene.duration}" step="0.1" value="${layer.end || scene.duration}" data-layer-property="end" data-layer-id="${escapeHtml(layer.id)}"></label></div>
         ${layer.type !== 'audio' ? `<label class="field"><span>Độ mờ lớp</span><input type="range" min="0" max="100" step="1" value="${Math.round(layer.opacity * 100)}" data-layer-property="opacity" data-layer-id="${escapeHtml(layer.id)}" aria-label="Độ mờ ${escapeHtml(layer.fileName)}"><output>${Math.round(layer.opacity * 100)}%</output></label>` : ''}
         ${layer.type === 'video' ? `<label class="field"><span>Tốc độ clip</span><select data-layer-property="speed" data-layer-id="${escapeHtml(layer.id)}" aria-label="Tốc độ ${escapeHtml(layer.fileName)}">${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${layer.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
-        ${layer.type !== 'image' ? `<label class="field"><span>Âm lượng</span><input type="range" min="0" max="200" step="1" value="${Math.round(layer.volume * 100)}" data-layer-property="volume" data-layer-id="${escapeHtml(layer.id)}" aria-label="Âm lượng ${escapeHtml(layer.fileName)}"><output>${Math.round(layer.volume * 100)}%</output></label>` : ''}
+        ${layer.type !== 'image' ? `<label class="field"><span>Âm lượng</span><input type="range" min="0" max="200" step="1" value="${Math.round(layer.volume * 100)}" data-layer-property="volume" data-layer-id="${escapeHtml(layer.id)}" aria-label="Âm lượng ${escapeHtml(layer.fileName)}"><output>${Math.round(layer.volume * 100)}%</output></label>${renderTrackAudioTools(layer, 'scene', layer.id, Math.max(0.1, layer.end - layer.start || scene.duration))}` : ''}
       </article>`;
     }).join('');
+    renderTrackWaveforms(elements.mediaLayerList);
   }
 
   function renderProjectTimelineControls() {
@@ -2471,8 +2822,10 @@
           ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}"></label>` : ''}
           ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}">${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
         </div>
+        ${renderTrackAudioTools(clip, 'project', clip.id, Math.max(0.1, clip.end - clip.start))}
       </article>`;
     }).join('');
+    renderTrackWaveforms(elements.projectTimelineList);
   }
 
   function updateMediaLayerControl(event) {
@@ -2510,6 +2863,137 @@
       activeAudio.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.02);
     }
     renderPreviewFrame();
+    saveProject();
+  }
+
+  function getAudioTrack(scope, id) {
+    if (scope === 'music') return project?.audioSettings;
+    if (scope === 'project') return project?.timelineClips?.find((item) => item.id === id);
+    if (scope === 'source') return project?.scenes?.find((item) => item.id === id);
+    return activeScene()?.mediaLayers?.find((item) => item.id === id);
+  }
+
+  function renderAudioTrackEditors() {
+    if (activeScene()) {
+      renderMediaLayerControls(activeScene());
+      renderSourceAudioAutomation(activeScene());
+    }
+    renderProjectTimelineControls();
+  }
+
+  function renderSourceAudioAutomation(scene) {
+    const track = {
+      id: scene.id, type: 'audio', fileName: 'Âm thanh video nguồn',
+      volume: scene.sourceAudioGain,
+      fadeIn: scene.sourceAudioFadeIn || 0,
+      fadeOut: scene.sourceAudioFadeOut || 0,
+      volumeKeyframes: scene.sourceAudioVolumeKeyframes || []
+    };
+    elements.sourceAudioAutomation.innerHTML = renderTrackAudioTools(
+      track, 'source', scene.id, Math.max(0.1, Number(scene.duration) || 0.1)
+    );
+    renderTrackWaveforms(elements.sourceAudioAutomation);
+  }
+
+  function updateAudioTrackControl(event) {
+    const input = event.target.closest('[data-audio-track-field]');
+    if (!input || exportBusy) return;
+    const scope = input.dataset.audioTrackScope;
+    const track = getAudioTrack(scope, input.dataset.audioTrackId);
+    if (!track) return;
+    const duration = scope === 'music' ? totalDuration()
+      : scope === 'project'
+      ? track.end - track.start
+      : scope === 'source' ? Number(track.duration) || 0.1
+        : (track.end > 0 ? track.end : activeScene().duration) - track.start;
+    const automation = scope === 'source' ? {
+      ...track,
+      fadeIn: track.sourceAudioFadeIn || 0,
+      fadeOut: track.sourceAudioFadeOut || 0,
+      volumeKeyframes: track.sourceAudioVolumeKeyframes || []
+    } : track;
+    const field = input.dataset.audioTrackField;
+    const value = Number(input.value);
+    if (!Number.isFinite(value)) {
+      setStatus('Thông số âm thanh phải là số hợp lệ.', true);
+      if (scope === 'music') renderAudioControls();
+      else renderAudioTrackEditors();
+      return;
+    }
+    recordUndo(`audio-track:${track.id}:${field}`);
+    if (field === 'fadeIn' || field === 'fadeOut') {
+      const property = scope === 'source' ? `sourceAudio${field[0].toUpperCase()}${field.slice(1)}` : field;
+      track[property] = Math.min(30, Math.max(0, value));
+    } else {
+      const frames = audioTrackTools.normalizeTrack(automation, duration).volumeKeyframes;
+      const index = Number(input.dataset.audioTrackIndex);
+      if (!Number.isInteger(index) || !frames[index]) return;
+      if (field === 'time') frames[index].time = Math.min(duration, Math.max(0, value));
+      else if (field === 'gain') frames[index].gain = Math.min(2, Math.max(0, value / 100));
+      const normalized = audioTrackTools.normalizeTrack({ ...automation, volumeKeyframes: frames }, duration).volumeKeyframes;
+      if (scope === 'source') track.sourceAudioVolumeKeyframes = normalized;
+      else track.volumeKeyframes = normalized;
+    }
+    if (scope === 'music') {
+      project.audioSettings = audioMixer.normalizeAudioSettings(project.audioSettings, duration);
+      renderAudioControls();
+      applyPreviewMusicSettings();
+    } else {
+      renderAudioTrackEditors();
+    }
+    saveProject();
+  }
+
+  function editAudioTrackKeyframe(event) {
+    const addButton = event.target.closest('[data-audio-keyframe-add]');
+    const removeButton = event.target.closest('[data-audio-keyframe-remove]');
+    if ((!addButton && !removeButton) || exportBusy) return;
+    const button = addButton || removeButton;
+    const scope = button.dataset.audioTrackScope;
+    const track = getAudioTrack(scope, button.dataset.audioTrackId || button.dataset.audioKeyframeAdd);
+    if (!track) return;
+    const duration = scope === 'music' ? totalDuration()
+      : scope === 'project'
+      ? track.end - track.start
+      : scope === 'source' ? Number(track.duration) || 0.1
+        : (track.end > 0 ? track.end : activeScene().duration) - track.start;
+    const automation = scope === 'source' ? {
+      ...track,
+      fadeIn: track.sourceAudioFadeIn || 0,
+      fadeOut: track.sourceAudioFadeOut || 0,
+      volumeKeyframes: track.sourceAudioVolumeKeyframes || []
+    } : track;
+    const settings = audioTrackTools.normalizeTrack(automation, duration);
+    if (addButton) {
+      if (settings.volumeKeyframes.length >= audioTrackTools.MAX_KEYFRAMES) {
+        setStatus(`Mỗi track hỗ trợ tối đa ${audioTrackTools.MAX_KEYFRAMES} keyframe âm lượng.`, true);
+        return;
+      }
+      recordUndo(`audio-track:${track.id || scope}:keyframes`);
+      const projectTime = timelineStartForScene(activeSceneId) + (playing ? previewElapsed : 0);
+      const localTime = scope === 'music' ? projectTime
+        : scope === 'project'
+        ? projectTime - track.start
+        : scope === 'source' ? projectTime - timelineStartForScene(activeSceneId)
+          : projectTime - timelineStartForScene(activeSceneId) - track.start;
+      settings.volumeKeyframes.push({
+        time: Math.min(duration, Math.max(0, localTime)),
+        gain: audioTrackTools.keyframeGainAt(settings.volumeKeyframes, Math.min(duration, Math.max(0, localTime)))
+      });
+    } else {
+      recordUndo(`audio-track:${track.id || scope}:keyframes`);
+      settings.volumeKeyframes.splice(Number(removeButton.dataset.audioKeyframeRemove), 1);
+    }
+    const normalized = audioTrackTools.normalizeTrack({ ...automation, volumeKeyframes: settings.volumeKeyframes }, duration).volumeKeyframes;
+    if (scope === 'source') track.sourceAudioVolumeKeyframes = normalized;
+    else track.volumeKeyframes = normalized;
+    if (scope === 'music') {
+      project.audioSettings = audioMixer.normalizeAudioSettings(project.audioSettings, duration);
+      renderAudioControls();
+      applyPreviewMusicSettings();
+    } else {
+      renderAudioTrackEditors();
+    }
     saveProject();
   }
 
@@ -2784,6 +3268,7 @@
     scene.sourceAudioGain = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
     elements.sceneAudioGain.value = String(Math.round(scene.sourceAudioGain * 100));
     elements.sceneAudioGainOutput.textContent = `${Math.round(scene.sourceAudioGain * 100)}%`;
+    renderSourceAudioAutomation(scene);
     renderTransitionControls(scene);
     const isVideo = hasMedia && /\.(mp4|webm|mov)$/i.test(scene.fileName);
     const isImage = hasMedia && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName);
@@ -3019,6 +3504,8 @@
     });
     syncSceneSourceVideo(video, scene, elapsed);
     syncProjectTimelinePlayback(projectLayers, projectStart + elapsed, previewAudioEnabled);
+    updatePreviewAudioTrackGains(absoluteElapsed);
+    if (previewAudioEnabled) applyPreviewMusicSettings();
     if (!prepared.video && !prepared.image && !prepared.layers.length) {
       if (prepared.video || prepared.image) return;
     }
@@ -3134,7 +3621,8 @@
     const scene = {
       id: uid(), kicker: 'A MOMENT TO KEEP', title: `Khoảnh khắc\n${String(index).padStart(2, '0')}`,
       caption: 'Thêm lời nhắn của bạn tại đây.', duration: 3, fileName: '',
-      playbackSpeed: 1, mediaLayers: [],
+      playbackSpeed: 1, mediaLayers: [], sourceAudioGain: 0.8,
+      sourceAudioFadeIn: 0, sourceAudioFadeOut: 0, sourceAudioVolumeKeyframes: [],
       mediaPositionX: 50, mediaPositionY: 50, mediaScale: 1,
       transition: transitions.DEFAULT_TRANSITION,
       keyframes: sceneEffects.normalizeKeyframes(), imageMotion: 'none', motionEffect: 'none', colorFilter: 'none', brightness: 1
@@ -3820,17 +4308,22 @@
 
   function connectSourceVideoAudio(video, scene, index, audioContext, audioDestination) {
     if (!audioContext || !audioDestination || audioMixer.normalizeSceneGain(scene.sourceAudioGain) <= 0) {
-      return { warnings: [], release: null };
+      return { warnings: [], release: null, gainNode: null, analyser: null };
     }
     try {
       const source = audioContext.createMediaElementSource(video);
       const gain = audioContext.createGain();
+      const analyser = audioContext.createAnalyser();
+      analyser.fftSize = 1024;
       gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
       source.connect(gain).connect(audioDestination);
+      source.connect(analyser);
       video.muted = false;
       let released = false;
       return {
         warnings: [],
+        gainNode: gain,
+        analyser,
         release: () => {
           if (released) return;
           released = true;
@@ -3843,25 +4336,11 @@
       video.muted = true;
       return {
         warnings: [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`],
-        release: null
+        release: null,
+        gainNode: null,
+        analyser: null
       };
     }
-  }
-
-  function hasAudibleAudioSources(scene, preparedMedia = null) {
-    if (!scene) return false;
-    const sourceVideoAvailable = preparedMedia
-      ? Boolean(preparedMedia.video)
-      : Boolean(mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName));
-    if (sourceVideoAvailable && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0) return true;
-
-    const layers = preparedMedia
-      ? preparedMedia.layers.map((item) => item.layer)
-      : (scene.mediaLayers || []).filter((layer) => layerMediaUrls.has(layer.id) && !layer.mediaMissing);
-    return layers.some((layer) => {
-      const normalized = mediaLayerTools.normalize(layer);
-      return normalized.type !== 'image' && normalized.volume > 0;
-    });
   }
 
   async function prepareSceneMedia(scene, index, audioContext, audioDestination, signal) {
@@ -3902,6 +4381,8 @@
           if (audioContext && audioDestination) {
             const audio = connectSourceVideoAudio(video, scene, index, audioContext, audioDestination);
             media.releaseAudio = audio.release;
+            media.sourceAudioGainNode = audio.gainNode;
+            media.sourceAudioAnalyser = audio.analyser;
             warnings.push(...audio.warnings);
           }
           media.video = video;
@@ -4019,16 +4500,21 @@
           }
         }
         let releaseAudio = null;
+        let audioGain = null;
+        let audioAnalyser = null;
         if (audioContext && audioDestination && layer.volume > 0) {
           try {
             const source = audioContext.createMediaElementSource(element);
-            const gain = audioContext.createGain();
-            gain.gain.value = layer.volume;
-            source.connect(gain).connect(audioDestination);
+            audioGain = audioContext.createGain();
+            audioAnalyser = audioContext.createAnalyser();
+            audioAnalyser.fftSize = 1024;
+            audioGain.gain.value = layer.volume;
+            source.connect(audioGain).connect(audioDestination);
+            source.connect(audioAnalyser);
             element.muted = false;
             releaseAudio = () => {
               source.disconnect();
-              gain.disconnect();
+              audioGain.disconnect();
               element.muted = true;
             };
           } catch (error) {
@@ -4036,8 +4522,8 @@
           }
         }
         media.layers.push(layer.type === 'audio'
-          ? { layer, audio: element, releaseAudio, timelineClip }
-          : { layer, video: element, releaseAudio, timelineClip });
+        ? { layer, audio: element, releaseAudio, timelineClip, audioGain, audioAnalyser }
+        : { layer, video: element, releaseAudio, timelineClip, audioGain, audioAnalyser });
       } catch (error) {
         if (element) { element.pause(); element.removeAttribute('src'); element.load(); }
         if (signal?.aborted) {
@@ -4324,7 +4810,7 @@
     let recorderStopped = null, recorderCompletion = null, recorderVideoBitrate = 0;
     let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
     let recorderStartedAt = 0, recorderStoppedAt = 0, downloadUrl = '';
-    let masterGain = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
+    let masterGain = null, musicGainNode = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
     let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null, previousSceneFrame = null;
     const warnings = [];
     const controller = new AbortController();
@@ -4355,6 +4841,10 @@
     elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
     elements.mediaLayerInput.disabled = true;
     elements.mediaLayerList.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
+    elements.audioMixerSettings.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
+    elements.sourceAudioAutomation.querySelectorAll('input, select, button').forEach((input) => { input.disabled = true; });
+    elements.beatMarkerList.querySelectorAll('input, button').forEach((input) => { input.disabled = true; });
+    elements.addBeatMarker.disabled = true;
     elements.timelineScroll.querySelectorAll('button, input').forEach((input) => { input.disabled = true; });
     elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">◌</span> Đang xuất…'; });
     elements.exportHint.textContent = `Đang dựng ${outputFormat.toUpperCase()} ${ratio[0]}×${ratio[1]} · ${fps} FPS. Giữ trang mở và ở nền trước.`;
@@ -4390,9 +4880,9 @@
         const compressor = audioContext.createDynamicsCompressor();
         const audioSettings = audioMixer.normalizeAudioSettings(project.audioSettings);
         masterGain.gain.value = audioSettings.masterGain;
-        compressor.threshold.value = -6;
-        compressor.knee.value = 3;
-        compressor.ratio.value = 12;
+        compressor.threshold.value = -1;
+        compressor.knee.value = 0;
+        compressor.ratio.value = 20;
         compressor.attack.value = 0.003;
         compressor.release.value = 0.25;
         masterGain.connect(compressor);
@@ -4426,12 +4916,12 @@
           };
           audioElement.addEventListener('ended', musicEndedHandler);
           const source = audioContext.createMediaElementSource(audioElement);
-          const musicGain = audioContext.createGain();
+          musicGainNode = audioContext.createGain();
           musicDuckingGain = audioContext.createGain();
           musicFadeGain = audioContext.createGain();
-          musicGain.gain.value = settings.musicGain;
+          musicGainNode.gain.value = settings.musicGain * settings.loudnessGain;
           musicDuckingGain.gain.value = 1;
-          source.connect(musicGain).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
+          source.connect(musicGainNode).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
         }
         await withAbort(audioContext.resume(), controller.signal);
       }
@@ -4505,11 +4995,6 @@
         warnings.push(...prepared.warnings);
         const media = preparedMedia;
         const sceneVideo = media?.video;
-        if (musicDuckingGain && audioContext) {
-          const hasAudibleSceneAudio = hasAudibleAudioSources(scene, media);
-          const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
-          musicDuckingGain.gain.setTargetAtTime(hasAudibleSceneAudio ? 1 - ducking : 1, audioContext.currentTime, 0.05);
-        }
         const nextSceneIndex = sceneIndex + 1;
         if (nextSceneIndex < project.scenes.length && !prefetchedScenePromise) {
           prefetchedSceneIndex = nextSceneIndex;
@@ -4603,6 +5088,20 @@
               absoluteElapsed,
               false
             );
+            if (layer.audioGain && audioContext) {
+              const trackDuration = layer.timelineClip
+                ? layer.timelineClip.end - layer.timelineClip.start
+                : Math.max(0, layer.layer.end > 0 ? layer.layer.end - layer.layer.start : scene.duration - layer.layer.start);
+              const trackTime = layer.timelineClip
+                ? absoluteElapsed - layer.timelineClip.start
+                : mediaLayerTools.timelineStateAt(
+                  layer.layer, elapsedAll, scene.duration, absoluteElapsed, element.duration
+                ).elapsed;
+              const gain = active
+                ? audioTrackTools.gainAt(layer.layer, trackTime, trackDuration)
+                : 0;
+              layer.audioGain.gain.setTargetAtTime(gain, audioContext.currentTime, 0.025);
+            }
             if (!active && layer.audio) element.muted = true;
           }
           if (sceneVideo) syncSceneSourceVideo(sceneVideo, scene, elapsed);
@@ -4612,6 +5111,41 @@
             true,
             false
           );
+          if (preparedMedia.sourceAudioGainNode && audioContext) {
+            const sourceAudioTrack = {
+              volume: scene.sourceAudioGain,
+              fadeIn: scene.sourceAudioFadeIn || 0,
+              fadeOut: scene.sourceAudioFadeOut || 0,
+              volumeKeyframes: scene.sourceAudioVolumeKeyframes || []
+            };
+            preparedMedia.sourceAudioGainNode.gain.setTargetAtTime(
+              audioTrackTools.gainAt(sourceAudioTrack, elapsed, scene.duration),
+              audioContext.currentTime,
+              0.025
+            );
+          }
+          if (musicDuckingGain && audioContext) {
+            const analysers = [
+              preparedMedia.sourceAudioAnalyser && {
+                analyser: preparedMedia.sourceAudioAnalyser,
+                gain: preparedMedia.sourceAudioGainNode
+              },
+              ...(preparedMedia.layers || [])
+                .filter((layer) => layer.audioAnalyser && (layer.video || layer.audio))
+                .map((layer) => ({ analyser: layer.audioAnalyser, gain: layer.audioGain }))
+            ].filter(Boolean);
+            const levels = analysers.map((item) =>
+              readAudioRms(item.analyser) * Math.max(0, item.gain?.gain.value ?? 1));
+            const rms = levels.length
+              ? Math.sqrt(levels.reduce((sum, level) => sum + level * level, 0) / levels.length)
+              : 0;
+            const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
+            musicDuckingGain.gain.setTargetAtTime(
+              audioTrackTools.rmsDuckFactor(rms, ducking),
+              audioContext.currentTime,
+              0.08
+            );
+          }
           drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface, previousSceneFrame);
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
@@ -4620,6 +5154,17 @@
           }
           previousFrameAt = frameFinishedAt;
           const overall = elapsedAll + elapsed;
+          if (musicGainNode && audioContext && musicSettingsForExport) {
+            const keyframeGain = audioMixer.keyframeGainAt(
+              musicSettingsForExport.volumeKeyframes,
+              overall
+            );
+            musicGainNode.gain.setTargetAtTime(
+              musicSettingsForExport.musicGain * musicSettingsForExport.loudnessGain * keyframeGain,
+              audioContext.currentTime,
+              0.025
+            );
+          }
           elements.progress.style.width = `${Math.min(100, overall / totalDuration() * 100)}%`;
           elements.currentTime.textContent = formatTime(overall);
           frameDeadline += frameInterval;
@@ -4833,7 +5378,11 @@
       elements.mediaCropControls.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
       elements.mediaLayerInput.disabled = false;
       elements.mediaLayerList.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
+      elements.audioMixerSettings.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
+      elements.sourceAudioAutomation.querySelectorAll('input, select, button').forEach((input) => { input.disabled = false; });
+      elements.beatMarkerList.querySelectorAll('input, button').forEach((input) => { input.disabled = false; });
       elements.timelineScroll.querySelectorAll('button, input').forEach((input) => { input.disabled = false; });
+      updateAudioToolControls();
       toggleExport(true);
     }
   }
@@ -5367,12 +5916,20 @@
   elements.musicFadeIn.addEventListener('input', () => updateAudioSetting('fadeIn'));
   elements.musicFadeOut.addEventListener('input', () => updateAudioSetting('fadeOut'));
   elements.musicDucking.addEventListener('input', () => updateAudioSetting('ducking'));
+  elements.normalizeMusic.addEventListener('click', normalizeMusicLoudness);
+  elements.musicKeyframeAdd.addEventListener('click', editAudioTrackKeyframe);
+  elements.musicKeyframeList.addEventListener('change', updateAudioTrackControl);
+  elements.musicKeyframeList.addEventListener('click', editAudioTrackKeyframe);
   elements.musicStart.addEventListener('change', () => updateAudioSetting('musicStart'));
   elements.musicEnd.addEventListener('change', () => updateAudioSetting('musicEnd'));
   elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
   elements.mediaLayerInput.addEventListener('change', () => addMediaLayers(elements.mediaLayerInput.files));
   elements.projectTimelineInput.addEventListener('change', () => addProjectTimelineClips(elements.projectTimelineInput.files));
   elements.projectTimelineList.addEventListener('change', updateProjectTimelineClip);
+  elements.projectTimelineList.addEventListener('change', updateAudioTrackControl);
+  elements.projectTimelineList.addEventListener('click', editAudioTrackKeyframe);
+  elements.sourceAudioAutomation.addEventListener('change', updateAudioTrackControl);
+  elements.sourceAudioAutomation.addEventListener('click', editAudioTrackKeyframe);
   elements.projectTimelineList.addEventListener('click', (event) => {
     const removeButton = event.target.closest('[data-project-track-remove]');
     if (removeButton) {
@@ -5387,6 +5944,8 @@
   });
   elements.mediaLayerList.addEventListener('input', updateMediaLayerControl);
   elements.mediaLayerList.addEventListener('change', updateMediaLayerControl);
+  elements.mediaLayerList.addEventListener('change', updateAudioTrackControl);
+  elements.mediaLayerList.addEventListener('click', editAudioTrackKeyframe);
   elements.mediaLayerList.addEventListener('click', (event) => {
     const button = event.target.closest('[data-layer-remove]');
     if (button) removeMediaLayer(button.dataset.layerRemove);
@@ -5425,6 +5984,9 @@
     if (button) removeSubtitleCue(button.dataset.subtitleRemove);
   });
   elements.detectBeats.addEventListener('click', analyzeAudioBeats);
+  elements.addBeatMarker.addEventListener('click', addBeatMarkerAtPlayhead);
+  elements.beatMarkerList.addEventListener('change', updateBeatMarker);
+  elements.beatMarkerList.addEventListener('click', removeBeatMarker);
   elements.syncToBeats.addEventListener('click', syncSceneDurationsToBeats);
   elements.publishCommunityTemplate.addEventListener('click', publishCommunityTemplate);
   elements.format.addEventListener('change', setFormat);

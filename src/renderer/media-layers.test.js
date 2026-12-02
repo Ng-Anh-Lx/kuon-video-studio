@@ -11,6 +11,24 @@ test('layer values are clamped to supported ranges', () => {
   );
 });
 
+test('audio fades and volume keyframes survive layer normalization', () => {
+  const layer = mediaLayers.normalize({
+    type: 'audio', fadeIn: 40, fadeOut: -1,
+    volumeKeyframes: [{ time: 4, gain: 3 }, { time: 1, gain: 0.5 }]
+  });
+  assert.equal(layer.fadeIn, 30);
+  assert.equal(layer.fadeOut, 0);
+  assert.deepEqual(layer.volumeKeyframes, [{ time: 1, gain: 0.5 }, { time: 4, gain: 2 }]);
+});
+
+test('layer automation is relative to its active duration and collapses duplicate points', () => {
+  const layer = mediaLayers.normalize({
+    type: 'audio', start: 2, end: 5,
+    volumeKeyframes: [{ time: 6, gain: 0.2 }, { time: 3, gain: 0.4 }, { time: 6, gain: 0.8 }]
+  });
+  assert.deepEqual(layer.volumeKeyframes, [{ time: 3, gain: 0.8 }]);
+});
+
 test('layer lists are bounded and visual layers honor their active time range', () => {
   assert.equal(mediaLayers.normalizeList(new Array(10).fill({ type: 'video' })).length, mediaLayers.MAX_LAYERS);
   assert.equal(mediaLayers.isVisibleAt({ type: 'image', start: 2, end: 4 }, 1), false);

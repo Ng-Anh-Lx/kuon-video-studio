@@ -22,6 +22,14 @@
     const fallbackEnd = start + (sourceDuration || durationLimit);
     const rawEnd = finite(clip.end, fallbackEnd);
     const end = Math.min(durationLimit, Math.max(start, rawEnd));
+    const keyframes = Array.isArray(clip.volumeKeyframes)
+      ? clip.volumeKeyframes.slice(0, 16).map((frame) => ({
+        time: Math.min(Math.max(0, end - start), Math.max(0, finite(frame?.time, 0))),
+        gain: Math.min(2, Math.max(0, finite(frame?.gain, 1)))
+      })).sort((a, b) => a.time - b.time)
+      : [];
+    const volumeKeyframes = keyframes.filter((frame, index) =>
+      index === keyframes.length - 1 || frame.time !== keyframes[index + 1].time);
     return {
       id: String(clip.id || ''),
       type,
@@ -35,6 +43,9 @@
       trimEnd: Math.max(0, finite(clip.trimEnd, sourceDuration)),
       speed: Math.min(4, Math.max(0.25, finite(clip.speed, 1))),
       volume: Math.min(2, Math.max(0, finite(clip.volume, 1))),
+      fadeIn: Math.min(30, Math.max(0, end - start), Math.max(0, finite(clip.fadeIn, 0))),
+      fadeOut: Math.min(30, Math.max(0, end - start), Math.max(0, finite(clip.fadeOut, 0))),
+      volumeKeyframes,
       opacity: Math.min(1, Math.max(0, finite(clip.opacity, 0.5))),
       positionX: Math.min(100, Math.max(0, finite(clip.positionX, 50))),
       positionY: Math.min(100, Math.max(0, finite(clip.positionY, 50))),

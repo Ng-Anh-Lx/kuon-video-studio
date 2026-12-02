@@ -28,6 +28,7 @@
   <script src="src/renderer/video-trim.js" defer></script>
   <script src="src/renderer/text-layout.js" defer></script>
   <script src="src/renderer/audio-mixer.js" defer></script>
+  <script src="src/renderer/audio-track.js" defer></script>
   <script src="src/renderer/scene-effects.js" defer></script>
   <script src="src/renderer/audio-waveform.js" defer></script>
   <script src="src/renderer/media-layers.js" defer></script>
@@ -176,7 +177,7 @@
             </div>
             </section>
             <section class="inspector-tab-panel" id="inspector-panel-audio" role="tabpanel" aria-labelledby="inspector-tab-audio" data-inspector-panel="audio" hidden>
-              <div class="field scene-audio-controls" id="scene-audio-controls" hidden><div class="field-label-row"><label for="scene-audio-gain">Âm lượng video nguồn</label><output id="scene-audio-gain-output" for="scene-audio-gain">80%</output></div><input id="scene-audio-gain" type="range" min="0" max="200" step="5" value="80"><small class="hint">0% tắt tiếng · áp dụng khi xem trước và xuất.</small></div>
+              <div class="field scene-audio-controls" id="scene-audio-controls" hidden><div class="field-label-row"><label for="scene-audio-gain">Âm lượng video nguồn</label><output id="scene-audio-gain-output" for="scene-audio-gain">80%</output></div><input id="scene-audio-gain" type="range" min="0" max="200" step="5" value="80"><small class="hint">0% tắt tiếng · áp dụng khi xem trước và xuất.</small><div id="source-audio-track-automation"></div></div>
               <div class="field music-field"><div class="field-label-row"><span class="field-label">Bản phối âm thanh</span><button class="text-button compact" id="clear-audio" type="button">Gỡ nhạc</button></div><label class="music-picker" for="audio-input"><span>♫</span><span id="audio-name">Thêm tệp âm thanh</span><input id="audio-input" type="file" accept="audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label>
               <details class="audio-mixer-settings" id="audio-mixer-settings" hidden>
                 <summary>Âm lượng, fade và điểm cắt</summary>
@@ -190,7 +191,13 @@
                     <div class="field"><label for="music-end">Kết thúc tại (giây)</label><input id="music-end" type="number" min="0" step="0.1" value="0"></div>
                   </div>
                   <div class="field"><div class="field-label-row"><label for="music-ducking">Giảm nhạc khi có tiếng video</label><output id="music-ducking-output" for="music-ducking">0%</output></div><input id="music-ducking" type="range" min="0" max="100" step="5" value="0"></div>
-                  <small class="hint">Nhạc lặp trong khoảng đã chọn. Ducking giảm nhạc ở cảnh video; bộ nén hạn chế đỉnh âm khi xuất.</small>
+                  <div class="field-label-row"><span class="field-label">Keyframe âm lượng nhạc nền</span><button class="text-button compact" id="music-keyframe-add" type="button" data-audio-keyframe-add="music" data-audio-track-scope="music">Thêm tại playhead</button></div>
+                  <div id="music-keyframe-list" class="track-volume-keyframes"></div>
+                  <div class="audio-trim-fields">
+                    <label class="field" for="normalize-target">Mục tiêu loudness (LUFS)<input id="normalize-target" type="number" min="-36" max="-10" step="1" value="-14"></label>
+                    <div class="field"><span class="field-label">Chuẩn hóa âm thanh</span><button class="text-button compact" id="normalize-music" type="button">Phân tích &amp; chuẩn hóa EBU R128</button><small id="normalize-status" role="status">Phân tích cục bộ; không tải tệp lên.</small></div>
+                  </div>
+                  <small class="hint">Nhạc lặp trong khoảng đã chọn. Ducking phản hồi mức RMS âm thanh; limiter bus bảo vệ đỉnh đầu ra.</small>
                 </div>
               </details>
               <div class="waveform-panel" id="waveform-panel" hidden>
@@ -200,8 +207,9 @@
               </div>
               <div class="field beat-tools">
                 <div class="field-label-row"><span class="field-label">Đồng bộ nhịp</span><span id="beat-count">Chưa phân tích</span></div>
-                <div class="beat-actions"><button class="text-button compact" id="detect-beats" type="button" disabled>Phân tích điểm nhấn</button><button class="text-button compact" id="sync-to-beats" type="button" disabled>Căn cảnh theo nhịp</button></div>
-                <small class="hint">Phân tích năng lượng âm thanh cục bộ; không tải nhạc lên máy chủ.</small>
+                <div class="beat-actions"><button class="text-button compact" id="detect-beats" type="button" disabled>Phân tích điểm nhấn</button><button class="text-button compact" id="add-beat-marker" type="button" disabled>Thêm tại playhead</button><button class="text-button compact" id="sync-to-beats" type="button" disabled>Căn cảnh theo nhịp</button></div>
+                <div id="beat-marker-list" class="beat-marker-list" aria-label="Điểm nhấn có thể chỉnh sửa"></div>
+                <small class="hint">Phân tích RMS cục bộ; có thể thêm, sửa hoặc xóa điểm nhấn thủ công.</small>
               </div>
               <small class="hint">Bật nút ♫ dưới khung xem trước để nghe bản phối hoàn chỉnh. Âm thanh được xử lý cục bộ.</small>
             </div>
