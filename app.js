@@ -119,6 +119,8 @@
   let activePreviewVideoGain = null;
   const previewVideoAudioNodes = new WeakMap();
   let previewTransitionSurface = null;
+  let previewOutgoingFrame = null;
+  let lastRenderedPreviewSceneId = null;
   const PROJECT_KEY = 'kuon-video-project-v1';
   const LOCAL_MEDIA_DB = 'kuon-video-studio-media';
   const LOCAL_MEDIA_STORE = 'media';
@@ -1270,9 +1272,17 @@
 
   function renderAll() {
     if (!project) return;
+    if (lastRenderedPreviewSceneId && lastRenderedPreviewSceneId !== activeSceneId) {
+      try {
+        capturePreviewOutgoingFrame();
+      } catch (error) {
+        setStatus(`Không thể lưu khung hình cảnh trước cho hiệu ứng hoà tan. ${error.message}`, true);
+      }
+    }
     elements.play.disabled = false;
     renderScenes();
     renderActiveScene();
+    lastRenderedPreviewSceneId = activeSceneId;
     renderAudioControls();
     elements.format.value = project.format;
     elements.previewFrame.classList.remove('ratio-portrait', 'ratio-square', 'ratio-landscape');
@@ -1692,6 +1702,38 @@
     startPreviewRenderLoop();
   }
 
+  function clearPreviewOutgoingFrame() {
+    if (previewOutgoingFrame) {
+      previewOutgoingFrame.width = 0;
+      previewOutgoingFrame.height = 0;
+      previewOutgoingFrame = null;
+    }
+  }
+
+  function capturePreviewOutgoingFrame() {
+    const incoming = activeScene();
+    const source = elements.previewCanvas;
+    if (transitions.normalizeTransition(incoming?.transition).type !== 'cross-dissolve'
+      || !source.width || !source.height) {
+      clearPreviewOutgoingFrame();
+      return;
+    }
+    if (!previewOutgoingFrame) {
+      previewOutgoingFrame = document.createElement('canvas');
+    }
+    if (previewOutgoingFrame.width !== source.width || previewOutgoingFrame.height !== source.height) {
+      previewOutgoingFrame.width = source.width;
+      previewOutgoingFrame.height = source.height;
+    }
+    const context = previewOutgoingFrame.getContext('2d');
+    if (!context) {
+      clearPreviewOutgoingFrame();
+      throw new Error('Không khởi tạo được khung hình cảnh trước cho hiệu ứng hoà tan.');
+    }
+    context.clearRect(0, 0, source.width, source.height);
+    context.drawImage(source, 0, 0);
+  }
+
   function currentPreviewElapsed() {
     return playing
       ? previewElapsed
@@ -1722,7 +1764,20 @@
     try {
       const type = transitions.normalizeTransition(scene.transition).type;
       let surface = null;
-      if (!['none', 'cut', 'fade', 'cross-dissolve'].includes(type)) {
+      if (type === 'cross-dissolve') {
+        if (!previewTransitionSurface) {
+          const canvas = document.createElement('canvas');
+          const surfaceContext = canvas.getContext('2d');
+          if (!surfaceContext) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
+          previewTransitionSurface = { canvas, context: surfaceContext };
+        }
+        if (previewTransitionSurface.canvas.width !== width || previewTransitionSurface.canvas.height !== height) {
+          previewTransitionSurface.canvas.width = width;
+          previewTransitionSurface.canvas.height = height;
+        }
+        previewTransitionSurface.outgoingFrame = previewOutgoingFrame;
+        surface = previewTransitionSurface;
+      } else if (!['none', 'cut', 'fade'].includes(type)) {
         if (!previewTransitionSurface) {
           const canvas = document.createElement('canvas');
           const surfaceContext = canvas.getContext('2d');
@@ -1974,6 +2029,8 @@
 
   function releaseMediaUrls() {
     stopPreviewRenderLoop();
+    clearPreviewOutgoingFrame();
+    lastRenderedPreviewSceneId = null;
     ownedMediaUrls.forEach((url) => URL.revokeObjectURL(url));
     ownedMediaUrls.clear();
     mediaUrls = new Map();
@@ -2240,9 +2297,33 @@
   function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null) {
     const config = transitions.normalizeTransition(scene.transition);
     const state = transitions.evaluateTransition(config, elapsed, scene.duration, width, height);
-    if (['none', 'cut', 'fade', 'cross-dissolve'].includes(config.type)) {
+    const sceneIndex = project.scenes.indexOf(scene);
+    const nextScene = project.scenes[sceneIndex + 1];
+    if (state.phase === 'out'
+      && transitions.normalizeTransition(nextScene?.transition).type === 'cross-dissolve') {
       renderSceneContents(ctx, scene, width, height, elapsed, prepared);
-      if (['fade', 'cross-dissolve'].includes(config.type) && state.alpha < 1) {
+      return;
+    }
+    if (config.type === 'cross-dissolve') {
+      if (state.phase !== 'in') {
+        renderSceneContents(ctx, scene, width, height, elapsed, prepared);
+        return;
+      }
+      if (!transitionSurface?.context) {
+        throw new Error('Không khởi tạo được vùng dựng hiệu ứng hoà tan.');
+      }
+      transitionSurface.context.clearRect(0, 0, width, height);
+      renderSceneContents(transitionSurface.context, scene, width, height, elapsed, prepared);
+      const outgoing = transitionSurface.outgoingFrame
+        || (transitionSurface.hasOutgoingFrame ? transitionSurface.outgoingCanvas : null);
+      transitions.drawCrossDissolve(
+        ctx, outgoing, transitionSurface.canvas, width, height, state.alpha
+      );
+      return;
+    }
+    if (['none', 'cut', 'fade'].includes(config.type)) {
+      renderSceneContents(ctx, scene, width, height, elapsed, prepared);
+      if (config.type === 'fade' && state.alpha < 1) {
         ctx.fillStyle = `rgba(16,14,24,${1 - state.alpha})`;
         ctx.fillRect(0, 0, width, height);
       }
@@ -2605,6 +2686,15 @@
         const surfaceContext = surfaceCanvas.getContext('2d');
         if (!surfaceContext) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
         transitionSurface = { canvas: surfaceCanvas, context: surfaceContext };
+        if (project.scenes.some((scene) => transitions.normalizeTransition(scene.transition).type === 'cross-dissolve')) {
+          const outgoingCanvas = document.createElement('canvas');
+          outgoingCanvas.width = canvas.width;
+          outgoingCanvas.height = canvas.height;
+          const outgoingContext = outgoingCanvas.getContext('2d');
+          if (!outgoingContext) throw new Error('Không khởi tạo được khung hình cảnh trước cho hiệu ứng hoà tan.');
+          transitionSurface.outgoingCanvas = outgoingCanvas;
+          transitionSurface.outgoingContext = outgoingContext;
+        }
       }
       preparedMedia = await preflightExportContent(ctx, canvas.width, canvas.height, transitionSurface, controller.signal);
       if (project.scenes.length) {
@@ -2785,6 +2875,17 @@
             nextPerformanceUpdate = frameFinishedAt + 1000;
           }
         }
+        const nextScene = project.scenes[sceneIndex + 1];
+        if (transitionSurface?.outgoingContext) {
+          if (nextScene && transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve') {
+            drawScene(ctx, scene, canvas.width, canvas.height, scene.duration, preparedMedia, transitionSurface);
+            transitionSurface.outgoingContext.clearRect(0, 0, canvas.width, canvas.height);
+            transitionSurface.outgoingContext.drawImage(canvas, 0, 0);
+            transitionSurface.hasOutgoingFrame = true;
+          } else {
+            transitionSurface.hasOutgoingFrame = false;
+          }
+        }
         releasePreparedScene(preparedMedia);
         preparedMedia = null;
         elapsedAll += scene.duration;
@@ -2824,7 +2925,7 @@
       const averageBitrate = exportQuality.estimateAverageBitrate(blob.size, bitrateDuration);
       const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, totalDuration());
       const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
-      const fpsSummary = ` Tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS (mục tiêu ${fps} FPS).`;
+      const fpsSummary = ` FPS mục tiêu ${fps}; tốc độ vẽ Canvas ước tính ${measuredFps.toFixed(1)} FPS; FPS mã hóa WebM chưa được đo trực tiếp.`;
       const bitrateMethod = outputDuration
         ? 'đo theo metadata WebM'
         : recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
@@ -2839,7 +2940,7 @@
         ? ` Thiết bị không duy trì được tốc độ đã chọn; đã trễ ${missedFrameDeadlines} mốc khung hình. Cân nhắc giảm FPS hoặc độ phân giải.`
         : '';
       setStatus(`Đã xuất ${link.download} (${(blob.size / 1_000_000).toFixed(1)} MB) dưới dạng WebM.${bitrateSummary}${fpsSummary}${bitrateWarning}${fpsWarning}${warningText}`, warnings.length > 0 || fpsShortfall || Boolean(bitrateWarning));
-      elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps, tốc độ vẽ ${measuredFps.toFixed(1)}/${fps} FPS.`;
+      elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; mục tiêu ${fps} FPS, vẽ Canvas ${measuredFps.toFixed(1)} FPS; FPS mã hóa chưa đo trực tiếp.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
       let cleanupIssue = '';
@@ -2893,6 +2994,10 @@
       if (transitionSurface) {
         transitionSurface.canvas.width = 0;
         transitionSurface.canvas.height = 0;
+        if (transitionSurface.outgoingCanvas) {
+          transitionSurface.outgoingCanvas.width = 0;
+          transitionSurface.outgoingCanvas.height = 0;
+        }
       }
       releasePreparedScene(preparedMedia);
       if (audioContext) await audioContext.close().catch(() => {});

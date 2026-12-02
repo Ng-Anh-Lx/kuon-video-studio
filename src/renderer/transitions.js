@@ -70,8 +70,10 @@
 
     const edge = 1 - state.progress;
     const exitSign = state.phase === 'out' ? -1 : 1;
-    if (transition.type === 'fade' || transition.type === 'cross-dissolve') {
+    if (transition.type === 'fade') {
       state.alpha = 1 - (1 - state.progress) * transition.intensity;
+    } else if (transition.type === 'cross-dissolve') {
+      state.alpha = Math.pow(state.progress, 2 - transition.intensity);
     } else if (transition.type === 'zoom') {
       const startScale = transition.direction === 'in'
         ? 1 + 0.25 * transition.intensity
@@ -126,12 +128,28 @@
     return Math.min(entering, exiting);
   }
 
+  function drawCrossDissolve(context, outgoing, incoming, width, height, progress) {
+    const alpha = Math.min(1, Math.max(0, Number(progress) || 0));
+    context.clearRect(0, 0, width, height);
+    if (outgoing) {
+      context.drawImage(outgoing, 0, 0, width, height);
+    } else {
+      context.fillStyle = '#100e18';
+      context.fillRect(0, 0, width, height);
+    }
+    context.save();
+    context.globalAlpha = alpha;
+    context.drawImage(incoming, 0, 0, width, height);
+    context.restore();
+  }
+
   return Object.freeze({
     DEFAULT_TRANSITION,
     TRANSITION_DURATION,
     TYPES,
     normalizeTransition,
     evaluateTransition,
+    drawCrossDissolve,
     progress,
     frameState,
     sceneOpacity

@@ -1,8 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
 
-async function createPngFixture(page) {
-  const base64 = await page.evaluate(() => new Promise((resolve, reject) => {
+async function createPngFixture(page, color = null) {
+  const base64 = await page.evaluate((fillColor) => new Promise((resolve, reject) => {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 48;
@@ -11,10 +11,14 @@ async function createPngFixture(page) {
       reject(new Error('Canvas 2D context is unavailable'));
       return;
     }
-    const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-    gradient.addColorStop(0, '#ff4455');
-    gradient.addColorStop(1, '#3355ff');
-    context.fillStyle = gradient;
+    if (fillColor) {
+      context.fillStyle = fillColor;
+    } else {
+      const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, '#ff4455');
+      gradient.addColorStop(1, '#3355ff');
+      context.fillStyle = gradient;
+    }
     context.fillRect(0, 0, canvas.width, canvas.height);
     canvas.toBlob((blob) => {
       if (!blob) {
@@ -26,7 +30,7 @@ async function createPngFixture(page) {
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob);
     }, 'image/png');
-  }));
+  }), color);
   return Buffer.from(base64, 'base64');
 }
 
@@ -141,6 +145,43 @@ async function inspectPlayableVideo(page, bytes) {
   }, base64);
 }
 
+async function inspectVideoPixels(page, bytes, times) {
+  const base64 = bytes.toString('base64');
+  return page.evaluate(async ({ encoded, sampleTimes }) => {
+    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+    const url = URL.createObjectURL(blob);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = url;
+    document.body.append(video);
+    try {
+      await new Promise((resolve, reject) => {
+        video.addEventListener('loadedmetadata', resolve, { once: true });
+        video.addEventListener('error', () => reject(new Error('Could not decode WebM metadata')), { once: true });
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      const pixels = [];
+      for (const time of sampleTimes) {
+        await new Promise((resolve, reject) => {
+          video.addEventListener('seeked', resolve, { once: true });
+          video.addEventListener('error', () => reject(new Error('Could not seek in WebM')), { once: true });
+          video.currentTime = Math.min(time, video.duration);
+        });
+        context.drawImage(video, 0, 0);
+        pixels.push(Array.from(context.getImageData(20, Math.floor(canvas.height / 2), 1, 1).data));
+      }
+      return pixels;
+    } finally {
+      video.pause();
+      video.remove();
+      URL.revokeObjectURL(url);
+    }
+  }, { encoded: base64, sampleTimes: times });
+}
+
 test('exports a playable WebM using the browser MediaRecorder', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -154,6 +195,9 @@ test('exports a playable WebM using the browser MediaRecorder', async ({ page })
   }, null, { timeout: 45_000 });
   const status = await page.locator('#status-message').innerText();
   expect(status).toContain('Đã xuất');
+  expect(status).toContain('FPS mục tiêu');
+  expect(status).toContain('tốc độ vẽ Canvas');
+  expect(status).toContain('FPS mã hóa WebM chưa được đo trực tiếp');
   const download = await downloadPromise;
   const outputPath = await download.path();
   expect(outputPath).toBeTruthy();
@@ -166,6 +210,50 @@ test('exports a playable WebM using the browser MediaRecorder', async ({ page })
   expect(playback.width).toBe(720);
   expect(playback.height).toBe(1280);
   expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('cross-dissolve blends both scenes in preview and the exported WebM', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.locator('#media-input').setInputFiles({
+    name: 'red-scene.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#ff0000')
+  });
+  await page.locator('#add-scene').click();
+  await page.locator('#scene-transition-type').selectOption('cross-dissolve');
+  await page.locator('#media-input').setInputFiles({
+    name: 'blue-scene.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#0000ff')
+  });
+  await page.locator('#scene-list [data-scene]').first().click();
+  await expect.poll(() => page.locator('#media-layer img').evaluate((image) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await page.waitForTimeout(450);
+  await page.locator('#scene-list [data-scene]').last().click();
+  await page.waitForTimeout(175);
+  const previewPixel = await page.locator('#preview-canvas').evaluate((canvas) => {
+    return Array.from(canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data);
+  });
+  expect(previewPixel[0]).toBeGreaterThan(60);
+  expect(previewPixel[2]).toBeGreaterThan(60);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
+  }, null, { timeout: 60_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const download = await downloadPromise;
+  const output = await fs.readFile(await download.path());
+  const [outgoing, midpoint, incoming] = await inspectVideoPixels(page, output, [1.5, 3.175, 4.5]);
+  expect(outgoing[0]).toBeGreaterThan(outgoing[2] * 1.5);
+  expect(incoming[2]).toBeGreaterThan(incoming[0] * 1.5);
+  expect(midpoint[0]).toBeGreaterThan(40);
+  expect(midpoint[2]).toBeGreaterThan(20);
   expect(pageErrors).toEqual([]);
 });
 

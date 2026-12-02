@@ -10,6 +10,41 @@ test('fade transitions use the selected easing at both scene edges', () => {
   assert.equal(transitions.evaluateTransition(config, 3, 3).alpha, 0);
 });
 
+test('cross-dissolve draws the outgoing frame beneath the incoming frame opacity', () => {
+  const outgoing = {};
+  const incoming = {};
+  const draws = [];
+  const context = {
+    globalAlpha: 1,
+    save() {
+      this.savedAlpha = this.globalAlpha;
+    },
+    restore() {
+      this.globalAlpha = this.savedAlpha;
+    },
+    clearRect() {},
+    fillRect() {},
+    drawImage(image) {
+      draws.push({ image, alpha: this.globalAlpha });
+    }
+  };
+
+  transitions.drawCrossDissolve(context, outgoing, incoming, 100, 100, 0.25);
+
+  assert.deepEqual(draws, [
+    { image: outgoing, alpha: 1 },
+    { image: incoming, alpha: 0.25 }
+  ]);
+  assert.equal(context.globalAlpha, 1);
+});
+
+test('cross-dissolve intensity adjusts blend pacing without changing its endpoints', () => {
+  const config = { type: 'cross-dissolve', duration: 0.5, easing: 'linear', intensity: 0.5 };
+  assert.equal(transitions.evaluateTransition(config, 0, 3).alpha, 0);
+  assert.ok(Math.abs(transitions.evaluateTransition(config, 0.25, 3).alpha - Math.pow(0.5, 1.5)) < 1e-9);
+  assert.equal(transitions.evaluateTransition(config, 0.5, 3).alpha, 1);
+});
+
 test('zoom, slide, blur and whip settle to a neutral frame between edges', () => {
   for (const type of ['zoom', 'slide', 'blur', 'whip']) {
     const state = transitions.evaluateTransition({ type, duration: 0.3 }, 1.5, 3, 720, 1280);
