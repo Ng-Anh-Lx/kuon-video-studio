@@ -2325,6 +2325,7 @@
       const label = layer.type === 'audio' ? 'Âm thanh' : layer.type === 'image' ? 'Ảnh' : 'Video';
       return `<article class="media-layer-item" data-media-layer="${escapeHtml(layer.id)}">
         <header><strong>${escapeHtml(layer.fileName || 'Lớp media')}</strong><span>${label}</span><button class="text-button compact media-layer-remove" type="button" data-layer-remove="${escapeHtml(layer.id)}" aria-label="Xóa lớp ${escapeHtml(layer.fileName || '')}">Xóa</button></header>
+        <div class="audio-trim-fields"><label class="field"><span>Bắt đầu (giây)</span><input type="number" min="0" max="${scene.duration}" step="0.1" value="${layer.start}" data-layer-property="start" data-layer-id="${escapeHtml(layer.id)}"></label><label class="field"><span>Kết thúc (giây)</span><input type="number" min="0" max="${scene.duration}" step="0.1" value="${layer.end || scene.duration}" data-layer-property="end" data-layer-id="${escapeHtml(layer.id)}"></label></div>
         ${layer.type !== 'audio' ? `<label class="field"><span>Độ mờ lớp</span><input type="range" min="0" max="100" step="1" value="${Math.round(layer.opacity * 100)}" data-layer-property="opacity" data-layer-id="${escapeHtml(layer.id)}" aria-label="Độ mờ ${escapeHtml(layer.fileName)}"><output>${Math.round(layer.opacity * 100)}%</output></label>` : ''}
         ${layer.type === 'video' ? `<label class="field"><span>Tốc độ clip</span><select data-layer-property="speed" data-layer-id="${escapeHtml(layer.id)}" aria-label="Tốc độ ${escapeHtml(layer.fileName)}">${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${layer.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
         ${layer.type !== 'image' ? `<label class="field"><span>Âm lượng</span><input type="range" min="0" max="200" step="1" value="${Math.round(layer.volume * 100)}" data-layer-property="volume" data-layer-id="${escapeHtml(layer.id)}" aria-label="Âm lượng ${escapeHtml(layer.fileName)}"><output>${Math.round(layer.volume * 100)}%</output></label>` : ''}
@@ -2341,7 +2342,21 @@
     const property = input.dataset.layerProperty;
     const value = Number(input.value);
     recordUndo(`layer:${layer.id}:${property}`);
-    layer[property] = property === 'volume' || property === 'opacity' ? value / 100 : value;
+    if (property === 'start' || property === 'end') {
+      const normalized = mediaLayerTools.normalize({
+        ...layer,
+        [property]: value
+      });
+      layer[property] = normalized[property];
+      if (property === 'start' && layer.end > 0 && layer.start >= layer.end) {
+        layer.end = Math.min(scene.duration, layer.start + 0.1);
+      }
+      if (property === 'end' && layer.start > 0 && layer.end <= layer.start) {
+        layer.start = Math.max(0, layer.end - 0.1);
+      }
+    } else {
+      layer[property] = property === 'volume' || property === 'opacity' ? value / 100 : value;
+    }
     const output = input.parentElement.querySelector('output');
     if (output) output.textContent = `${Math.round(value)}${property === 'speed' ? '×' : '%'}`;
     const element = previewLayerElements.get(layer.id);

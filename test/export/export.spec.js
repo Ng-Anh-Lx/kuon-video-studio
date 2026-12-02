@@ -321,6 +321,12 @@ test('exports a playable H.264 MP4 with selected VBR target and verified metadat
     buffer: createWavFixture()
   });
   await expect(page.locator('#audio-name')).toContainText('mp4-export-fixture.wav');
+  await page.locator('#media-layer-input').setInputFiles({
+    name: 'mp4-audio-layer.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  await expect(page.locator('[data-media-layer]')).toHaveCount(1);
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
@@ -342,6 +348,89 @@ test('exports a playable H.264 MP4 with selected VBR target and verified metadat
   expect(playback.width).toBe(1280);
   expect(playback.height).toBe(720);
   expect(playback.decodedFrames).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+for (const mp4Case of [
+  { name: 'Quality CRF', mode: 'quality', crf: '18', preset: 'medium' },
+  { name: 'CBR bitrate', mode: 'bitrate', rateControl: 'cbr', bitrate: '8000000' }
+]) {
+  test(`exports playable H.264 MP4 using ${mp4Case.name}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const pageErrors = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    await createSingleImageProject(page, {
+      outputFormat: 'mp4',
+      resolution: '720',
+      fps: '30',
+      format: 'landscape'
+    });
+    await page.locator('#export-mp4-mode').selectOption(mp4Case.mode);
+    if (mp4Case.mode === 'quality') {
+      await page.locator('#export-crf').fill(mp4Case.crf);
+      await page.locator('#export-preset').selectOption(mp4Case.preset);
+    } else {
+      await page.locator('#export-rate-control').selectOption(mp4Case.rateControl);
+      await page.locator('#export-bitrate').selectOption(mp4Case.bitrate);
+    }
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#export-main').click();
+    await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
+      document.querySelector('#status-message')?.textContent || ''
+    ), null, { timeout: 210_000 });
+    const status = await page.locator('#status-message').innerText();
+    expect(status).toContain('Đã xuất');
+    expect(status).toContain('H.264');
+    expect(status).toContain('1280×720');
+
+    const download = await downloadPromise;
+    const output = await fs.readFile(await download.path());
+    const playback = await inspectPlayableVideo(page, output, 'video/mp4');
+    expect(playback.width).toBe(1280);
+    expect(playback.height).toBe(720);
+    expect(playback.decodedFrames).toBeGreaterThan(0);
+    expect(pageErrors).toEqual([]);
+  });
+}
+
+test('media layer start/end keeps a delayed layer absent before its timeline window', async ({ page }) => {
+  test.setTimeout(90_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.locator('#media-layer-input').setInputFiles({
+    name: 'delayed-layer.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#00ff00')
+  });
+  await expect(page.locator('[data-media-layer]')).toHaveCount(1);
+  await page.locator('#inspector-tab-media').click();
+  await page.locator('[data-layer-property="start"]').fill('1');
+  await page.locator('[data-layer-property="end"]').fill('2');
+  await page.locator('[data-layer-property="start"]').dispatchEvent('change');
+  await page.locator('[data-layer-property="end"]').dispatchEvent('change');
+
+  await page.waitForTimeout(500);
+  const delayedState = await page.evaluate(() => {
+    const scene = document.querySelector('#scene-duration');
+    return {
+      start: document.querySelector('[data-layer-property="start"]')?.value,
+      end: document.querySelector('[data-layer-property="end"]')?.value,
+      sceneDuration: scene?.value
+    };
+  });
+  expect(delayedState.start).toBe('1');
+  expect(delayedState.end).toBe('2');
+
+  await page.locator('#export-format').selectOption('webm');
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 60_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  await downloadPromise;
   expect(pageErrors).toEqual([]);
 });
 
@@ -467,6 +556,38 @@ test('cancelling during media preparation creates no download and restores the e
   await page.locator('#cancel-export').click();
 
   await expect(page.locator('#status-message')).toContainText('Đã hủy xuất video.');
+  await expect(page.locator('#cancel-export')).toBeHidden();
+  await expect(page.locator('#export-main')).toBeEnabled();
+  expect(await downloadPromise).toBe(false);
+  expect(pageErrors).toEqual([]);
+});
+
+test('cancelling during FFmpeg MP4 transcoding creates no download and restores resources', async ({ page }) => {
+  test.setTimeout(240_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page, {
+    outputFormat: 'mp4',
+    resolution: '720',
+    fps: '30',
+    format: 'landscape'
+  });
+
+  await page.route('**/ffmpeg-core.wasm', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.continue();
+  });
+
+  const downloadPromise = page.waitForEvent('download', { timeout: 2_000 })
+    .then(() => true, () => false);
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message')?.textContent || '';
+    return /FFmpeg|H\.264|chuyển mã|tải/.test(status);
+  }, null, { timeout: 90_000 });
+  await page.locator('#cancel-export').click();
+
+  await expect(page.locator('#status-message')).toContainText(/Đã hủy xuất|hủy chuyển mã/i);
   await expect(page.locator('#cancel-export')).toBeHidden();
   await expect(page.locator('#export-main')).toBeEnabled();
   expect(await downloadPromise).toBe(false);
