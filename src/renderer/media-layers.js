@@ -38,10 +38,70 @@
     return layers.slice(0, MAX_LAYERS).map(normalize);
   }
 
+  function buildTimelineLanes(scenes) {
+    const lanes = { visual: [], audio: [] };
+    let sceneStart = 0;
+    (Array.isArray(scenes) ? scenes : []).forEach((scene, sceneIndex) => {
+      const duration = Math.max(0, Number(scene.duration) || 0);
+      let visualRow = 0;
+      let audioRow = 1;
+      const sourceGain = Number(scene.sourceAudioGain);
+      if (/\.(mp4|webm|mov)$/i.test(String(scene.fileName || '')) &&
+        (Number.isFinite(sourceGain) ? sourceGain : 0.8) > 0) {
+        lanes.audio[0] ||= [];
+        lanes.audio[0].push({
+          sceneId: String(scene.id || ''),
+          sceneIndex,
+          layerId: `source-audio:${scene.id || sceneIndex}`,
+          type: 'source-video',
+          fileName: scene.fileName,
+          start: sceneStart,
+          end: sceneStart + duration
+        });
+      }
+      normalizeList(scene.mediaLayers).forEach((layer) => {
+        if (layer.type !== 'audio') {
+          const row = visualRow++;
+          const localStart = Math.min(duration, layer.start);
+          const localEnd = Math.min(duration, layer.end || duration);
+          lanes.visual[row] ||= [];
+          if (localEnd > localStart) {
+            lanes.visual[row].push({
+              sceneId: String(scene.id || ''),
+              sceneIndex,
+              layerId: layer.id,
+              type: layer.type,
+              fileName: layer.fileName,
+              start: sceneStart + localStart,
+              end: sceneStart + localEnd
+            });
+          }
+        }
+        if ((layer.type === 'audio' || layer.type === 'video') && layer.volume > 0) {
+          lanes.audio[audioRow] ||= [];
+          lanes.audio[audioRow].push({
+            sceneId: String(scene.id || ''),
+            sceneIndex,
+            layerId: layer.id,
+            type: layer.type,
+            fileName: layer.fileName,
+            start: sceneStart,
+            end: sceneStart + duration
+          });
+          audioRow++;
+        }
+      });
+      sceneStart += duration;
+    });
+    lanes.visual = lanes.visual.filter((row) => row?.length);
+    lanes.audio = lanes.audio.filter((row) => row?.length);
+    return lanes;
+  }
+
   function isVisibleAt(layer, elapsed) {
     const item = normalize(layer);
     return item.type !== 'audio' && elapsed >= item.start && (!item.end || elapsed < item.end);
   }
 
-  return Object.freeze({ MAX_LAYERS, normalize, normalizeList, isVisibleAt });
+  return Object.freeze({ MAX_LAYERS, normalize, normalizeList, buildTimelineLanes, isVisibleAt });
 }));
