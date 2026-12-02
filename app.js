@@ -2665,6 +2665,33 @@
     return true;
   }
 
+  async function syncSceneSourceVideoForExport(video, scene, elapsed, signal) {
+    if (!(video instanceof HTMLVideoElement) || !video.duration) return false;
+    if (video.seeking) {
+      await waitForMediaEvent(
+        video, 'seeked', 10_000, 'Thời gian chờ đồng bộ video nguồn đã hết.', signal, () => {}
+      );
+    }
+    const target = timelineScheduler.sceneSourceTimeAt(scene, elapsed, video.duration);
+    if (Math.abs(video.currentTime - target) > 0.25) {
+      await waitForMediaEvent(
+        video,
+        'seeked',
+        10_000,
+        'Thời gian chờ tua video nguồn theo timeline đã hết.',
+        signal,
+        () => { video.currentTime = target; }
+      );
+    }
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await waitForMediaEvent(
+        video, 'loadeddata', 10_000, 'Video nguồn chưa giải mã được khung hình.', signal, () => {}
+      );
+    }
+    if (video.paused) await withAbort(video.play(), signal);
+    return true;
+  }
+
   function renderVideoTrimControls(scene, isVideo) {
     elements.videoTrimControls.hidden = !isVideo;
     const trim = videoTrim.normalize(scene);
@@ -4144,7 +4171,7 @@
     const source = prepared?.video || prepared?.image;
     if (source) {
       if (prepared?.video && prepared.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-        throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": video nguồn không giải mã được khung hình.`);
+        throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": video nguồn không giải mã được khung hình (readyState=${prepared.video.readyState}, seeking=${prepared.video.seeking}, time=${prepared.video.currentTime.toFixed(2)}).`);
       }
       const isImage = Boolean(prepared?.image && !prepared?.video);
       const transform = sceneEffects.mediaTransform(scene, effectElapsed, scene.duration, isImage);
@@ -4575,11 +4602,21 @@
           if (preparedMedia?.video) {
             await withAbort(preparedMedia.video.play(), signal);
             if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+              await waitForMediaEvent(
+                preparedMedia.video,
+                'loadeddata',
+                10_000,
+                'Thời gian chờ giải mã khung hình đầu tiên của video đã hết.',
+                signal,
+                () => {}
+              );
+            }
+            if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
               throw new Error('Video không giải mã được khung hình đầu tiên.');
             }
-            preparedMedia.video.pause();
           }
           drawScene(ctx, scene, width, height, 0, preparedMedia, transitionSurface);
+          if (preparedMedia?.video) preparedMedia.video.pause();
           if (index === 0) {
             firstSceneMedia = preparedMedia;
             preparedMedia = null;
@@ -4926,6 +4963,15 @@
         await withAbort(audioContext.resume(), controller.signal);
       }
       if (audioContext && masterGain) {
+        if (preparedMedia?.video && !preparedMedia.sourceAudioGainNode) {
+          const sourceAudio = connectSourceVideoAudio(
+            preparedMedia.video, project.scenes[0], 0, audioContext, masterGain
+          );
+          preparedMedia.releaseAudio = sourceAudio.release;
+          preparedMedia.sourceAudioGainNode = sourceAudio.gainNode;
+          preparedMedia.sourceAudioAnalyser = sourceAudio.analyser;
+          warnings.push(...sourceAudio.warnings);
+        }
         for (const layer of preparedMedia?.layers || []) {
           const element = layer.video || layer.audio;
           if (!element || layer.releaseAudio || layer.layer.volume <= 0) continue;
@@ -5037,7 +5083,25 @@
         }
         if (sceneVideo) {
           const trim = videoTrim.normalize(scene, sceneVideo.duration);
-          sceneVideo.currentTime = trim?.start || 0;
+          const sceneStartTime = trim?.start || 0;
+          if (sceneVideo.seeking) {
+            await Promise.race([
+              waitForMediaEvent(
+                sceneVideo, 'seeked', 10_000, 'Thời gian chờ tua video đến điểm bắt đầu đã hết.',
+                controller.signal, () => {}
+              ),
+              recorderCompletion
+            ]);
+          }
+          if (Math.abs(sceneVideo.currentTime - sceneStartTime) > 0.01) {
+            await Promise.race([
+              waitForMediaEvent(
+                sceneVideo, 'seeked', 10_000, 'Thời gian chờ tua video đến điểm bắt đầu đã hết.',
+                controller.signal, () => { sceneVideo.currentTime = sceneStartTime; }
+              ),
+              recorderCompletion
+            ]);
+          }
           try {
             await Promise.race([withAbort(sceneVideo.play(), controller.signal), recorderCompletion]);
           } catch (error) {
@@ -5104,7 +5168,9 @@
             }
             if (!active && layer.audio) element.muted = true;
           }
-          if (sceneVideo) syncSceneSourceVideo(sceneVideo, scene, elapsed);
+          if (sceneVideo) {
+            await syncSceneSourceVideoForExport(sceneVideo, scene, elapsed, controller.signal);
+          }
           syncProjectTimelinePlayback(
             (preparedMedia.layers || []).filter((layer) => layer.timelineClip),
             elapsedAll + elapsed,
