@@ -7,8 +7,6 @@
   if (!exportQuality) throw new Error('Không tải được mô-đun theo dõi chất lượng xuất.');
   const mediaCrop = window.VideoStudioMediaCrop;
   if (!mediaCrop) throw new Error('Không tải được mô-đun căn chỉnh media.');
-  const transitions = window.VideoStudioTransitions;
-  if (!transitions) throw new Error('Không tải được mô-đun chuyển cảnh.');
   const videoTrim = window.VideoStudioVideoTrim;
   if (!videoTrim) throw new Error('Không tải được mô-đun cắt video.');
   const textLayout = window.VideoStudioTextLayout;
@@ -35,8 +33,14 @@
     undo: $('#undo-action'), redo: $('#redo-action'), duplicateScene: $('#duplicate-scene'),
     title: $('#scene-title'), caption: $('#scene-caption'), duration: $('#scene-duration'),
     durationOutput: $('#duration-output'), durationTotal: $('#duration-total'),
-    transition: $('#scene-transition'),
+    transitionType: $('#scene-transition-type'), transitionDirection: $('#scene-transition-direction'),
+    transitionDirectionField: $('#transition-direction-field'), transitionDuration: $('#scene-transition-duration'),
+    transitionDurationOutput: $('#scene-transition-duration-output'), transitionEasing: $('#scene-transition-easing'),
+    transitionIntensity: $('#scene-transition-intensity'), transitionIntensityOutput: $('#scene-transition-intensity-output'),
+    sceneAudioControls: $('#scene-audio-controls'), sceneAudioGain: $('#scene-audio-gain'),
+    sceneAudioGainOutput: $('#scene-audio-gain-output'),
     previewFrame: $('#preview-frame'), previewArt: $('#preview-art'), previewCanvas: $('#preview-canvas'), mediaLayer: $('#media-layer'),
+    videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'), videoTrimEnd: $('#video-trim-end'),
     previewTitle: $('#preview-title'), previewCaption: $('#preview-caption'),
     previewKicker: $('#preview-kicker'), previewLabel: $('#preview-scene-label'),
     previewCounter: $('#preview-counter'), format: $('#format-select'),
@@ -273,6 +277,25 @@
     elements.exportQualityWarning.textContent =
       `${sources.join(', ')} thấp hơn đầu ra ${outputWidth}×${outputHeight}, hình có thể kém nét. ${recommendation}`;
     elements.exportQualityWarning.hidden = false;
+  }
+  function updateExportEstimate() {
+    if (!project || exportBusy) return;
+    const bitrate = Number(elements.exportBitrate.value);
+    const fps = Number(elements.exportFps.value);
+    const resolution = Number(elements.exportResolution.value) === 1080 ? 1080 : 720;
+    const [width, height] = outputDimensions(project.format, resolution);
+    const duration = totalDuration();
+    const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, duration);
+    const estimateMb = estimatedBytes / 1_000_000;
+    const warnings = [];
+    if (exportQuality.isHighExportLoad(width, height, fps, bitrate)) {
+      warnings.push('Cấu hình này khá nặng; giảm độ phân giải, FPS hoặc bitrate nếu máy bị chậm.');
+    }
+    if (exportQuality.shouldWarnAboutOutputMemory(estimatedBytes)) {
+      warnings.push('Tệp dự kiến lớn; trình duyệt giữ các phần video trong bộ nhớ cho tới khi xuất xong.');
+    }
+    elements.exportHint.textContent =
+      `Ước tính phần video khoảng ${estimateMb.toFixed(1)} MB cho ${duration.toFixed(1)} giây (chưa gồm âm thanh/container). ${warnings.join(' ')}`.trim();
   }
   const setStatus = (message, error = false) => {
     elements.status.textContent = message;
@@ -631,6 +654,7 @@
       subtitles: Array.isArray(record.subtitles) ? record.subtitles : [],
       audio_path: record.audio_path || null,
       audio_size_bytes: Number(record.audio_size_bytes) || 0,
+      audio_settings: audioMixer.normalizeAudioSettings(record.audio_settings),
       music_volume: normalizeVolume(record.music_volume, DEFAULT_MUSIC_VOLUME),
       video_volume: normalizeVolume(record.video_volume, DEFAULT_VIDEO_VOLUME)
     };
@@ -753,6 +777,8 @@
           fileName: scene.fileName || '', mediaPath: scene.mediaPath || '', mediaSizeBytes: Number(scene.mediaSizeBytes) || 0,
           mediaWidth: Number(scene.mediaWidth) || 0, mediaHeight: Number(scene.mediaHeight) || 0,
           mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+          transition: transitions.normalizeTransition(scene.transition),
+          sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
           videoDuration: Number(scene.videoDuration) || 0,
           trimStart: Number(scene.trimStart) || 0,
           trimEnd: Number(scene.trimEnd) || 0,
@@ -791,23 +817,29 @@
         scenes,
         audio_path: project.audioPath || null,
         audio_size_bytes: Number(project.audioSizeBytes) || 0,
+        audio_settings: audioMixer.normalizeAudioSettings(project.audioSettings),
         music_volume: normalizeVolume(project.musicVolume, DEFAULT_MUSIC_VOLUME),
         video_volume: normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME),
         subtitles: subtitleTools.normalizeList(project.subtitles)
       };
       const { error } = await cloudClient.from('projects').upsert(record);
       let snapshotSaved = true;
+      let audioSettingsSaved = true;
       let saveError = error;
       if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles/i.test(error.message || '')) {
         const compatibleRecord = { ...record };
         delete compatibleRecord.template_snapshot;
         delete compatibleRecord.audio_size_bytes;
+        delete compatibleRecord.audio_settings;
         delete compatibleRecord.music_volume;
         delete compatibleRecord.video_volume;
         delete compatibleRecord.subtitles;
         const retry = await cloudClient.from('projects').upsert(compatibleRecord);
         saveError = retry.error;
-        if (!saveError) snapshotSaved = false;
+        if (!saveError) {
+          snapshotSaved = false;
+          audioSettingsSaved = false;
+        }
       }
       if (saveError) {
         if (uploaded.length) {
@@ -873,7 +905,9 @@
       }
       elements.saveLabel.textContent = 'Đã lưu dự án trực tuyến';
       elements.saveCloud.textContent = 'Đã lưu';
-      const saveMessage = snapshotSaved ? 'Dự án đã được lưu trên tài khoản.' : 'Dự án đã lưu. Chạy supabase/projects.sql để lưu bản phối âm thanh cùng các tính năng dữ liệu mới.';
+      const saveMessage = snapshotSaved
+        ? 'Dự án đã được lưu trên tài khoản.'
+        : `Dự án đã lưu.${audioSettingsSaved ? ' Chạy supabase/projects.sql để lưu kèm khuôn và giới hạn dung lượng.' : ' Cài đặt mixer chưa được đồng bộ; hãy chạy lại supabase/projects.sql.'}`;
       setStatus(revisionWarning ? `${saveMessage} ${revisionWarning}` : saveMessage, Boolean(revisionWarning));
       await loadCloudProjects();
       setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
@@ -1054,6 +1088,12 @@
       name: data.name,
       templateSnapshot: data.template_snapshot || null,
       format: data.format,
+      scenes: Array.isArray(data.scenes) ? data.scenes : [],
+      audioSettings: data.audio_settings || {
+        musicGain: normalizeVolume(data.music_volume, DEFAULT_MUSIC_VOLUME)
+      },
+      audioPath: data.audio_path || '',
+      audioSizeBytes: Number(data.audio_size_bytes) || 0,
       musicVolume: normalizeVolume(data.music_volume, DEFAULT_MUSIC_VOLUME),
       videoVolume: normalizeVolume(data.video_volume, DEFAULT_VIDEO_VOLUME),
       subtitles: Array.isArray(data.subtitles) ? data.subtitles : [],
@@ -1117,6 +1157,7 @@
       name: project.name,
       templateSnapshot: templateSnapshot(project.templateSnapshot),
       format: project.format,
+      audioSettings: audioMixer.normalizeAudioSettings(project.audioSettings),
       audioFileName: audioFile?.name || '',
       audioSizeBytes: audioFile?.size || project.audioSizeBytes || 0,
       musicVolume: normalizeVolume(project.musicVolume, DEFAULT_MUSIC_VOLUME),
@@ -1133,6 +1174,8 @@
           fileName: scene.fileName || '', mediaSizeBytes: Number(scene.mediaSizeBytes) || 0,
           mediaWidth: Number(scene.mediaWidth) || 0, mediaHeight: Number(scene.mediaHeight) || 0,
           mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+          transition: transitions.normalizeTransition(scene.transition),
+          sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
           videoDuration: Number(scene.videoDuration) || 0,
           trimStart: Number(scene.trimStart) || 0,
           trimEnd: Number(scene.trimEnd) || 0,
@@ -1244,6 +1287,10 @@
           localAudioSaved = true;
           localAudioKey = audioKey;
           project.audioSizeBytes = file.size;
+          project.audioSettings = audioMixer.normalizeAudioSettings({
+            ...project.audioSettings,
+            musicDuration: audioMetadata.duration
+          }, audioMetadata.duration);
           disconnectPreviewMusic();
           previewAudio?.pause();
           audioUrl = URL.createObjectURL(file);
@@ -1362,6 +1409,8 @@
       const crop = mediaCrop.normalizeCropSettings(scene);
       project.scenes.push({
         ...scene, mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+        transition: transitions.normalizeTransition(scene.transition),
+        sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
         videoDuration: Number(scene.videoDuration) || 0,
         trimStart: Number(scene.trimStart) || 0, trimEnd: Number(scene.trimEnd) || 0,
         playbackSpeed: Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1)),
@@ -1435,6 +1484,7 @@
     elements.totalTime.textContent = formatTime(total);
     elements.sceneCount.textContent = String(project.scenes.length);
     updateOutputQualityWarning();
+    updateExportEstimate();
     const savedLocally = saveProject();
     elements.previewCounter.textContent = `${String(project.scenes.findIndex((scene) => scene.id === activeSceneId) + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
     updateHistoryButtons();
@@ -1760,7 +1810,6 @@
     elements.sceneList.onclick = (event) => {
       const button = event.target.closest('[data-scene]');
       if (!button || exportBusy) return;
-      previewTransitionPreviousFrame = null;
       activeSceneId = button.dataset.scene;
       renderAll();
     };
@@ -1799,6 +1848,161 @@
     if (elements.mediaLayer.firstElementChild) {
       elements.mediaLayer.firstElementChild.style.objectPosition = `${crop.x}% ${crop.y}%`;
     }
+  }
+
+  function renderTransitionControls(scene) {
+    const config = transitions.normalizeTransition(scene.transition);
+    elements.transitionType.value = config.type;
+    const directions = config.type === 'zoom'
+      ? [['in', 'Thu phóng vào'], ['out', 'Thu phóng ra']]
+      : ['slide', 'whip', 'glitch'].includes(config.type)
+        ? [['left', 'Từ trái'], ['right', 'Từ phải'], ['up', 'Từ trên'], ['down', 'Từ dưới']]
+        : [];
+    elements.transitionDirectionField.hidden = !directions.length;
+    elements.transitionDirection.replaceChildren(...directions.map(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      return option;
+    }));
+    if (directions.length) elements.transitionDirection.value = config.direction;
+    elements.transitionDuration.value = String(Math.round(config.duration * 1000));
+    elements.transitionDurationOutput.textContent = `${Math.round(config.duration * 1000)} ms`;
+    elements.transitionEasing.value = config.easing;
+    elements.transitionIntensity.value = String(Math.round(config.intensity * 100));
+    elements.transitionIntensityOutput.textContent = `${Math.round(config.intensity * 100)}%`;
+  }
+
+  function renderAudioControls() {
+    if (!project) return;
+    project.audioSettings = audioMixer.normalizeAudioSettings(project.audioSettings);
+    const settings = project.audioSettings;
+    elements.audioMixerSettings.hidden = !audioUrl;
+    elements.musicGain.value = String(Math.round(settings.musicGain * 100));
+    elements.musicGainOutput.textContent = `${Math.round(settings.musicGain * 100)}%`;
+    elements.masterGain.value = String(Math.round(settings.masterGain * 100));
+    elements.masterGainOutput.textContent = `${Math.round(settings.masterGain * 100)}%`;
+    elements.musicFadeIn.value = String(Math.round(settings.fadeIn * 1000));
+    elements.musicFadeInOutput.textContent = `${settings.fadeIn.toFixed(1)} giây`;
+    elements.musicFadeOut.value = String(Math.round(settings.fadeOut * 1000));
+    elements.musicFadeOutOutput.textContent = `${settings.fadeOut.toFixed(1)} giây`;
+    elements.musicDucking.value = String(Math.round(settings.ducking * 100));
+    elements.musicDuckingOutput.textContent = `${Math.round(settings.ducking * 100)}%`;
+    const duration = settings.musicDuration || Number(previewAudio?.duration) || 0;
+    elements.musicStart.max = String(duration);
+    elements.musicEnd.max = String(duration);
+    elements.musicStart.value = settings.musicStart.toFixed(1);
+    elements.musicEnd.value = settings.musicEnd.toFixed(1);
+  }
+
+  function applyPreviewMusicSettings() {
+    if (!previewAudio || !project) return;
+    const settings = audioMixer.normalizeAudioSettings(project.audioSettings, Number(previewAudio.duration));
+    const end = settings.musicEnd || settings.musicDuration || Number(previewAudio.duration);
+    const segmentDuration = Math.max(0, end - settings.musicStart);
+    const position = Math.max(0, previewAudio.currentTime - settings.musicStart);
+    const scene = activeScene();
+    const isVideoScene = Boolean(scene && mediaUrls.has(scene.id) && !scene.mediaMissing &&
+      /\.(mp4|webm|mov)$/i.test(scene.fileName));
+    const duckFactor = isVideoScene ? 1 - settings.ducking : 1;
+    const gain = audioMixer.musicEnvelope(settings, position, segmentDuration, duckFactor);
+    if (previewMusicGain) previewMusicGain.gain.value = Math.max(0, gain);
+    else previewAudio.volume = Math.min(1, Math.max(0, gain));
+  }
+
+  function attachMusicPreview(audio) {
+    audio.loop = false;
+    audio.addEventListener('loadedmetadata', () => {
+      if (audio !== previewAudio || !project || !Number.isFinite(audio.duration)) return;
+      project.audioSettings = audioMixer.normalizeAudioSettings({
+        ...project.audioSettings,
+        musicDuration: audio.duration,
+        musicEnd: project.audioSettings.musicEnd || audio.duration
+      }, audio.duration);
+      renderAudioControls();
+      applyPreviewMusicSettings();
+      saveProject();
+    });
+    audio.addEventListener('timeupdate', () => {
+      if (audio !== previewAudio || !project) return;
+      const settings = audioMixer.normalizeAudioSettings(project.audioSettings, Number(audio.duration));
+      const end = settings.musicEnd || settings.musicDuration || Number(audio.duration);
+      if (end > settings.musicStart && audio.currentTime >= end) {
+        audio.currentTime = settings.musicStart;
+      }
+      applyPreviewMusicSettings();
+    });
+    audio.addEventListener('ended', () => {
+      if (audio !== previewAudio || !project || elements.soundToggle.getAttribute('aria-pressed') !== 'true') return;
+      audio.currentTime = project.audioSettings.musicStart;
+      audio.play().catch(() => setStatus('Không thể lặp lại đoạn nhạc xem trước.', true));
+    });
+  }
+
+  function createMusicPreview(url) {
+    const audio = new Audio();
+    audio.preload = 'metadata';
+    audio.crossOrigin = 'anonymous';
+    attachMusicPreview(audio);
+    audio.src = url;
+    audio.load();
+    return audio;
+  }
+
+  function updateTransition(field) {
+    if (exportBusy) return;
+    const scene = activeScene();
+    if (!scene) return;
+    recordUndo(`transition:${field}`);
+    const current = transitions.normalizeTransition(scene.transition);
+    const values = {
+      type: elements.transitionType.value,
+      direction: elements.transitionDirection.value,
+      duration: Number(elements.transitionDuration.value) / 1000,
+      easing: elements.transitionEasing.value,
+      intensity: Number(elements.transitionIntensity.value) / 100
+    };
+    if (field !== 'type') values.type = current.type;
+    else if (values.type !== current.type) values.intensity = values.type === 'fade' ? 1 : 0.5;
+    scene.transition = transitions.normalizeTransition({ ...current, ...values });
+    renderTransitionControls(scene);
+    saveProject();
+  }
+
+  function updateSceneAudioGain() {
+    if (exportBusy) return;
+    const scene = activeScene();
+    if (!scene) return;
+    recordUndo('scene-audio-gain');
+    scene.sourceAudioGain = audioMixer.normalizeSceneGain(Number(elements.sceneAudioGain.value) / 100);
+    elements.sceneAudioGainOutput.textContent = `${Math.round(scene.sourceAudioGain * 100)}%`;
+    updateVolumeControls();
+    saveProject();
+  }
+
+  function updateAudioSetting(field) {
+    if (exportBusy || !project) return;
+    recordUndo(`audio:${field}`);
+    const inputs = {
+      musicGain: elements.musicGain, masterGain: elements.masterGain,
+      fadeIn: elements.musicFadeIn, fadeOut: elements.musicFadeOut,
+      ducking: elements.musicDucking, musicStart: elements.musicStart, musicEnd: elements.musicEnd
+    };
+    const value = Number(inputs[field].value);
+    const scaledFields = {
+      musicGain: value / 100,
+      masterGain: value / 100,
+      fadeIn: value / 1000,
+      fadeOut: value / 1000,
+      ducking: value / 100
+    };
+    project.audioSettings = audioMixer.normalizeAudioSettings({
+      ...project.audioSettings,
+      [field]: Object.prototype.hasOwnProperty.call(scaledFields, field) ? scaledFields[field] : value
+    }, Number(previewAudio?.duration) || project.audioSettings.musicDuration);
+    renderAudioControls();
+    updateVolumeControls();
+    saveProject();
   }
 
   function disconnectActivePreviewVideo() {
@@ -1853,14 +2057,16 @@
       previewMusicAudioNodes.set(previewAudio, nodes);
     }
     if (!nodes.gain) nodes.gain = previewAudioContext.createGain();
-    nodes.gain.gain.value = normalizeVolume(project?.musicVolume, DEFAULT_MUSIC_VOLUME);
+    nodes.gain.gain.value = audioMixer.normalizeAudioSettings(project?.audioSettings).musicGain;
     nodes.source.connect(nodes.gain).connect(previewAudioContext.destination);
+    previewAudio.volume = 1;
     previewMusicElement = previewAudio;
     previewMusicSource = nodes.source;
     previewMusicGain = nodes.gain;
+    applyPreviewMusicSettings();
   }
 
-  function connectPreviewVideo(video) {
+  function connectPreviewVideo(video, scene) {
     if (!previewAudioEnabled || !previewAudioContext || !video) return false;
     if (activePreviewVideo === video) return true;
     disconnectActivePreviewVideo();
@@ -1873,7 +2079,8 @@
       if (!nodes.gain) nodes.gain = previewAudioContext.createGain();
       activePreviewVideoSource = nodes.source;
       activePreviewVideoGain = nodes.gain;
-      activePreviewVideoGain.gain.value = normalizeVolume(project?.videoVolume, DEFAULT_VIDEO_VOLUME);
+      activePreviewVideoGain.gain.value =
+        audioMixer.normalizeSceneGain(scene?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
       activePreviewVideoSource.connect(activePreviewVideoGain).connect(previewAudioContext.destination);
       activePreviewVideo = video;
       video.muted = false;
@@ -1920,28 +2127,11 @@
 
   function updateVolumeControls() {
     if (!project) return;
-    const musicVolume = normalizeVolume(project.musicVolume, DEFAULT_MUSIC_VOLUME);
-    const videoVolume = normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME);
-    elements.musicVolume.value = String(Math.round(musicVolume * 100));
-    elements.musicVolumeOutput.textContent = `${Math.round(musicVolume * 100)}%`;
-    elements.videoVolume.value = String(Math.round(videoVolume * 100));
-    elements.videoVolumeOutput.textContent = `${Math.round(videoVolume * 100)}%`;
-    if (previewMusicGain) previewMusicGain.gain.value = musicVolume;
-    if (activePreviewVideoGain) activePreviewVideoGain.gain.value = videoVolume;
-  }
-
-  function updateProjectVolume(field, input, output) {
-    if (!project) return;
-    if (exportBusy) {
-      updateVolumeControls();
-      return;
+    if (previewMusicGain) applyPreviewMusicSettings();
+    if (activePreviewVideoGain) {
+      activePreviewVideoGain.gain.value =
+        audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project.audioSettings).masterGain;
     }
-    const volume = normalizeVolume(Number(input.value) / 100, field === 'musicVolume' ? DEFAULT_MUSIC_VOLUME : DEFAULT_VIDEO_VOLUME);
-    project[field] = volume;
-    output.textContent = `${Math.round(volume * 100)}%`;
-    if (field === 'musicVolume' && previewMusicGain) previewMusicGain.gain.value = volume;
-    if (field === 'videoVolume' && activePreviewVideoGain) activePreviewVideoGain.gain.value = volume;
-    saveProject();
   }
 
   function loopTrimmedVideo(video, scene) {
@@ -2155,8 +2345,6 @@
     elements.title.value = scene.title;
     elements.caption.value = scene.caption;
     elements.duration.value = scene.duration;
-    elements.transition.value = transitions.normalizeTransition(scene.transition);
-    scene.transition = elements.transition.value;
     elements.mediaPositionX.value = String(crop.x);
     elements.mediaPositionXOutput.textContent = `${crop.x}%`;
     elements.mediaPositionY.value = String(crop.y);
@@ -2164,6 +2352,12 @@
     elements.mediaScale.value = String(Math.round(crop.scale * 100));
     elements.mediaScaleOutput.textContent = `${Math.round(crop.scale * 100)}%`;
     elements.mediaCropControls.hidden = !hasMedia;
+    const hasVideoMedia = hasMedia && /\.(mp4|webm|mov)$/i.test(scene.fileName);
+    elements.sceneAudioControls.hidden = !hasVideoMedia;
+    scene.sourceAudioGain = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
+    elements.sceneAudioGain.value = String(Math.round(scene.sourceAudioGain * 100));
+    elements.sceneAudioGainOutput.textContent = `${Math.round(scene.sourceAudioGain * 100)}%`;
+    renderTransitionControls(scene);
     const isVideo = hasMedia && /\.(mp4|webm|mov)$/i.test(scene.fileName);
     const isImage = hasMedia && /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName);
     renderVideoTrimControls(scene, isVideo);
@@ -2175,6 +2369,9 @@
     elements.previewLabel.textContent = `CẢNH ${String(index + 1).padStart(2, '0')} · XEM TRƯỚC`;
     elements.previewArt.classList.toggle('game-intro-beat', project.category === 'game' && index === 0);
     elements.previewArt.classList.toggle('game-combat-beat', project.category === 'game' && index === 2);
+    elements.previewArt.style.opacity = '';
+    elements.previewArt.style.transform = '';
+    elements.previewArt.style.filter = '';
     elements.previewCounter.textContent = `${String(index + 1).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`;
     disconnectActivePreviewVideo();
     clearPreviewLayerElements();
@@ -2214,7 +2411,7 @@
         elements.mediaLayer.append(video);
         elements.mediaLayer.classList.add('visible');
         video.play().then(() => {
-          if (previewAudioEnabled) connectPreviewVideo(video);
+          if (previewAudioEnabled) connectPreviewVideo(video, scene);
         }).catch((error) => {
           if (previewAudioEnabled) setStatus(`Không thể phát âm thanh của cảnh này. ${error.message}`, true);
         });
@@ -2308,32 +2505,25 @@
       if (prepared.video || prepared.image) return;
     }
     try {
-      const sceneIndex = project.scenes.indexOf(scene);
-      const nextScene = project.scenes[sceneIndex + 1];
-      if (playing) {
-        drawTimelineScene(
-          context, scene, width, height, elapsed, prepared,
-          previewTransitionPreviousFrame, transitions.normalizeTransition(nextScene?.transition), sceneIndex === project.scenes.length - 1
-        );
-        if (elapsed >= transitions.TRANSITION_DURATION) previewTransitionPreviousFrame = null;
-      } else {
-        drawScene(context, scene, width, height, elapsed, prepared);
+      const type = transitions.normalizeTransition(scene.transition).type;
+      let surface = null;
+      if (!['none', 'cut', 'fade', 'cross-dissolve'].includes(type)) {
+        if (!previewTransitionSurface) {
+          const canvas = document.createElement('canvas');
+          const surfaceContext = canvas.getContext('2d');
+          if (!surfaceContext) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
+          previewTransitionSurface = { canvas, context: surfaceContext };
+        }
+        if (previewTransitionSurface.canvas.width !== width || previewTransitionSurface.canvas.height !== height) {
+          previewTransitionSurface.canvas.width = width;
+          previewTransitionSurface.canvas.height = height;
+        }
+        surface = previewTransitionSurface;
       }
+      drawScene(context, scene, width, height, elapsed, prepared, surface);
     } catch (error) {
       setStatus(`Không thể dựng khung xem trước. ${error.message}`, true);
     }
-  }
-
-  function capturePreviewTransitionFrame() {
-    const source = elements.previewCanvas;
-    if (!source.width || !source.height) return;
-    if (!previewTransitionPreviousFrame) previewTransitionPreviousFrame = document.createElement('canvas');
-    if (previewTransitionPreviousFrame.width !== source.width || previewTransitionPreviousFrame.height !== source.height) {
-      previewTransitionPreviousFrame.width = source.width;
-      previewTransitionPreviousFrame.height = source.height;
-    }
-    const context = previewTransitionPreviousFrame.getContext('2d');
-    if (context) context.drawImage(source, 0, 0);
   }
 
   function startPreviewRenderLoop() {
@@ -2612,7 +2802,6 @@
     if (field === 'title') scene.title = elements.title.value;
     if (field === 'caption') scene.caption = elements.caption.value;
     if (field === 'duration') scene.duration = Number(elements.duration.value);
-    if (field === 'transition') scene.transition = transitions.normalizeTransition(elements.transition.value);
     renderAll();
   }
 
@@ -2715,6 +2904,9 @@
     elements.play.setAttribute('aria-label', 'Phát xem trước');
     elements.progress.style.width = '0%';
     elements.currentTime.textContent = '00:00';
+    elements.previewArt.style.opacity = '';
+    elements.previewArt.style.transform = '';
+    elements.previewArt.style.filter = '';
     previewSceneStartedAt = performance.now() - previewElapsed * 1000;
     updateTimelinePlayhead(timelineStartForScene(activeSceneId) + previewElapsed);
     startPreviewRenderLoop();
@@ -2724,7 +2916,6 @@
     if (!project) return;
     if (playing) { stopPlayback(); return; }
     playing = true;
-    previewTransitionPreviousFrame = null;
     stopPreviewRenderLoop();
     elements.play.textContent = 'Ⅱ';
     elements.play.setAttribute('aria-label', 'Tạm dừng xem trước');
@@ -2743,7 +2934,6 @@
       elements.progress.style.width = `${(absolute / totalDuration()) * 100}%`;
       const nextIndex = project.scenes.findIndex((scene) => absolute < project.scenes.slice(0, project.scenes.indexOf(scene) + 1).reduce((sum, item) => sum + item.duration, 0));
       if (nextIndex >= 0 && project.scenes[nextIndex].id !== activeSceneId) {
-        capturePreviewTransitionFrame();
         activeSceneId = project.scenes[nextIndex].id;
         renderAll();
       }
@@ -2885,7 +3075,7 @@
     ctx.restore();
   }
 
-  function drawScene(ctx, scene, width, height, elapsed, prepared = null, fade = 1) {
+  function renderSceneContents(ctx, scene, width, height, elapsed, prepared = null) {
     const template = project.templateSnapshot || templates.find((item) => item.id === project.templateId);
     const game = template?.category === 'game';
     const sceneIndex = project.scenes.indexOf(scene);
@@ -2967,58 +3157,33 @@
     ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.font = `${Math.round(width * .023)}px "DM Sans", sans-serif`;
     const index = project.scenes.indexOf(scene) + 1;
     ctx.fillText(`${String(index).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`, width - width * .08, height - height * .045);
-    if (fade < 1) { ctx.fillStyle = game ? `rgba(184,244,255,${(1 - fade) * .72})` : `rgba(16,14,24,${1 - fade})`; ctx.fillRect(0, 0, width, height); }
   }
 
-  function drawTimelineScene(ctx, scene, width, height, elapsed, prepared, previousFrame, nextTransition, isLastScene) {
-    const transitionIn = transitions.normalizeTransition(scene.transition);
-    const fade = transitions.sceneOpacity(elapsed, scene.duration, nextTransition, isLastScene, transitionIn);
-    const inTransition = !['fade', 'cut'].includes(transitionIn) && elapsed < transitions.TRANSITION_DURATION;
-    if (!inTransition) {
-      drawScene(ctx, scene, width, height, elapsed, prepared, fade);
+  function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null) {
+    const config = transitions.normalizeTransition(scene.transition);
+    const state = transitions.evaluateTransition(config, elapsed, scene.duration, width, height);
+    if (['none', 'cut', 'fade', 'cross-dissolve'].includes(config.type)) {
+      renderSceneContents(ctx, scene, width, height, elapsed, prepared);
+      if (['fade', 'cross-dissolve'].includes(config.type) && state.alpha < 1) {
+        ctx.fillStyle = `rgba(16,14,24,${1 - state.alpha})`;
+        ctx.fillRect(0, 0, width, height);
+      }
       return;
     }
 
-    if (!transitionLayerCanvas) transitionLayerCanvas = document.createElement('canvas');
-    if (transitionLayerCanvas.width !== width || transitionLayerCanvas.height !== height) {
-      transitionLayerCanvas.width = width;
-      transitionLayerCanvas.height = height;
-    }
-    const layerContext = transitionLayerCanvas.getContext('2d');
-    if (!layerContext) throw new Error('Không tạo được lớp dựng chuyển cảnh.');
-    drawScene(layerContext, scene, width, height, elapsed, prepared);
+    if (!transitionSurface?.context) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
+    transitionSurface.context.clearRect(0, 0, width, height);
+    renderSceneContents(transitionSurface.context, scene, width, height, elapsed, prepared);
 
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#100e18';
+    ctx.fillRect(0, 0, width, height);
     ctx.save();
-    if (previousFrame) ctx.drawImage(previousFrame, 0, 0, width, height);
-    else {
-      ctx.fillStyle = '#100e18';
-      ctx.fillRect(0, 0, width, height);
-    }
-    const state = transitions.frameState(transitionIn, elapsed, width);
-    if (transitionIn === 'glitch') {
-      const bands = 12;
-      const bandHeight = height / bands;
-      for (let band = 0; band < bands; band++) {
-        const y = Math.floor(band * bandHeight);
-        const sliceHeight = Math.ceil(bandHeight);
-        const offset = Math.sin((band + 3) * (Math.floor(state.progress * 20) + 1)) * state.glitchIntensity;
-        ctx.globalAlpha = Math.min(1, .35 + state.progress * 1.3);
-        ctx.drawImage(transitionLayerCanvas, 0, y, width, sliceHeight, offset, y, width, sliceHeight);
-        if (band % 4 === 0 && state.progress < .85) {
-          ctx.fillStyle = band % 2 ? 'rgba(32,224,255,.32)' : 'rgba(255,57,166,.28)';
-          ctx.fillRect(Math.max(0, offset), y, width * .18, Math.max(2, sliceHeight * .35));
-        }
-      }
-    } else {
-      ctx.globalAlpha = state.opacity;
-      if (transitionIn === 'zoom') {
-        ctx.translate(width / 2, height / 2);
-        ctx.scale(state.scale, state.scale);
-        ctx.drawImage(transitionLayerCanvas, -width / 2, -height / 2, width, height);
-      } else {
-        ctx.drawImage(transitionLayerCanvas, state.translateX, 0, width, height);
-      }
-    }
+    ctx.filter = state.blur ? `blur(${state.blur}px)` : 'none';
+    ctx.translate(width / 2 + state.translateX, height / 2 + state.translateY);
+    ctx.rotate(state.rotation);
+    ctx.scale(state.scale, state.scale);
+    ctx.drawImage(transitionSurface.canvas, -width / 2, -height / 2, width, height);
     ctx.restore();
   }
 
@@ -3230,6 +3395,42 @@
     });
   }
 
+  async function preflightExportContent(ctx, width, height, transitionSurface, signal) {
+    let firstSceneMedia = null;
+    try {
+      for (let index = 0; index < project.scenes.length; index++) {
+        const scene = project.scenes[index];
+        let preparedMedia = null;
+        try {
+          const prepared = await prepareSceneMedia(scene, index, null, null, signal);
+          preparedMedia = prepared.media;
+          if (preparedMedia?.video) {
+            await withAbort(preparedMedia.video.play(), signal);
+            if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+              throw new Error('Video không giải mã được khung hình đầu tiên.');
+            }
+            preparedMedia.video.pause();
+          }
+          drawScene(ctx, scene, width, height, 0, preparedMedia, transitionSurface);
+          if (index === 0) {
+            firstSceneMedia = preparedMedia;
+            preparedMedia = null;
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (message.startsWith(`Cảnh ${index + 1} "${scene.title}"`)) throw error;
+          throw new Error(`Cảnh ${index + 1} "${scene.title}": không thể dựng nội dung trước khi xuất (${message}).`);
+        } finally {
+          releasePreparedScene(preparedMedia);
+        }
+      }
+      return firstSceneMedia;
+    } catch (error) {
+      releasePreparedScene(firstSceneMedia);
+      throw error;
+    }
+  }
+
   function withAbort(promise, signal) {
     if (!signal) return promise;
     if (signal.aborted) return Promise.reject(new Error('Đã hủy xuất video.'));
@@ -3279,6 +3480,12 @@
     if (!project || exportBusy) return;
     const mimeType = supportedMimeType();
     if (!mimeType) { setStatus('Trình duyệt này chưa hỗ trợ xuất WebM bằng MediaRecorder. Hãy thử Chrome hoặc Edge mới.', true); return; }
+    const unavailableMedia = exportQuality.findUnavailableMediaScenes(project.scenes, new Set(mediaUrls.keys()));
+    if (unavailableMedia.length) {
+      const sceneLabels = unavailableMedia.map(({ index, scene }) => `Cảnh ${index + 1} "${scene.title}"`);
+      setStatus(`Không thể xuất vì media đã chọn chưa sẵn sàng: ${sceneLabels.join(', ')}. Hãy khôi phục hoặc chọn lại media trước khi xuất.`, true);
+      return;
+    }
     const highResolution = elements.exportResolution.value === '1080';
     const fps = Number(elements.exportFps.value);
     const bitrate = Number(elements.exportBitrate.value);
@@ -3291,9 +3498,6 @@
       setStatus('Trình duyệt này không hỗ trợ ghi luồng Canvas. Hãy thử Chrome hoặc Edge mới.', true);
       return;
     }
-    const transitionPreviousFrame = document.createElement('canvas');
-    transitionPreviousFrame.width = canvas.width;
-    transitionPreviousFrame.height = canvas.height;
     let stream;
     try {
       stream = canvas.captureStream(fps);
@@ -3301,10 +3505,17 @@
       setStatus(`Không thể khởi tạo luồng ghi video. ${error.message}`, true);
       return;
     }
-    let audioContext = null, audioDestination = null, audioElement = null, audioGain = null, preparedMedia = null, recorder = null;
+    let audioContext = null, audioDestination = null, audioElement = null, preparedMedia = null, recorder = null;
+    let recorderStopped = null, recorderCompletion = null, recorderVideoBitrate = 0;
+    let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
+    let recorderStartedAt = 0, recorderStoppedAt = 0;
+    let masterGain = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
+    let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null;
     const warnings = [];
     const controller = new AbortController();
     exportAbortController = controller;
+    exportCancellationMessage = '';
+    exportCancellationIsError = false;
     const hasSourceVideo = project.scenes.some((scene) =>
       mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
       project.scenes.some((scene) => (scene.mediaLayers || []).some((layer) =>
@@ -3335,6 +3546,18 @@
     let nextPerformanceUpdate = performance.now() + 1000;
     try {
       await withAbort(document.fonts?.ready || Promise.resolve(), controller.signal);
+      if (project.scenes.some((scene) => !['none', 'fade'].includes(transitions.normalizeTransition(scene.transition).type))) {
+        const surfaceCanvas = document.createElement('canvas');
+        surfaceCanvas.width = canvas.width;
+        surfaceCanvas.height = canvas.height;
+        const surfaceContext = surfaceCanvas.getContext('2d');
+        if (!surfaceContext) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
+        transitionSurface = { canvas: surfaceCanvas, context: surfaceContext };
+      }
+      preparedMedia = await preflightExportContent(ctx, canvas.width, canvas.height, transitionSurface, controller.signal);
+      if (project.scenes.length) {
+        drawScene(ctx, project.scenes[0], canvas.width, canvas.height, 0, preparedMedia, transitionSurface);
+      }
       if (audioUrl || hasSourceVideo) {
         if (typeof AudioContext === 'undefined') {
           throw new Error('Trình duyệt này không hỗ trợ trộn âm thanh. Hãy thử Chrome hoặc Edge mới.');
@@ -3342,44 +3565,139 @@
         audioContext = new AudioContext();
         audioDestination = audioContext.createMediaStreamDestination();
         audioDestination.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+        masterGain = audioContext.createGain();
+        const compressor = audioContext.createDynamicsCompressor();
+        const audioSettings = audioMixer.normalizeAudioSettings(project.audioSettings);
+        masterGain.gain.value = audioSettings.masterGain;
+        compressor.threshold.value = -6;
+        compressor.knee.value = 3;
+        compressor.ratio.value = 12;
+        compressor.attack.value = 0.003;
+        compressor.release.value = 0.25;
+        masterGain.connect(compressor);
+        compressor.connect(audioDestination);
+        compressor.connect(audioContext.destination);
         if (audioUrl) {
-          audioElement = new Audio(audioUrl);
-          audioElement.loop = true;
+          audioElement = new Audio();
+          audioElement.crossOrigin = 'anonymous';
+          audioElement.preload = 'auto';
+          await waitForMediaEvent(audioElement, 'loadedmetadata', 20_000, 'Thời gian chờ metadata nhạc nền đã hết.', controller.signal, () => {
+            audioElement.src = audioUrl;
+            audioElement.load();
+          });
+          const settings = audioMixer.normalizeAudioSettings(audioSettings, audioElement.duration);
+          musicSettingsForExport = settings;
+          const musicStart = settings.musicStart;
+          const musicEnd = settings.musicEnd || settings.musicDuration || audioElement.duration;
+          if (!(musicEnd > musicStart)) throw new Error('Khoảng cắt nhạc nền không hợp lệ.');
+          audioElement.currentTime = musicStart;
+          musicLoopHandler = () => {
+            if (audioElement.currentTime >= musicEnd) {
+              const segmentDuration = musicEnd - musicStart;
+              audioElement.currentTime = musicStart + ((audioElement.currentTime - musicStart) % segmentDuration);
+            }
+          };
+          audioElement.addEventListener('timeupdate', musicLoopHandler);
+          musicEndedHandler = () => {
+            if (controller.signal.aborted) return;
+            audioElement.currentTime = musicStart;
+            audioElement.play().catch((error) => warnings.push(`Không thể lặp nhạc nền: ${error.message}`));
+          };
+          audioElement.addEventListener('ended', musicEndedHandler);
           const source = audioContext.createMediaElementSource(audioElement);
-          audioGain = audioContext.createGain();
-          audioGain.gain.value = normalizeVolume(project.musicVolume, DEFAULT_MUSIC_VOLUME);
-          source.connect(audioGain);
-          audioGain.connect(audioDestination);
-          audioGain.connect(audioContext.destination);
+          const musicGain = audioContext.createGain();
+          musicDuckingGain = audioContext.createGain();
+          musicFadeGain = audioContext.createGain();
+          musicGain.gain.value = settings.musicGain;
+          musicDuckingGain.gain.value = 1;
+          source.connect(musicGain).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
         }
-        await audioContext.resume();
-        if (audioElement) await withAbort(audioElement.play(), controller.signal);
+        await withAbort(audioContext.resume(), controller.signal);
       }
       const chunks = [];
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
-      const completed = new Promise((resolve, reject) => {
-        recorder.onerror = () => reject(new Error('Lỗi trong khi mã hóa video.'));
-        recorder.onstop = resolve;
+      recorderStopped = new Promise((resolve) => {
+        recorder.addEventListener('stop', () => {
+          recorderDidStop = true;
+          recorderStoppedAt = performance.now();
+          resolve();
+        }, { once: true });
       });
+      recorderCompletion = new Promise((resolve, reject) => {
+        recorder.addEventListener('error', () => {
+          recorderFailure = new Error('Lỗi trong khi mã hóa video.');
+          controller.abort();
+          reject(recorderFailure);
+        }, { once: true });
+        recorderStopped.then(resolve);
+      });
+      // The export loop races this promise and reports its rejection from the catch block.
+      recorderCompletion.catch(() => {});
       recorder.start(250);
+      recorderStarted = true;
+      recorderStartedAt = performance.now();
+      recorderVideoBitrate = Number(recorder.videoBitsPerSecond);
+      if (!Number.isFinite(recorderVideoBitrate) || recorderVideoBitrate <= 0) recorderVideoBitrate = 0;
       let elapsedAll = 0;
       for (let sceneIndex = 0; sceneIndex < project.scenes.length && !controller.signal.aborted; sceneIndex++) {
         const scene = project.scenes[sceneIndex];
-        const prepared = await prepareSceneMedia(scene, sceneIndex, audioContext, audioDestination, controller.signal);
+        const prepared = sceneIndex === 0 && preparedMedia
+          ? { media: preparedMedia, warnings: [] }
+          : await Promise.race([
+            prepareSceneMedia(scene, sceneIndex, audioContext, masterGain, controller.signal),
+            recorderCompletion
+          ]);
         preparedMedia = prepared.media;
         warnings.push(...prepared.warnings);
         const media = preparedMedia;
         const sceneVideo = media?.video;
+        if (sceneIndex === 0 && sceneVideo && audioContext && masterGain) {
+          warnings.push(...connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain));
+        }
+        if (musicDuckingGain && audioContext) {
+          const hasAudibleVideo = Boolean(sceneVideo && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0);
+          const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
+          musicDuckingGain.gain.setTargetAtTime(hasAudibleVideo ? 1 - ducking : 1, audioContext.currentTime, 0.05);
+        }
+        const isFirstScene = sceneIndex === 0;
+        const isLastScene = sceneIndex === project.scenes.length - 1;
+        if (audioElement && musicFadeGain && audioContext && (isFirstScene || isLastScene)) {
+          const audioNow = audioContext.currentTime;
+          if (isFirstScene) {
+            const lastDuration = Number(project.scenes[project.scenes.length - 1].duration);
+            const fadeOut = Math.min(musicSettingsForExport.fadeOut, lastDuration / 2);
+            let fadeIn = Math.min(musicSettingsForExport.fadeIn, Math.max(0, totalDuration() - fadeOut));
+            if (isLastScene) fadeIn = Math.min(fadeIn, Number(scene.duration) - fadeOut);
+            musicFadeGain.gain.cancelScheduledValues(audioNow);
+            musicFadeGain.gain.setValueAtTime(0, audioNow);
+            if (fadeIn > 0) musicFadeGain.gain.linearRampToValueAtTime(1, audioNow + fadeIn);
+            else musicFadeGain.gain.setValueAtTime(1, audioNow);
+            if (isLastScene && fadeOut > 0) {
+              const fadeOutStart = audioNow + Math.max(fadeIn, Number(scene.duration) - fadeOut);
+              musicFadeGain.gain.setValueAtTime(1, fadeOutStart);
+              musicFadeGain.gain.linearRampToValueAtTime(0, audioNow + Number(scene.duration));
+            }
+          } else {
+            const fadeOut = Math.min(musicSettingsForExport.fadeOut, Number(scene.duration) / 2);
+            if (fadeOut > 0) {
+              const fadeOutStart = audioNow + Number(scene.duration) - fadeOut;
+              musicFadeGain.gain.setValueAtTime(1, fadeOutStart);
+              musicFadeGain.gain.linearRampToValueAtTime(0, audioNow + Number(scene.duration));
+            }
+          }
+        }
+        if (sceneIndex === 0 && audioElement) {
+          await Promise.race([withAbort(audioElement.play(), controller.signal), recorderCompletion]);
+        }
         if (sceneVideo) {
           const trim = videoTrim.normalize(scene, sceneVideo.duration);
           sceneVideo.currentTime = trim?.start || 0;
           try {
-            await withAbort(sceneVideo.play(), controller.signal);
+            await Promise.race([withAbort(sceneVideo.play(), controller.signal), recorderCompletion]);
           } catch (error) {
-            if (!controller.signal.aborted) warnings.push(`Cảnh ${sceneIndex + 1}: không thể phát video (${error.message}).`);
-            releasePreparedScene(preparedMedia);
-            preparedMedia = null;
+            if (controller.signal.aborted) throw error;
+            throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
           }
         }
         for (const layer of media?.layers || []) {
@@ -3401,16 +3719,11 @@
         let frameDeadline = sceneStart;
         let previousFrameAt = null;
         while (!controller.signal.aborted && performance.now() - sceneStart < scene.duration * 1000) {
-          await waitUntil(frameDeadline, controller.signal);
+          await Promise.race([waitUntil(frameDeadline, controller.signal), recorderCompletion]);
           const frameAt = performance.now();
           const elapsed = (frameAt - sceneStart) / 1000;
           if (elapsed >= scene.duration) break;
-          const nextScene = project.scenes[sceneIndex + 1];
-          await drawTimelineScene(
-            ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia,
-            sceneIndex > 0 ? transitionPreviousFrame : null,
-            transitions.normalizeTransition(nextScene?.transition), sceneIndex === project.scenes.length - 1
-          );
+          drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface);
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
             renderedFrameIntervals++;
@@ -3433,14 +3746,13 @@
             nextPerformanceUpdate = frameFinishedAt + 1000;
           }
         }
-        const transitionContext = transitionPreviousFrame.getContext('2d');
-        if (transitionContext) transitionContext.drawImage(canvas, 0, 0);
         releasePreparedScene(preparedMedia);
         preparedMedia = null;
         elapsedAll += scene.duration;
       }
       if (recorder.state !== 'inactive') recorder.stop();
-      await completed;
+      await waitForRecorderStop(recorderStopped, 5000);
+      await recorderCompletion;
       if (controller.signal.aborted) {
         setStatus('Đã hủy xuất video.');
         elements.exportHint.textContent = 'Quá trình xuất đã được hủy; không tạo tệp.';
@@ -3470,14 +3782,38 @@
         extension = 'mp4';
       }
       const downloadUrl = URL.createObjectURL(blob);
+      const outputDuration = await readRecordedVideoDuration(downloadUrl, controller.signal);
+      if (controller.signal.aborted && !recorderFailure) {
+        URL.revokeObjectURL(downloadUrl);
+        const cancellationMessage = exportCancellationMessage || 'Đã hủy xuất video.';
+        setStatus(cancellationMessage, exportCancellationIsError);
+        elements.exportHint.textContent = `${cancellationMessage} Không tạo tệp.`;
+        return;
+      }
       const link = document.createElement('a');
       link.href = downloadUrl; link.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${Date.now()}.${extension}`;
       document.body.append(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
       const warningText = warnings.length ? ` Cần lưu ý: ${warnings.join(' ')}` : '';
       const measuredFps = exportQuality.estimateRenderFps(renderedFrameIntervals, renderedFrameSpanMs);
+      const recordedDuration = recorderStoppedAt > recorderStartedAt
+        ? (recorderStoppedAt - recorderStartedAt) / 1000
+        : 0;
+      const bitrateDuration = outputDuration || recordedDuration || totalDuration();
+      const averageBitrate = exportQuality.estimateAverageBitrate(blob.size, bitrateDuration);
+      const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, totalDuration());
       const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
       const fpsSummary = ` Tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS (mục tiêu ${fps} FPS).`;
+      const bitrateMethod = outputDuration
+        ? 'đo theo metadata WebM'
+        : recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
+      const recorderBitrateSummary = recorderVideoBitrate
+        ? `MediaRecorder báo bitrate video ${(recorderVideoBitrate / 1_000_000).toFixed(1)} Mbps`
+        : 'MediaRecorder không cung cấp bitrate video';
+      const bitrateSummary = ` Bitrate trung bình toàn tệp ${bitrateMethod}: ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; ${recorderBitrateSummary} (mục tiêu ${(bitrate / 1_000_000).toFixed(1)} Mbps). Kích thước ước tính cho phần video ${(estimatedBytes / 1_000_000).toFixed(1)} MB.`;
+      const bitrateWarning = recorderVideoBitrate > 0 && recorderVideoBitrate < bitrate * 0.8
+        ? ' Trình duyệt cấu hình bitrate video thấp hơn đáng kể so với mức đã chọn.'
+        : '';
       const fpsWarning = fpsShortfall
         ? ` Thiết bị không duy trì được tốc độ đã chọn; đã trễ ${missedFrameDeadlines} mốc khung hình. Cân nhắc giảm FPS hoặc độ phân giải.`
         : '';
@@ -3485,20 +3821,60 @@
       elements.exportHint.textContent = `Hoàn tất. Đã tải ${extension.toUpperCase()}; tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS trên mục tiêu ${fps} FPS.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
-      if (recorder && recorder.state !== 'inactive') recorder.stop();
-      if (controller.signal.aborted) {
-        setStatus('Đã hủy xuất video.');
-        elements.exportHint.textContent = 'Quá trình xuất đã được hủy; không tạo tệp.';
+      let cleanupIssue = '';
+      if (recorderStarted && recorder && recorder.state !== 'inactive') {
+        try {
+          recorder.stop();
+        } catch (stopError) {
+          cleanupIssue = `Không thể dừng MediaRecorder: ${stopError.message}`;
+        }
+      }
+      const recorderStopTimedOut = error.message?.includes('MediaRecorder không dừng trong thời gian chờ.');
+      if (recorderStarted && recorderStopped && !recorderDidStop && !recorderStopTimedOut) {
+        try {
+          await waitForRecorderStop(recorderStopped, 5000);
+        } catch (stopError) {
+          cleanupIssue = [cleanupIssue, stopError.message].filter(Boolean).join(' ');
+        }
+      } else if (recorderStopTimedOut) {
+        cleanupIssue = error.message;
+      }
+      if (recorderStarted && recorderCompletion && (recorderDidStop || recorderFailure)) {
+        await recorderCompletion.catch((completionError) => {
+          if (!controller.signal.aborted) error = completionError;
+        });
+      }
+      if (recorderFailure) error = recorderFailure;
+      if (controller.signal.aborted && !recorderFailure) {
+        const cancellationMessage = cleanupIssue
+          ? `${exportCancellationMessage || 'Đã hủy xuất video.'} ${cleanupIssue}`
+          : exportCancellationMessage || 'Đã hủy xuất video.';
+        setStatus(cancellationMessage, exportCancellationIsError || Boolean(cleanupIssue));
+        elements.exportHint.textContent = cleanupIssue
+          ? `${cancellationMessage} Không tạo tệp hoàn chỉnh.`
+          : 'Quá trình xuất đã được hủy; không tạo tệp.';
       } else {
-        setStatus(error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', true);
+        const message = [error.message || 'Không xuất được video. Hãy thử giảm thời lượng hoặc tệp nguồn.', cleanupIssue].filter(Boolean).join(' ');
+        setStatus(message, true);
+        elements.exportHint.textContent = message;
       }
     } finally {
       exportAbortController = null;
-      if (audioElement) { audioElement.pause(); audioElement.src = ''; }
+      exportCancellationMessage = '';
+      exportCancellationIsError = false;
+      if (audioElement) {
+        if (musicLoopHandler) audioElement.removeEventListener('timeupdate', musicLoopHandler);
+        if (musicEndedHandler) audioElement.removeEventListener('ended', musicEndedHandler);
+        audioElement.pause();
+        audioElement.src = '';
+      }
+      if (transitionSurface) {
+        transitionSurface.canvas.width = 0;
+        transitionSurface.canvas.height = 0;
+      }
       if (audioContext) await audioContext.close().catch(() => {});
       stream.getTracks().forEach((track) => track.stop());
       releasePreparedScene(preparedMedia);
-      transitionLayerCanvas = null;
       activeSceneId = originalId; renderAll();
       exportBusy = false; elements.exportButtons.forEach((button) => { button.innerHTML = '<span aria-hidden="true">↧</span> Xuất video'; });
       startPreviewRenderLoop();
@@ -3520,10 +3896,12 @@
     }
   }
 
-  function cancelExport() {
+  function cancelExport(message = 'Đang hủy xuất video…', error = false) {
+    exportCancellationMessage = message === 'Đang hủy xuất video…' ? 'Đã hủy xuất video.' : message;
+    exportCancellationIsError = error;
     exportAbortController?.abort();
     elements.cancelExport.disabled = true;
-    setStatus('Đang hủy xuất video…');
+    setStatus(message, error);
   }
 
   function setWaveformStatus(message) {
@@ -3688,7 +4066,7 @@
     if (!enabled) {
       previewAudioEnabled = false;
       previewAudio?.pause();
-      if (previewAudio) previewAudio.currentTime = 0;
+      if (previewAudio) previewAudio.currentTime = project?.audioSettings?.musicStart || 0;
       disconnectActivePreviewVideo();
       disconnectPreviewLayerAudio();
       previewLayerElements.forEach((element) => {
@@ -3715,9 +4093,12 @@
       await previewAudioContext.resume();
       previewAudioEnabled = true;
       connectPreviewMusic();
-      if (previewAudio && audioUrl) await previewAudio.play();
+      if (previewAudio && audioUrl) {
+        previewAudio.currentTime = project.audioSettings.musicStart;
+        await previewAudio.play();
+      }
       if (video) {
-        if (!connectPreviewVideo(video)) throw new Error('Không thể kết nối âm thanh video.');
+        if (!connectPreviewVideo(video, activeScene())) throw new Error('Không thể kết nối âm thanh video.');
         await video.play();
       }
       for (const layer of activeScene()?.mediaLayers || []) {
@@ -3766,8 +4147,12 @@
       if (project) {
         project.audioPath = '';
         project.audioSizeBytes = 0;
+        project.audioSettings = audioMixer.normalizeAudioSettings({
+          ...project.audioSettings, musicStart: 0, musicEnd: 0, musicDuration: 0
+        });
         saveProject();
       }
+      renderAudioControls();
       setStatus('Đã gỡ nhạc nền.');
       updateAudioToolControls();
       removeLocalMedia(previousLocalAudioKey).catch((error) => {
@@ -3807,9 +4192,10 @@
       if (previewAudioEnabled) {
         try {
           connectPreviewMusic();
+          previewAudio.currentTime = project.audioSettings.musicStart;
           previewAudio.play().catch((error) => setStatus(`Không phát được nhạc nền. ${error.message}`, true));
         } catch (error) {
-          previewWarning = `Không thể phát thử nhạc nền. ${error.message}`;
+          setStatus(`Không thể phát thử nhạc nền. ${error.message}`, true);
         }
       }
       elements.audioName.textContent = audioFile.name;
@@ -3819,6 +4205,7 @@
       applied = true;
       localMediaError = '';
       const savedLocally = project ? saveProject() : true;
+      renderAudioControls();
       setStatus(savedLocally
         ? 'Nhạc nền đã được xác thực và lưu trên thiết bị.'
         : 'Nhạc nền đang dùng trong phiên này nhưng metadata dự án không lưu được. Thay đổi này có thể mất khi tải lại trang.', !savedLocally);
@@ -3950,7 +4337,6 @@
   elements.title.addEventListener('input', () => updateField('title'));
   elements.caption.addEventListener('input', () => updateField('caption'));
   elements.duration.addEventListener('input', () => updateField('duration'));
-  elements.transition.addEventListener('change', () => updateField('transition'));
   elements.videoTrimStart.addEventListener('change', () => updateVideoTrim('trimStart'));
   elements.videoTrimEnd.addEventListener('change', () => updateVideoTrim('trimEnd'));
   elements.clipSpeed.addEventListener('change', updateClipSpeed);
@@ -4011,7 +4397,12 @@
   elements.syncToBeats.addEventListener('click', syncSceneDurationsToBeats);
   elements.publishCommunityTemplate.addEventListener('click', publishCommunityTemplate);
   elements.format.addEventListener('change', setFormat);
-  elements.exportResolution.addEventListener('change', updateOutputQualityWarning);
+  elements.exportResolution.addEventListener('change', () => {
+    updateOutputQualityWarning();
+    updateExportEstimate();
+  });
+  elements.exportFps.addEventListener('change', updateExportEstimate);
+  elements.exportBitrate.addEventListener('change', updateExportEstimate);
   elements.play.addEventListener('click', playTimeline);
   elements.exportButtons.forEach((button) => button.addEventListener('click', () => exportVideo()));
   elements.cancelExport.addEventListener('click', cancelExport);
@@ -4021,8 +4412,7 @@
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && exportBusy) {
-      setStatus('Đang hủy vì trang chuyển sang nền; thao tác này giúp tránh tệp xuất bị lỗi.', true);
-      cancelExport();
+      cancelExport('Tab chuyển sang nền; đang hủy xuất để tránh lỗi. Hãy giữ tab ở trạng thái nền trước khi xuất lại.', true);
     }
   });
   elements.saveCloud.addEventListener('click', () => saveCloudProject(false));

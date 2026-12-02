@@ -36,7 +36,9 @@
 
   function clone(scene, id) {
     if (!scene || typeof scene !== 'object' || !id) return null;
-    return { ...scene, id, localMediaSaved: false, localMediaKey: '' };
+    const duplicate = { ...scene, id, localMediaSaved: false, localMediaKey: '' };
+    if (scene.transition && typeof scene.transition === 'object') duplicate.transition = { ...scene.transition };
+    return duplicate;
   }
 
   return Object.freeze({ reorder, moveBy, clone });

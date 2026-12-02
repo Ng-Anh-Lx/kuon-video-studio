@@ -47,6 +47,57 @@
   font-size: 13px;
 }
 
+.scene-transition-controls {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.scene-transition-controls .field,
+.audio-mixer-body .field {
+  margin: 0;
+}
+
+.audio-mixer-settings {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.audio-mixer-settings[hidden] {
+  display: none;
+}
+
+.scene-audio-controls[hidden],
+#transition-direction-field[hidden] {
+  display: none;
+}
+
+.audio-mixer-settings summary {
+  color: var(--lilac);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.audio-mixer-body {
+  display: grid;
+  gap: 14px;
+  padding-top: 14px;
+}
+
+.audio-trim-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.audio-trim-fields input {
+  width: 100%;
+}
+
 .preview-legacy {
   position: absolute;
   inset: 0;
@@ -62,6 +113,16 @@
   pointer-events: none;
 }
 
+.export-dock > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.export-dock > div:first-child > span {
+  max-width: 52ch;
+  line-height: 1.5;
+}
+
 @media (max-width: 700px) {
   .scene-toolbar {
     gap: 8px;
@@ -71,5 +132,9 @@
     flex-basis: 34px;
     width: 34px;
     height: 34px;
+  }
+
+  .export-dock > div:first-child > span {
+    max-width: none;
   }
 }
