@@ -20,14 +20,27 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan, thu phóng, trượt ngang hoặc glitch. Xem trước và xuất dùng cùng thời lượng chuyển cảnh 0,5 giây.
 - Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
+- Timeline trực quan hiển thị vị trí và độ dài từng cảnh; có thể chọn cảnh, kéo để sắp xếp và chỉnh thời lượng ngay trên track.
+- Keyframe đầu/cuối cảnh điều khiển thu phóng, vị trí và độ mờ; ảnh có thêm preset lia/phóng. Bộ lọc màu và độ sáng áp dụng đồng nhất cho xem trước và xuất.
+- Hiển thị waveform nhạc nền và tua bằng cách bấm hoặc dùng phím mũi tên. Âm thanh được phân tích cục bộ; việc giải mã waveform được giới hạn để tránh dùng quá nhiều bộ nhớ.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra giới hạn kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi người dùng chủ động lưu dự án lên tài khoản, ảnh, video và nhạc sẽ được tải lên Supabase Storage.
-- Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, crop, điểm lấy nét, thu phóng và hiệu ứng được dùng chung giữa xem trước và xuất.
+- Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, crop, keyframe, chuyển động ảnh, bộ lọc và chuyển cảnh được dùng chung giữa xem trước và xuất.
 - Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
-- Tùy chọn xuất 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps; cảnh báo khi nguồn cần phóng lớn và hiển thị tốc độ vẽ ước tính để nhận biết thiết bị hụt FPS. Bộ lập lịch bám deadline để hạn chế trôi nhịp, nhưng tốc độ vẽ không đảm bảo FPS mã hóa thực tế của MediaRecorder. Có thể hủy quá trình xuất. MP4 chưa được hỗ trợ.
+- Tùy chọn xuất WebM hoặc MP4/H.264, 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps. MP4 được chuyển mã cục bộ bằng FFmpeg.wasm tải theo yêu cầu (khoảng 31 MB, chỉ tải lần đầu); tệp dựng trung gian giới hạn 400 MB để giảm nguy cơ hết bộ nhớ. Có thể hủy xuất.
 - Chỉnh âm lượng nhạc nền và âm thanh video nguồn riêng; nút nghe thử phát bản phối hoàn chỉnh. Các mức âm lượng được giữ trong dự án cục bộ và trực tuyến.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
-- Tự chọn codec WebM mà trình duyệt báo hỗ trợ. Không có bước chuyển mã MP4.
+- Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung, lớp âm thanh được trộn cùng bản phối.
+- Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
+- Phân tích nhạc nền để tìm điểm nhấn và căn thời lượng cảnh theo nhịp; phân tích chạy trên thiết bị.
+- Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.
 - Admin quản lý khuôn được xuất bản và phân quyền tài khoản qua Supabase.
+
+### Giai đoạn 3: xuất, phụ đề và chia sẻ
+
+- Xuất MP4/H.264 cần trình duyệt hỗ trợ WebAssembly và bộ nhớ đủ cho cả tệp WebM tạm lẫn FFmpeg. FFmpeg Core được tải từ jsDelivr khi người dùng chọn MP4; bản phân phối dùng giấy phép GPL-2.0-or-later. Nếu bộ mã hóa H.264 không có trong core tải về, ứng dụng báo lỗi thay vì tạo tệp sai định dạng.
+- Whisper tiny (mô hình Xenova, giấy phép Apache-2.0) và thư viện Transformers.js được tải từ Hugging Face/jsDelivr khi người dùng yêu cầu chép lời lần đầu. Tệp âm thanh được giải mã, xử lý và chép lời trong trình duyệt; nội dung âm thanh không được gửi lên máy chủ. Tính năng hiện chép lời từ nhạc nền của dự án, tối đa 15 phút; chất lượng và thời gian phụ thuộc thiết bị.
+- Migration `supabase/stage-three.sql` bổ sung lưu phụ đề và chính sách xuất bản khuôn cộng đồng. Chạy sau `supabase/setup.sql`, `supabase/admin-features.sql` và `supabase/projects.sql`. Khuôn cộng đồng được công khai ngay khi đăng; chỉ người sở hữu được sửa hoặc xóa khuôn của mình.
+- CSP trong `vercel.json` cho phép tải thư viện/mô hình và chạy worker WebAssembly cần thiết. Khi thay CDN hoặc nguồn mô hình, cập nhật allowlist tương ứng và kiểm tra lại trên deployment.
 
 ## Tài khoản và quyền quản trị
 
@@ -77,7 +90,7 @@ Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. M
 
 ## Kiểm thử
 
-Chạy `npm test` (Node.js 20 trở lên) để kiểm tra thao tác cảnh và luồng quota AI bằng mock; các bài kiểm thử không gọi Supabase hoặc OpenAI thật. Để kiểm tra RLS với tài khoản anon, user và admin trên Supabase local, áp dụng các SQL setup/migration theo thứ tự `setup.sql`, `admin-features.sql`, `projects.sql`, `ai-features.sql`, rồi chạy `supabase test db`. Các fixture trong `supabase/tests/rls.test.sql` được rollback và không dùng dữ liệu production. `app.js` vẫn giữ vai trò điều phối, còn các thao tác cảnh thuần đã được tách thành mô-đun đầu tiên tại `src/editor/scene-manager.js`.
+Chạy `npm test` (Node.js 20 trở lên) để kiểm tra các mô-đun dựng và luồng quota AI bằng mock; các bài kiểm thử không gọi Supabase hoặc OpenAI thật. Để kiểm tra RLS với tài khoản anon, user và admin trên Supabase local, áp dụng các SQL setup/migration theo thứ tự `setup.sql`, `admin-features.sql`, `projects.sql`, `stage-three.sql`, `ai-features.sql`, rồi chạy `supabase test db`. Các fixture trong `supabase/tests/rls.test.sql` được rollback và không dùng dữ liệu production. `app.js` vẫn giữ vai trò điều phối, còn các thao tác thuần đã được tách thành các mô-đun trong `src/`.
 
 Để lưu dự án và media trực tuyến, chạy hoặc chạy lại `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Tệp SQL bổ sung các cột mức âm lượng nhạc nền và video nguồn cho các dự án cũ. Khi đã đăng nhập, dự án và tệp ảnh/video/nhạc nền thuộc tài khoản sẽ được lưu trong Supabase Storage. Các tệp luôn được bảo vệ bởi quyền truy cập riêng cho chủ tài khoản. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB ở phía trình duyệt và giữ tối đa 10 phiên bản dự án; SQL giới hạn từng object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế giới hạn quota thực thi phía máy chủ.
 
@@ -91,4 +104,4 @@ Thư viện giữ bản sao các khuôn đã tải thành công trong bộ nhớ
 
 Xuất video phụ thuộc hỗ trợ Canvas capture stream, MediaRecorder và Web Audio của trình duyệt; Chrome/Edge bản mới thường phù hợp. Thời lượng, kích thước và tốc độ xuất tùy thiết bị. Số FPS hiển thị trong lúc xuất là tốc độ vẽ ước tính, không phải phép đo số khung hình MediaRecorder đã mã hóa. Âm thanh nguồn và nhạc nền được trộn khi trình duyệt hỗ trợ; ứng dụng sẽ báo nếu không thể đọc hoặc trộn media của một cảnh.
 
-Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng và xuất WebM vẫn chạy trên thiết bị của người dùng. Xem trước và xuất dùng chung bộ dựng Canvas để hạn chế khác biệt hình ảnh; một số khác biệt nhỏ vẫn có thể đến từ khả năng giải mã media, font và mã hóa của trình duyệt. Ứng dụng chưa hỗ trợ xuất MP4.
+Đây là ứng dụng phía trình duyệt kết hợp Supabase. Tài khoản và lưu dự án trực tuyến là tùy chọn; phần dựng, xuất WebM/MP4 và phân tích media chạy trên thiết bị. Xem trước và xuất dùng chung bộ dựng Canvas để hạn chế khác biệt hình ảnh; một số khác biệt nhỏ vẫn có thể đến từ khả năng giải mã media, font và mã hóa của trình duyệt. MP4/H.264 và Whisper có thể cần tải tài nguyên lớn, bộ nhớ và năng lực xử lý phù hợp; WebM vẫn là lựa chọn nhẹ hơn. Khi chủ động lưu dự án trực tuyến, media và phụ đề được gửi tới Supabase Storage/Database theo cấu hình dự án.

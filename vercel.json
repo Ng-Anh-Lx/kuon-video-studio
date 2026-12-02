@@ -13,7 +13,7 @@
         { "key": "X-Frame-Options", "value": "DENY" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://djxchlkohzoofcmbvurb.supabase.co https://challenges.cloudflare.com; media-src 'self' data: blob: https://djxchlkohzoofcmbvurb.supabase.co; connect-src 'self' https://djxchlkohzoofcmbvurb.supabase.co wss://djxchlkohzoofcmbvurb.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:"
+          "value": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://djxchlkohzoofcmbvurb.supabase.co https://challenges.cloudflare.com; media-src 'self' data: blob: https://djxchlkohzoofcmbvurb.supabase.co; connect-src 'self' https://djxchlkohzoofcmbvurb.supabase.co wss://djxchlkohzoofcmbvurb.supabase.co https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://cas-bridge.xethub.hf.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob: https://cdn.jsdelivr.net"
         }
       ]
     }

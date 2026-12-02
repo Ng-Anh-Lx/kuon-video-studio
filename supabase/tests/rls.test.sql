@@ -1,9 +1,9 @@
 -- Run against a disposable Supabase test database after setup.sql,
--- admin-features.sql, projects.sql, and ai-features.sql.
+-- admin-features.sql, projects.sql, ai-features.sql, and stage-three.sql.
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select extensions.plan(24);
+select extensions.plan(29);
 
 insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data)
 values
@@ -56,6 +56,32 @@ select extensions.is((select count(*)::integer from public.profiles where id = '
 select extensions.is((select count(*)::integer from public.profiles where id = '00000000-0000-0000-0000-000000000002'), 0, 'users cannot read another profile');
 select extensions.is((select count(*)::integer from public.templates where id = 'rls-test-published'), 1, 'signed-in users can read published templates');
 select extensions.is((select count(*)::integer from public.templates where id = 'rls-test-private'), 0, 'non-admin users cannot read unpublished templates');
+select extensions.lives_ok(
+  $$insert into public.templates (id, name, tag, description, category, visual, art, scenes, is_published, owner_id, author_name)
+    values ('rls-test-community', 'Community template', 'COMMUNITY', 'Shared safely', 'studio', 'visual-memory', 'art-3',
+      '[{"kicker":"K","title":"T","caption":"C","duration":3}]'::jsonb, true, auth.uid(), 'Test member')$$,
+  'signed-in users can immediately publish a bounded community template'
+);
+select extensions.is((select count(*)::integer from public.templates where id = 'rls-test-community'), 1, 'community owners can read their published template');
+select extensions.throws_ok(
+  $$insert into public.templates (id, name, tag, category, visual, art, scenes, is_published, owner_id)
+    values ('rls-test-spoof', 'Spoofed owner', 'TEST', 'studio', 'visual-memory', 'art-3', '[{}]'::jsonb, true,
+      '00000000-0000-0000-0000-000000000002')$$,
+  '42501',
+  'users cannot publish a community template for another account'
+);
+select extensions.throws_ok(
+  $$insert into public.templates (id, name, tag, category, visual, art, scenes, is_published, owner_id)
+    values ('rls-test-unpublished-community', 'Private community', 'TEST', 'studio', 'visual-memory', 'art-3', '[{}]'::jsonb, false, auth.uid())$$,
+  '42501',
+  'community submissions must be immediately public'
+);
+set local role anon;
+select set_config('request.jwt.claim.role', 'anon', true);
+select extensions.is((select count(*)::integer from public.templates where id = 'rls-test-community'), 1, 'community templates are visible to anonymous visitors immediately');
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
 select extensions.is((select count(*)::integer from public.projects where id = '00000000-0000-0000-0000-000000000003'), 0, 'users cannot read another user project');
 select extensions.throws_ok(
   $$insert into public.templates (id, name, tag, category, visual, art, scenes) values ('rls-test-forbidden', 'Forbidden', 'TEST', 'studio', 'visual-memory', 'art-3', '[]'::jsonb)$$,
