@@ -17,7 +17,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Ba khuôn dựng sẵn: Birthday Edit, Travel Diary và Memory Recap.
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
-- Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan khung hình cuối cảnh trước sang cảnh mới, thu phóng, trượt, whip, làm mờ hoặc glitch; chỉnh hướng, thời lượng 0,1–1,5 giây, easing và cường độ.
+- Chọn hiệu ứng riêng cho từng cảnh: None, Fade, Cut, Cross Dissolve, Zoom, Slide, Whip, Blur hoặc Glitch; chỉnh hướng, thời lượng 0,1–1,5 giây, easing và cường độ. Fade/Zoom/Slide/Whip/Blur/Glitch chạy ở cả đầu và cuối cảnh; Cross Dissolve chỉ chạy khi vào cảnh và dùng khung hình cuối tĩnh của cảnh trước, không hòa hai video đang chuyển động.
 - Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Timeline trực quan có thước thời gian và các track cảnh, lớp hình/video, âm thanh; clip lớp media được đặt theo thời gian toàn dự án, chọn clip sẽ mở cảnh tương ứng để chỉnh sửa. Có thể kéo sắp xếp cảnh và chỉnh thời lượng ngay trên track.

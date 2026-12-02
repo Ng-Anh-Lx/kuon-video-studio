@@ -42,6 +42,7 @@
     transitionDirectionField: $('#transition-direction-field'), transitionDuration: $('#scene-transition-duration'),
     transitionDurationOutput: $('#scene-transition-duration-output'), transitionEasing: $('#scene-transition-easing'),
     transitionIntensity: $('#scene-transition-intensity'), transitionIntensityOutput: $('#scene-transition-intensity-output'),
+    transitionHelp: $('#transition-help'),
     sceneAudioControls: $('#scene-audio-controls'), sceneAudioGain: $('#scene-audio-gain'),
     sceneAudioGainOutput: $('#scene-audio-gain-output'),
     audioMixerSettings: $('#audio-mixer-settings'), musicGain: $('#music-gain'),
@@ -1915,9 +1916,23 @@
     }
   }
 
+  const TRANSITION_HELP_TEXT = Object.freeze({
+    none: 'Không có hoạt ảnh chuyển cảnh ở đầu hoặc cuối cảnh.',
+    fade: 'Mờ dần ở cả đầu và cuối cảnh.',
+    cut: 'Cắt thẳng sang cảnh kế tiếp, không có hoạt ảnh.',
+    'cross-dissolve': 'Chỉ hòa dần khi vào cảnh. Khi có cảnh trước, cảnh mới hiện trên khung hình cuối tĩnh của cảnh đó; hai video không chuyển động đồng thời.',
+    zoom: 'Thu phóng ở cả đầu và cuối cảnh.',
+    slide: 'Trượt ở cả đầu và cuối cảnh.',
+    whip: 'Whip ở cả đầu và cuối cảnh.',
+    blur: 'Làm mờ ở cả đầu và cuối cảnh.',
+    glitch: 'Glitch ở cả đầu và cuối cảnh.'
+  });
+
   function renderTransitionControls(scene) {
     const config = transitions.normalizeTransition(scene.transition);
     elements.transitionType.value = config.type;
+    const helpText = TRANSITION_HELP_TEXT[config.type];
+    if (elements.transitionHelp.textContent !== helpText) elements.transitionHelp.textContent = helpText;
     const directions = config.type === 'zoom'
       ? [['in', 'Thu phóng vào'], ['out', 'Thu phóng ra']]
       : ['slide', 'whip', 'glitch'].includes(config.type)
