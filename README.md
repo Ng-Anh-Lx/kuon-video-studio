@@ -17,7 +17,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Ba khuôn dựng sẵn: Birthday Edit, Travel Diary và Memory Recap.
 - Tỷ lệ dọc 9:16, vuông 1:1 hoặc ngang 16:9.
 - Thêm, xóa, chọn cảnh; sửa tiêu đề, mô tả và thời lượng.
-- Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan, thu phóng, trượt, whip, làm mờ hoặc glitch; chỉnh hướng, thời lượng 0,1–1,5 giây, easing và cường độ.
+- Chọn chuyển cảnh riêng cho từng cảnh: mờ dần, cắt thẳng, hòa tan khung hình cuối cảnh trước sang cảnh mới, thu phóng, trượt, whip, làm mờ hoặc glitch; chỉnh hướng, thời lượng 0,1–1,5 giây, easing và cường độ.
 - Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Timeline trực quan hiển thị vị trí và độ dài từng cảnh; có thể chọn cảnh, kéo để sắp xếp và chỉnh thời lượng ngay trên track.
@@ -27,9 +27,9 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa tệp WebM. Media được chuẩn bị từng cảnh để giảm mức dùng bộ nhớ. Bố cục chữ, crop, keyframe, chuyển động ảnh, bộ lọc và chuyển cảnh được dùng chung giữa xem trước và xuất.
 - Lưu metadata dự án trên thiết bị và lưu Blob ảnh/video/nhạc trong IndexedDB để có thể khôi phục sau khi tải lại trang. Nếu lưu Blob thất bại, media hiện tại được giữ nguyên; nếu metadata không lưu được, ứng dụng báo rõ thay đổi có thể mất khi tải lại.
 - Tùy chọn xuất WebM hoặc MP4/H.264, 720p/1080p, 30/60 FPS và bitrate 5/8/12 Mbps. MP4 được chuyển mã cục bộ bằng FFmpeg.wasm tải theo yêu cầu (khoảng 31 MB, chỉ tải lần đầu); tệp dựng trung gian giới hạn 400 MB để giảm nguy cơ hết bộ nhớ. Có thể hủy xuất.
-- Chỉnh âm lượng nhạc nền và âm thanh video nguồn riêng; nút nghe thử phát bản phối hoàn chỉnh. Các mức âm lượng được giữ trong dự án cục bộ và trực tuyến.
+- Chỉnh âm lượng nhạc nền, video nguồn, các lớp âm thanh và âm lượng tổng; ducking giảm nhạc khi có âm thanh cảnh. Nút nghe thử phát bản phối hoàn chỉnh, đồng nhất với âm thanh xuất; các mức âm lượng được giữ trong dự án cục bộ và trực tuyến.
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
-- Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung, lớp âm thanh được trộn cùng bản phối.
+- Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung; âm thanh từng lớp được chỉnh âm lượng và trộn vào bản phối.
 - Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
 - Phân tích nhạc nền để tìm điểm nhấn và căn thời lượng cảnh theo nhịp; phân tích chạy trên thiết bị.
 - Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.

@@ -159,6 +159,7 @@
   let previewAudio = null;
   let previewAudioEnabled = false;
   let previewAudioContext = null;
+  let previewAudioCompressor = null;
   let previewMusicElement = null;
   let previewMusicSource = null;
   let previewMusicGain = null;
@@ -201,6 +202,8 @@
   let sceneTimer = 0;
   let exportBusy = false;
   let exportAbortController = null;
+  let exportCancellationMessage = '';
+  let exportCancellationIsError = false;
   let subtitleAbortController = null;
   const HISTORY_LIMIT = 50;
   const undoStack = [];
@@ -1817,6 +1820,8 @@
     elements.sceneList.onclick = (event) => {
       const button = event.target.closest('[data-scene]');
       if (!button || exportBusy) return;
+      const selectedScene = project.scenes.find((scene) => scene.id === button.dataset.scene);
+      previewTransitionPreviousFrame = previewBackgroundForScene(selectedScene);
       activeSceneId = button.dataset.scene;
       renderAll();
     };
@@ -1907,12 +1912,12 @@
     const settings = audioMixer.normalizeAudioSettings(project.audioSettings, Number(previewAudio.duration));
     const end = settings.musicEnd || settings.musicDuration || Number(previewAudio.duration);
     const segmentDuration = Math.max(0, end - settings.musicStart);
-    const position = Math.max(0, previewAudio.currentTime - settings.musicStart);
     const scene = activeScene();
-    const isVideoScene = Boolean(scene && mediaUrls.has(scene.id) && !scene.mediaMissing &&
-      /\.(mp4|webm|mov)$/i.test(scene.fileName));
-    const duckFactor = isVideoScene ? 1 - settings.ducking : 1;
-    const gain = audioMixer.musicEnvelope(settings, position, segmentDuration, duckFactor);
+    const position = playing && scene
+      ? timelineStartForScene(scene.id) + previewElapsed
+      : 0;
+    const duckFactor = hasAudibleAudioSources(scene) ? 1 - settings.ducking : 1;
+    const gain = audioMixer.musicEnvelope(settings, position, totalDuration(), duckFactor);
     if (previewMusicGain) previewMusicGain.gain.value = Math.max(0, gain);
     else previewAudio.volume = Math.min(1, Math.max(0, gain));
   }
@@ -2056,6 +2061,20 @@
     previewMusicGain = null;
   }
 
+  function previewAudioOutput() {
+    if (!previewAudioContext) throw new Error('Bản phối xem trước chưa được khởi tạo.');
+    if (!previewAudioCompressor) {
+      previewAudioCompressor = previewAudioContext.createDynamicsCompressor();
+      previewAudioCompressor.threshold.value = -6;
+      previewAudioCompressor.knee.value = 3;
+      previewAudioCompressor.ratio.value = 12;
+      previewAudioCompressor.attack.value = 0.003;
+      previewAudioCompressor.release.value = 0.25;
+      previewAudioCompressor.connect(previewAudioContext.destination);
+    }
+    return previewAudioCompressor;
+  }
+
   function connectPreviewMusic() {
     if (!previewAudioContext || !previewAudio || !audioUrl) return;
     if (previewMusicElement === previewAudio) return;
@@ -2067,7 +2086,7 @@
     }
     if (!nodes.gain) nodes.gain = previewAudioContext.createGain();
     nodes.gain.gain.value = audioMixer.normalizeAudioSettings(project?.audioSettings).musicGain;
-    nodes.source.connect(nodes.gain).connect(previewAudioContext.destination);
+    nodes.source.connect(nodes.gain).connect(previewAudioOutput());
     previewAudio.volume = 1;
     previewMusicElement = previewAudio;
     previewMusicSource = nodes.source;
@@ -2090,7 +2109,7 @@
       activePreviewVideoGain = nodes.gain;
       activePreviewVideoGain.gain.value =
         audioMixer.normalizeSceneGain(scene?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
-      activePreviewVideoSource.connect(activePreviewVideoGain).connect(previewAudioContext.destination);
+      activePreviewVideoSource.connect(activePreviewVideoGain).connect(previewAudioOutput());
       activePreviewVideo = video;
       video.muted = false;
       return true;
@@ -2113,10 +2132,11 @@
         nodes = { source: previewAudioContext.createMediaElementSource(element), gain: previewAudioContext.createGain() };
         previewLayerAudioNodes.set(element, nodes);
       }
-      nodes.gain.gain.value = mediaLayerTools.normalize(layer).volume;
-      nodes.source.connect(nodes.gain).connect(previewAudioContext.destination);
+      const settings = audioMixer.normalizeAudioSettings(project?.audioSettings);
+      nodes.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
+      nodes.source.connect(nodes.gain).connect(previewAudioOutput());
       element.muted = false;
-      activePreviewLayerAudio.push({ element, source: nodes.source, gain: nodes.gain });
+      activePreviewLayerAudio.push({ element, source: nodes.source, gain: nodes.gain, layerId: layer.id });
       return true;
     } catch (error) {
       element.muted = true;
@@ -2136,11 +2156,16 @@
 
   function updateVolumeControls() {
     if (!project) return;
+    const settings = audioMixer.normalizeAudioSettings(project.audioSettings);
     if (previewMusicGain) applyPreviewMusicSettings();
     if (activePreviewVideoGain) {
       activePreviewVideoGain.gain.value =
-        audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project.audioSettings).masterGain;
+        audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain) * settings.masterGain;
     }
+    activePreviewLayerAudio.forEach((item) => {
+      const layer = activeScene()?.mediaLayers?.find((candidate) => candidate.id === item.layerId);
+      if (layer) item.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
+    });
   }
 
   function loopTrimmedVideo(video, scene) {
@@ -2203,9 +2228,12 @@
     if (output) output.textContent = `${Math.round(value)}${property === 'speed' ? '×' : '%'}`;
     const element = previewLayerElements.get(layer.id);
     if (property === 'speed' && element instanceof HTMLVideoElement) element.playbackRate = layer.speed;
-    activePreviewLayerAudio.find((item) => item.element === element)?.gain.gain.setTargetAtTime(
-      layer.volume, previewAudioContext.currentTime, 0.02
-    );
+    const activeAudio = activePreviewLayerAudio.find((item) => item.element === element);
+    if (activeAudio && previewAudioContext) {
+      const gain = mediaLayerTools.normalize(layer).volume *
+        audioMixer.normalizeAudioSettings(project.audioSettings).masterGain;
+      activeAudio.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.02);
+    }
     renderPreviewFrame();
     saveProject();
   }
@@ -2514,9 +2542,10 @@
       if (prepared.video || prepared.image) return;
     }
     try {
-      const type = transitions.normalizeTransition(scene.transition).type;
+      const transition = transitions.normalizeTransition(scene.transition);
+      const type = transition.type;
       let surface = null;
-      if (!['none', 'cut', 'fade', 'cross-dissolve'].includes(type)) {
+      if (!['none', 'cut', 'fade'].includes(type)) {
         if (!previewTransitionSurface) {
           const canvas = document.createElement('canvas');
           const surfaceContext = canvas.getContext('2d');
@@ -2529,7 +2558,8 @@
         }
         surface = previewTransitionSurface;
       }
-      drawScene(context, scene, width, height, elapsed, prepared, surface);
+      drawScene(context, scene, width, height, elapsed, prepared, surface, previewTransitionPreviousFrame);
+      if (type === 'cross-dissolve' && elapsed >= transition.duration) previewTransitionPreviousFrame = null;
     } catch (error) {
       setStatus(`Không thể dựng khung xem trước. ${error.message}`, true);
     }
@@ -2545,6 +2575,26 @@
       previewRaf = requestAnimationFrame(frame);
     };
     previewRaf = requestAnimationFrame(frame);
+  }
+
+  function copyCanvasFrame(source, target = null) {
+    if (!source?.width || !source?.height) return null;
+    const canvas = target || document.createElement('canvas');
+    if (canvas.width !== source.width || canvas.height !== source.height) {
+      canvas.width = source.width;
+      canvas.height = source.height;
+    }
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(source, 0, 0);
+    return canvas;
+  }
+
+  function previewBackgroundForScene(scene) {
+    return transitions.normalizeTransition(scene?.transition).type === 'cross-dissolve'
+      ? copyCanvasFrame(elements.previewCanvas)
+      : null;
   }
 
   function stopPreviewRenderLoop() {
@@ -2943,6 +2993,10 @@
       elements.progress.style.width = `${(absolute / totalDuration()) * 100}%`;
       const nextIndex = project.scenes.findIndex((scene) => absolute < project.scenes.slice(0, project.scenes.indexOf(scene) + 1).reduce((sum, item) => sum + item.duration, 0));
       if (nextIndex >= 0 && project.scenes[nextIndex].id !== activeSceneId) {
+        const nextScene = project.scenes[nextIndex];
+        previewTransitionPreviousFrame = transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve'
+          ? copyCanvasFrame(elements.previewCanvas)
+          : null;
         activeSceneId = project.scenes[nextIndex].id;
         renderAll();
       }
@@ -3168,12 +3222,33 @@
     ctx.fillText(`${String(index).padStart(2, '0')} / ${String(project.scenes.length).padStart(2, '0')}`, width - width * .08, height - height * .045);
   }
 
-  function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null) {
+  function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null, transitionBackground = null) {
     const config = transitions.normalizeTransition(scene.transition);
     const state = transitions.evaluateTransition(config, elapsed, scene.duration, width, height);
-    if (['none', 'cut', 'fade', 'cross-dissolve'].includes(config.type)) {
+    if (config.type === 'cross-dissolve') {
+      if (state.alpha >= 1) {
+        renderSceneContents(ctx, scene, width, height, elapsed, prepared);
+        return;
+      }
+      if (!transitionSurface?.context) throw new Error('Không khởi tạo được vùng dựng hiệu ứng chuyển cảnh.');
+      transitionSurface.context.clearRect(0, 0, width, height);
+      renderSceneContents(transitionSurface.context, scene, width, height, elapsed, prepared);
+      ctx.clearRect(0, 0, width, height);
+      if (transitionBackground) {
+        ctx.drawImage(transitionBackground, 0, 0, width, height);
+      } else {
+        ctx.fillStyle = '#100e18';
+        ctx.fillRect(0, 0, width, height);
+      }
+      ctx.save();
+      ctx.globalAlpha = state.alpha;
+      ctx.drawImage(transitionSurface.canvas, 0, 0, width, height);
+      ctx.restore();
+      return;
+    }
+    if (['none', 'cut', 'fade'].includes(config.type)) {
       renderSceneContents(ctx, scene, width, height, elapsed, prepared);
-      if (['fade', 'cross-dissolve'].includes(config.type) && state.alpha < 1) {
+      if (config.type === 'fade' && state.alpha < 1) {
         ctx.fillStyle = `rgba(16,14,24,${1 - state.alpha})`;
         ctx.fillRect(0, 0, width, height);
       }
@@ -3217,6 +3292,24 @@
     });
   }
 
+  function waitForRecorderStop(stoppedPromise, timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error('MediaRecorder không dừng trong thời gian chờ.'));
+      }, timeoutMs);
+      stoppedPromise.then(
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        (error) => {
+          clearTimeout(timer);
+          reject(error);
+        }
+      );
+    });
+  }
+
   function connectSourceVideoAudio(video, scene, index, audioContext, audioDestination) {
     try {
       const source = audioContext.createMediaElementSource(video);
@@ -3228,6 +3321,22 @@
     } catch (error) {
       return [`Cảnh ${index + 1}: không thể trộn âm thanh gốc (${error.message}).`];
     }
+  }
+
+  function hasAudibleAudioSources(scene, preparedMedia = null) {
+    if (!scene) return false;
+    const sourceVideoAvailable = preparedMedia
+      ? Boolean(preparedMedia.video)
+      : Boolean(mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName));
+    if (sourceVideoAvailable && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0) return true;
+
+    const layers = preparedMedia
+      ? preparedMedia.layers.map((item) => item.layer)
+      : (scene.mediaLayers || []).filter((layer) => layerMediaUrls.has(layer.id) && !layer.mediaMissing);
+    return layers.some((layer) => {
+      const normalized = mediaLayerTools.normalize(layer);
+      return normalized.type !== 'image' && normalized.volume > 0;
+    });
   }
 
   async function prepareSceneMedia(scene, index, audioContext, audioDestination, signal) {
@@ -3524,7 +3633,7 @@
     let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
     let recorderStartedAt = 0, recorderStoppedAt = 0;
     let masterGain = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
-    let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null;
+    let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null, previousSceneFrame = null;
     const warnings = [];
     const controller = new AbortController();
     exportAbortController = controller;
@@ -3670,9 +3779,9 @@
           warnings.push(...connectSourceVideoAudio(sceneVideo, scene, sceneIndex, audioContext, masterGain));
         }
         if (musicDuckingGain && audioContext) {
-          const hasAudibleVideo = Boolean(sceneVideo && audioMixer.normalizeSceneGain(scene.sourceAudioGain) > 0);
+          const hasAudibleSceneAudio = hasAudibleAudioSources(scene, media);
           const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
-          musicDuckingGain.gain.setTargetAtTime(hasAudibleVideo ? 1 - ducking : 1, audioContext.currentTime, 0.05);
+          musicDuckingGain.gain.setTargetAtTime(hasAudibleSceneAudio ? 1 - ducking : 1, audioContext.currentTime, 0.05);
         }
         const isFirstScene = sceneIndex === 0;
         const isLastScene = sceneIndex === project.scenes.length - 1;
@@ -3737,7 +3846,7 @@
           const frameAt = performance.now();
           const elapsed = (frameAt - sceneStart) / 1000;
           if (elapsed >= scene.duration) break;
-          drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface);
+          drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface, previousSceneFrame);
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
             renderedFrameIntervals++;
@@ -3760,6 +3869,10 @@
             nextPerformanceUpdate = frameFinishedAt + 1000;
           }
         }
+        const nextScene = project.scenes[sceneIndex + 1];
+        previousSceneFrame = nextScene && transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve'
+          ? copyCanvasFrame(canvas, previousSceneFrame)
+          : null;
         releasePreparedScene(preparedMedia);
         preparedMedia = null;
         elapsedAll += scene.duration;
@@ -3796,7 +3909,6 @@
         extension = 'mp4';
       }
       const downloadUrl = URL.createObjectURL(blob);
-      const outputDuration = await readRecordedVideoDuration(downloadUrl, controller.signal);
       if (controller.signal.aborted && !recorderFailure) {
         URL.revokeObjectURL(downloadUrl);
         const cancellationMessage = exportCancellationMessage || 'Đã hủy xuất video.';
@@ -3813,14 +3925,12 @@
       const recordedDuration = recorderStoppedAt > recorderStartedAt
         ? (recorderStoppedAt - recorderStartedAt) / 1000
         : 0;
-      const bitrateDuration = outputDuration || recordedDuration || totalDuration();
+      const bitrateDuration = recordedDuration || totalDuration();
       const averageBitrate = exportQuality.estimateAverageBitrate(blob.size, bitrateDuration);
       const estimatedBytes = exportQuality.estimateOutputBytes(bitrate, totalDuration());
       const fpsShortfall = exportQuality.isBelowTargetFps(measuredFps, fps);
       const fpsSummary = ` Tốc độ vẽ ước tính ${measuredFps.toFixed(1)} FPS (mục tiêu ${fps} FPS).`;
-      const bitrateMethod = outputDuration
-        ? 'đo theo metadata WebM'
-        : recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
+      const bitrateMethod = recordedDuration ? 'đo theo thời gian ghi' : 'ước tính theo thời lượng timeline';
       const recorderBitrateSummary = recorderVideoBitrate
         ? `MediaRecorder báo bitrate video ${(recorderVideoBitrate / 1_000_000).toFixed(1)} Mbps`
         : 'MediaRecorder không cung cấp bitrate video';
@@ -4289,7 +4399,8 @@
     const button = event.target.closest('[data-timeline-select]');
     if (!button || exportBusy) return;
     stopPlayback();
-    previewTransitionPreviousFrame = null;
+    const selectedScene = project.scenes.find((scene) => scene.id === button.dataset.timelineSelect);
+    previewTransitionPreviousFrame = previewBackgroundForScene(selectedScene);
     activeSceneId = button.dataset.timelineSelect;
     renderAll();
   });
@@ -4430,7 +4541,7 @@
   elements.exportBitrate.addEventListener('change', updateExportEstimate);
   elements.play.addEventListener('click', playTimeline);
   elements.exportButtons.forEach((button) => button.addEventListener('click', () => exportVideo()));
-  elements.cancelExport.addEventListener('click', cancelExport);
+  elements.cancelExport.addEventListener('click', () => cancelExport());
   window.addEventListener('resize', () => {
     updatePreviewRenderVariables();
     drawAudioWaveform();

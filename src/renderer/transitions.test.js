@@ -10,6 +10,14 @@ test('fade transitions use the selected easing at both scene edges', () => {
   assert.equal(transitions.evaluateTransition(config, 3, 3).alpha, 0);
 });
 
+test('cross dissolve blends in from the previous scene without fading out to black', () => {
+  const config = { type: 'cross-dissolve', duration: 0.4, easing: 'linear' };
+  assert.equal(transitions.evaluateTransition(config, 0, 3).alpha, 0);
+  assert.equal(transitions.evaluateTransition(config, 0.2, 3).alpha, 0.5);
+  assert.equal(transitions.evaluateTransition(config, 2.8, 3).alpha, 1);
+  assert.equal(transitions.evaluateTransition(config, 3, 3).alpha, 1);
+});
+
 test('zoom, slide, blur and whip settle to a neutral frame between edges', () => {
   for (const type of ['zoom', 'slide', 'blur', 'whip']) {
     const state = transitions.evaluateTransition({ type, duration: 0.3 }, 1.5, 3, 720, 1280);

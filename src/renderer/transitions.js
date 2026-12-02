@@ -70,7 +70,9 @@
 
     const edge = 1 - state.progress;
     const exitSign = state.phase === 'out' ? -1 : 1;
-    if (transition.type === 'fade' || transition.type === 'cross-dissolve') {
+    if (transition.type === 'fade') {
+      state.alpha = 1 - (1 - state.progress) * transition.intensity;
+    } else if (transition.type === 'cross-dissolve' && state.phase === 'in') {
       state.alpha = 1 - (1 - state.progress) * transition.intensity;
     } else if (transition.type === 'zoom') {
       const startScale = transition.direction === 'in'
