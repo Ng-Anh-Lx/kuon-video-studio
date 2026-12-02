@@ -21,7 +21,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Cắt điểm bắt đầu/kết thúc video nguồn; đoạn đã chọn lặp lại nếu dài hơn thời lượng cảnh.
 - Hoàn tác/làm lại tối đa 50 thay đổi, nhân bản cảnh, kéo thả sắp xếp hoặc dùng Alt + ↑/↓.
 - Timeline trực quan có thước thời gian và các track cảnh, lớp hình/video, âm thanh; clip lớp media được đặt theo thời gian toàn dự án, chọn clip sẽ mở cảnh tương ứng để chỉnh sửa. Có thể kéo sắp xếp cảnh và chỉnh thời lượng ngay trên track.
-- Keyframe đầu/cuối cảnh điều khiển thu phóng, vị trí và độ mờ; ảnh có thêm preset lia/phóng. Bộ lọc màu và độ sáng áp dụng đồng nhất cho xem trước và xuất.
+- Keyframe đầu/cuối cảnh điều khiển thu phóng, vị trí và độ mờ; ảnh có thêm preset lia/phóng. Mỗi cảnh có thể chọn Camera Shake, Zoom Impact hoặc Flash chạy theo các điểm nhấn nhạc đã phân tích. Bộ lọc màu, độ sáng và hiệu ứng chuyển động áp dụng đồng nhất cho xem trước và xuất.
 - Hiển thị waveform nhạc nền và tua bằng cách bấm hoặc dùng phím mũi tên. Âm thanh được phân tích cục bộ; việc giải mã waveform được giới hạn để tránh dùng quá nhiều bộ nhớ.
 - Nạp ảnh/video và nhạc nền trực tiếp từ thiết bị; kiểm tra kích thước, định dạng, nội dung và metadata trước khi dùng. Media được xử lý cục bộ theo mặc định; khi chủ động lưu dự án lên tài khoản, ảnh, video và nhạc sẽ được tải lên Supabase Storage.
 - Xem trước theo dòng thời gian dùng chung bộ dựng Canvas với bộ xuất; MediaRecorder mã hóa WebM. Media được chuẩn bị theo cảnh và nạp trước cảnh kế tiếp trong lúc ghi để hạn chế gián đoạn timeline. Bố cục chữ, crop, keyframe, chuyển động ảnh, bộ lọc và chuyển cảnh được dùng chung giữa xem trước và xuất. Hoà tan trộn khung hình cảnh trước với cảnh mới; khung hình cảnh trước được giữ tĩnh trong thời gian chuyển.
@@ -31,7 +31,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Trộn âm thanh gốc trong video nguồn cùng nhạc nền tùy chọn khi xem thử và xuất.
 - Tối đa 6 lớp ảnh/video/âm thanh bổ sung trên mỗi cảnh; video có thể chỉnh tốc độ và điểm cắt. Lớp hình ảnh phủ toàn khung; âm thanh từng lớp được chỉnh âm lượng và trộn vào bản phối. Các lớp vẫn gắn với cảnh chứa chúng, chưa thể kéo qua ranh giới cảnh thành clip độc lập.
 - Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
-- Phân tích nhạc nền để tìm điểm nhấn và căn thời lượng cảnh theo nhịp; phân tích chạy trên thiết bị.
+- Phân tích nhạc nền để tìm điểm nhấn, căn thời lượng cảnh theo nhịp và kích hoạt hiệu ứng chuyển động ở từng cảnh; phân tích chạy trên thiết bị.
 - Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.
 - Hiển thị ước tính dung lượng, cảnh báo cấu hình nặng và bitrate WebM thấp. Kết quả phân biệt FPS mục tiêu, tốc độ vẽ Canvas và FPS mã hóa; FPS mã hóa không được đo trực tiếp trong ứng dụng.
 - Trước khi ghi, ứng dụng giải mã và dựng thử nội dung từng cảnh; lỗi media chính sẽ dừng xuất với thông báo cảnh cụ thể. Bộ xuất giữ chunks WebM trong bộ nhớ; cảnh báo dung lượng từ 128 MiB là ước tính, không phải giới hạn RAM.
@@ -96,7 +96,7 @@ Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. M
 
 Chạy `npm test` (Node.js 20 trở lên) để kiểm tra các mô-đun dựng và luồng quota AI bằng mock, gồm cả bộ kiểm tra MP4; các bài kiểm thử không gọi Supabase, OpenAI hoặc FFmpeg thật. Chạy `npm run test:export` để kiểm tra MediaRecorder trong Chromium: kích thước các cấu hình WebM, phát lại và thời lượng, âm thanh nhạc nền, cross-dissolve, lỗi recorder và hủy xuất. Có bài tích hợp Chromium thực tế chuyển MP4 qua FFmpeg.wasm và xác thực tệp phát lại cùng metadata codec/kích thước/FPS. FPS giải mã trong test là số liệu phát lại, không thay thế benchmark encoder trên mọi thiết bị. Để kiểm tra RLS với tài khoản anon, user và admin trên Supabase local, áp dụng SQL theo thứ tự `setup.sql`, `admin-features.sql`, `projects.sql`, `stage-three.sql`, `ai-features.sql`, rồi chạy `supabase test db`. Các fixture được rollback và không dùng dữ liệu production.
 
-Để lưu dự án và media trực tuyến, chạy hoặc chạy lại `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Migration bổ sung các cột snapshot khuôn, dung lượng audio, `audio_settings` cùng các cột âm lượng tương thích với dự án cũ. Khi đã đăng nhập, dự án và media thuộc tài khoản sẽ được lưu trong Supabase Storage riêng tư. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB phía trình duyệt, giữ tối đa 10 phiên bản dự án và SQL giới hạn mỗi object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế quota phía máy chủ.
+Để lưu dự án và media trực tuyến, chạy hoặc chạy lại `supabase/projects.sql` trong SQL Editor sau `setup.sql` và `admin-features.sql`. Migration bổ sung các cột snapshot khuôn, dung lượng audio, `audio_settings`, điểm nhấn nhạc cùng các cột âm lượng tương thích với dự án cũ. Khi đã đăng nhập, dự án và media thuộc tài khoản sẽ được lưu trong Supabase Storage riêng tư. Ứng dụng hiển thị tiến độ tải tệp, áp dụng ngân sách 500 MB phía trình duyệt, giữ tối đa 10 phiên bản dự án và SQL giới hạn mỗi object ở 100 MiB. Ngân sách tổng phía trình duyệt không thay thế quota phía máy chủ.
 
 ### Thư viện và dự án đã lưu
 

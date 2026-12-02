@@ -13,6 +13,7 @@ create table if not exists public.projects (
   audio_settings jsonb not null default '{}'::jsonb,
   music_volume real not null default 1,
   video_volume real not null default 0.8,
+  beat_markers jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -23,6 +24,12 @@ alter table public.projects add column if not exists audio_size_bytes integer no
 alter table public.projects add column if not exists audio_settings jsonb not null default '{}'::jsonb;
 alter table public.projects add column if not exists music_volume real not null default 1;
 alter table public.projects add column if not exists video_volume real not null default 0.8;
+alter table public.projects add column if not exists beat_markers jsonb not null default '[]'::jsonb;
+
+alter table public.projects drop constraint if exists projects_beat_markers_valid;
+alter table public.projects
+  add constraint projects_beat_markers_valid
+  check (jsonb_typeof(beat_markers) = 'array' and jsonb_array_length(beat_markers) <= 1000);
 
 create table if not exists public.project_revisions (
   id uuid primary key default gen_random_uuid(),

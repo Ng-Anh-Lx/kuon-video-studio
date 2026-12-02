@@ -7,6 +7,7 @@
   }
 }(globalThis, function () {
   const IMAGE_MOTIONS = Object.freeze(['none', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'zoom-in', 'zoom-out']);
+  const BEAT_MOTION_EFFECTS = Object.freeze(['none', 'camera-shake', 'zoom-impact', 'flash']);
   const COLOR_FILTERS = Object.freeze(['none', 'warm', 'cool', 'monochrome', 'sepia', 'vivid']);
 
   function bounded(value, minimum, maximum, fallback) {
@@ -46,6 +47,46 @@
     return IMAGE_MOTIONS.includes(value) ? value : 'none';
   }
 
+  function normalizeBeatMotionEffect(value) {
+    return BEAT_MOTION_EFFECTS.includes(value) ? value : 'none';
+  }
+
+  function beatMotionEffectAt(value, elapsed, markers, sceneStart, sceneDuration) {
+    const type = normalizeBeatMotionEffect(value);
+    const neutral = { x: 0, y: 0, scale: 1, flash: 0 };
+    const currentTime = Number(sceneStart) + Number(elapsed);
+    const start = Number(sceneStart);
+    const duration = Number(sceneDuration);
+    if (type === 'none' || !Array.isArray(markers) || !Number.isFinite(currentTime) ||
+      !Number.isFinite(start) || !Number.isFinite(duration) || elapsed < 0 || elapsed > duration) {
+      return neutral;
+    }
+
+    let latestBeat = -Infinity;
+    for (const marker of markers) {
+      const time = Number(marker);
+      if (Number.isFinite(time) && time >= start && time <= start + duration &&
+        time <= currentTime && time > latestBeat) {
+        latestBeat = time;
+      }
+    }
+    if (!Number.isFinite(latestBeat)) return neutral;
+
+    const age = currentTime - latestBeat;
+    if (type === 'flash') {
+      return { ...neutral, flash: Math.max(0, 1 - age / 0.14) * 0.55 };
+    }
+    const envelope = Math.pow(Math.max(0, 1 - age / 0.28), 2);
+    if (type === 'camera-shake') {
+      return {
+        ...neutral,
+        x: Math.sin(age * Math.PI * 48) * 0.012 * envelope,
+        y: Math.cos(age * Math.PI * 38) * 0.008 * envelope
+      };
+    }
+    return { ...neutral, scale: 1 + 0.14 * envelope };
+  }
+
   function imageMotionAt(value, elapsed, duration) {
     const motion = normalizeImageMotion(value);
     const rawProgress = progress(elapsed, duration);
@@ -76,7 +117,8 @@
     const keyframeZoom = Math.max(frames.start.zoom, frames.end.zoom);
     const imageMotion = isImage ? normalizeImageMotion(scene?.imageMotion) : 'none';
     const motionZoom = imageMotion === 'zoom-in' || imageMotion === 'zoom-out' ? 1.25 : 1;
-    return bounded(bounded(scene?.mediaScale, 1, 3, 1) * keyframeZoom * motionZoom, 1, 3, 1);
+    const beatZoom = normalizeBeatMotionEffect(scene?.motionEffect) === 'zoom-impact' ? 1.14 : 1;
+    return bounded(bounded(scene?.mediaScale, 1, 3, 1) * keyframeZoom * motionZoom * beatZoom, 1, 3, 1);
   }
 
   function normalizeColorFilter(value) {
@@ -99,10 +141,13 @@
 
   return Object.freeze({
     IMAGE_MOTIONS,
+    BEAT_MOTION_EFFECTS,
     COLOR_FILTERS,
     normalizeKeyframes,
     interpolateKeyframes,
     normalizeImageMotion,
+    normalizeBeatMotionEffect,
+    beatMotionEffectAt,
     imageMotionAt,
     mediaTransform,
     maximumMediaScale,
