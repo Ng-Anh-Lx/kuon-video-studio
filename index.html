@@ -32,6 +32,7 @@
   <script src="src/renderer/audio-waveform.js" defer></script>
   <script src="src/renderer/media-layers.js" defer></script>
   <script src="src/renderer/timeline-scheduler.js" defer></script>
+  <script src="src/renderer/project-timeline.js" defer></script>
   <script src="src/renderer/subtitle-cues.js" defer></script>
   <script src="src/renderer/audio-beats.js" defer></script>
   <script src="src/renderer/mp4-export.js" defer></script>
@@ -248,7 +249,12 @@
             <div class="timeline-media-lane" id="timeline-audio-track" aria-label="Làn âm thanh"></div>
           </div>
         </div>
-        <p class="hint timeline-hint">Chọn cảnh để chỉnh sửa · Kéo thanh để đổi thời lượng · Kéo cảnh để sắp xếp. Chọn clip media để mở cảnh tương ứng trong trình chỉnh sửa.</p>
+        <div class="project-track-manager">
+          <div class="project-track-heading"><strong>Track độc lập</strong><span id="project-track-count">0/12 clip</span></div>
+          <label class="layer-picker" for="project-track-input">＋ Thêm ảnh, video hoặc âm thanh vào timeline<input id="project-track-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label>
+          <div class="project-track-list" id="project-track-list" aria-live="polite"></div>
+          <p class="hint timeline-hint">Clip ở track độc lập chạy theo thời gian toàn dự án, có thể phủ qua nhiều cảnh. Các lớp hiện có trong từng cảnh vẫn được giữ nguyên.</p>
+        </div>
       </section>
       <section class="subtitle-panel panel" aria-labelledby="subtitle-panel-title">
         <div class="timeline-heading"><div><span class="overline">PHỤ ĐỀ</span><h3 id="subtitle-panel-title">Lời thoại</h3></div><span id="subtitle-count">0 dòng</span></div>
