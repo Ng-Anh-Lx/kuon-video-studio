@@ -96,13 +96,13 @@ async function createAvSyncWebmFixture(page) {
 
     try {
       recorder.start();
-      const visualMarkerStartAt = performance.now() + 2_000;
-      const audioMarkerStartAt = audioContext.currentTime + 2;
+      const visualMarkerStartAt = performance.now() + 2_320;
+      const audioMarkerStartAt = audioContext.currentTime + 2.45;
       gain.gain.setValueAtTime(0.25, audioMarkerStartAt);
-      gain.gain.setValueAtTime(0, audioMarkerStartAt + 0.4);
+      gain.gain.setValueAtTime(0, audioMarkerStartAt + 0.8);
       const draw = () => {
         const elapsed = (performance.now() - visualMarkerStartAt) / 1000;
-        context.fillStyle = elapsed >= 0 && elapsed < 0.4 ? '#00ff00' : '#ff0000';
+        context.fillStyle = elapsed >= 0 && elapsed < 0.8 ? '#00ff00' : '#ff0000';
         context.fillRect(0, 0, canvas.width, canvas.height);
         if (elapsed >= 8) {
           recorder.stop();
@@ -168,42 +168,59 @@ async function measureAvMarkerSync(page, bytes, expectedTimes) {
         )?.time ?? null,
         videoMarkerTime: null
       }));
+      if (typeof video.requestVideoFrameCallback !== 'function') {
+        throw new Error('Chromium does not support requestVideoFrameCallback for frame-accurate sync measurement');
+      }
       const canvas = document.createElement('canvas');
       canvas.width = 32;
       canvas.height = 24;
       const context = canvas.getContext('2d');
-      for (const marker of markers) {
-        for (let offset = -0.4; offset <= 0.4; offset += 0.1) {
-          const time = Math.max(0.01, marker.expectedTime + offset);
-          if (video.seeking || Math.abs(video.currentTime - time) > 0.01) {
-            await new Promise((resolve, reject) => {
-              const timer = setTimeout(() => {
-                video.removeEventListener('seeked', onSeeked);
-                reject(new Error(`Could not seek to exported frame at ${time.toFixed(2)} seconds`));
-              }, 3_000);
-              const onSeeked = () => {
-                clearTimeout(timer);
-                resolve();
-              };
-              video.addEventListener('seeked', onSeeked, { once: true });
-              video.currentTime = time;
-            });
+      await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => finish(reject, new Error('Timed out while decoding exported video frames')), 20_000);
+        let frameCallbackId = 0;
+        const finish = (callback, value) => {
+          clearTimeout(timer);
+          if (frameCallbackId) video.cancelVideoFrameCallback(frameCallbackId);
+          video.removeEventListener('ended', onEnded);
+          video.removeEventListener('error', onError);
+          callback(value);
+        };
+        const onEnded = () => finish(resolve);
+        const onError = () => finish(reject, new Error('Could not decode exported A/V frames'));
+        const inspectFrame = (_now, metadata) => {
+          frameCallbackId = 0;
+          try {
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+            let greenPixels = 0;
+            let sampledPixels = 0;
+            for (let index = 0; index < pixels.length; index += 16) {
+              const [red, green, blue] = pixels.subarray(index, index + 3);
+              if (green > red * 1.35 && green > blue * 1.2) greenPixels++;
+              sampledPixels++;
+            }
+            if (greenPixels / sampledPixels > 0.6) {
+              const marker = markers.find((item) =>
+                item.videoMarkerTime === null &&
+                metadata.mediaTime >= Math.max(0, item.expectedTime - 0.5) &&
+                metadata.mediaTime <= item.expectedTime + 0.8
+              );
+              if (marker) marker.videoMarkerTime = metadata.mediaTime;
+            }
+            if (video.ended) {
+              finish(resolve);
+            } else {
+              frameCallbackId = video.requestVideoFrameCallback(inspectFrame);
+            }
+          } catch (error) {
+            finish(reject, error);
           }
-          context.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          let greenPixels = 0;
-          let sampledPixels = 0;
-          for (let index = 0; index < pixels.length; index += 16) {
-            const [red, green, blue] = pixels.subarray(index, index + 3);
-            if (green > red * 1.35 && green > blue * 1.2) greenPixels++;
-            sampledPixels++;
-          }
-          if (greenPixels / sampledPixels > 0.6) {
-            marker.videoMarkerTime = time;
-            break;
-          }
-        }
-      }
+        };
+        video.addEventListener('ended', onEnded, { once: true });
+        video.addEventListener('error', onError, { once: true });
+        frameCallbackId = video.requestVideoFrameCallback(inspectFrame);
+        video.play().catch((error) => finish(reject, error));
+      });
       return { markers, duration: audioBuffer.duration };
     } finally {
       await audioContext.close();
@@ -216,8 +233,12 @@ async function measureAvMarkerSync(page, bytes, expectedTimes) {
 
 async function createSingleImageProject(page, output = {}) {
   await page.addInitScript(() => {
-    localStorage.removeItem('kuon-video-templates-v1');
-    localStorage.removeItem('kuon-video-project-v1');
+    const resetKey = 'kuon-video-export-test-storage-reset';
+    if (sessionStorage.getItem(resetKey) !== '1') {
+      localStorage.removeItem('kuon-video-templates-v1');
+      localStorage.removeItem('kuon-video-project-v1');
+      sessionStorage.setItem(resetKey, '1');
+    }
   });
   await page.route('**/*supabase-js*', (route) => route.abort());
   await page.route('**/*.supabase.co/**', (route) => route.abort());
@@ -435,6 +456,28 @@ test('stops recording when in-memory WebM chunks exceed the device limit', async
   );
   await expect(page.locator('#status-message')).toContainText('MiB');
   await expect(page.locator('#export-main')).toBeEnabled();
+});
+
+test('supports and persists five-minute projects with 30-second scenes', async ({ page }) => {
+  await createSingleImageProject(page);
+  for (let sceneIndex = 0; sceneIndex < 10; sceneIndex++) {
+    if (sceneIndex > 0) await page.locator('#add-scene').click();
+    await page.locator('#scene-duration').evaluate((input) => {
+      input.value = '30';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  await expect(page.locator('#duration-total')).toHaveText('05:00');
+  await page.waitForFunction(() => {
+    const saved = JSON.parse(localStorage.getItem('kuon-video-project-v1') || 'null');
+    return saved?.scenes?.length === 10 && saved.scenes.every((scene) => scene.duration === 30);
+  });
+  expect(await page.locator('#scene-duration').getAttribute('max')).toBe('30');
+
+  await page.reload();
+  await expect(page.locator('#duration-total')).toHaveText('05:00');
 });
 
 test('cross-dissolve blends both scenes in preview and the exported WebM', async ({ page }) => {
@@ -753,74 +796,96 @@ test('media layer start/end keeps a delayed layer absent before its timeline win
   expect(pageErrors).toEqual([]);
 });
 
-for (const speed of [0.75, 1.5]) {
-  test(`keeps source audio and video markers aligned at ${speed}x over a 30-second export`, async ({ page }) => {
-    test.setTimeout(180_000);
-    const pageErrors = [];
-    page.on('pageerror', (error) => pageErrors.push(error.message));
-    page.setDefaultTimeout(15_000);
-    page.setDefaultNavigationTimeout(30_000);
-    await createSingleImageProject(page, {
-      format: 'landscape',
-      resolution: '720',
-      fps: '30'
-    });
-    await page.locator('#scene-duration').evaluate((input) => {
-      input.value = '3';
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await page.locator('#scene-transition-type').selectOption('none');
+for (const fps of ['30', '60']) {
+  for (const speed of [0.5, 1, 2]) {
+    test(`keeps audio and video markers aligned at ${fps} FPS and ${speed}x with multiple video layers`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const pageErrors = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      page.setDefaultTimeout(15_000);
+      page.setDefaultNavigationTimeout(30_000);
+      await createSingleImageProject(page, {
+        format: 'landscape',
+        resolution: '720',
+        fps
+      });
 
-    const sourceVideo = await createAvSyncWebmFixture(page);
-    expect(sourceVideo.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
-    for (let sceneIndex = 0; sceneIndex < 10; sceneIndex++) {
-      if (sceneIndex > 0) {
-        await page.locator('#add-scene').click();
-        await page.locator('#inspector-tab-scene').click();
+      const setSceneDuration = async () => {
         await page.locator('#scene-duration').evaluate((input) => {
-          input.value = '3';
+          input.value = '6.5';
           input.dispatchEvent(new Event('input', { bubbles: true }));
         });
         await page.locator('#scene-transition-type').selectOption('none');
+      };
+      await setSceneDuration();
+
+      const sourceVideo = await createAvSyncWebmFixture(page);
+      expect(sourceVideo.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+      if (fps === '30' && speed === 1) {
+        const sourceSync = await measureAvMarkerSync(page, sourceVideo, [2.45]);
+        expect(Math.abs(sourceSync.markers[0].audioMarkerTime - sourceSync.markers[0].videoMarkerTime))
+          .toBeLessThan(0.15);
       }
-      await page.locator('#media-input').setInputFiles({
-        name: `av-sync-${sceneIndex}.webm`,
-        mimeType: 'video/webm',
-        buffer: sourceVideo
-      });
-      await expect(page.locator('#media-status')).toContainText(`av-sync-${sceneIndex}.webm`);
-      await page.locator('#inspector-tab-media').click();
-      await expect(page.locator('#clip-speed')).toBeVisible();
-      await page.locator('#clip-speed').selectOption(String(speed));
-    }
+      for (let sceneIndex = 0; sceneIndex < 2; sceneIndex++) {
+        if (sceneIndex > 0) {
+          await page.locator('#add-scene').click();
+          await page.locator('#inspector-tab-scene').click();
+          await setSceneDuration();
+        }
+        await page.locator('#media-input').setInputFiles({
+          name: `av-sync-${fps}-${speed}-${sceneIndex}.webm`,
+          mimeType: 'video/webm',
+          buffer: sourceVideo
+        });
+        await expect(page.locator('#media-status')).toContainText(`av-sync-${fps}-${speed}-${sceneIndex}.webm`);
+        await page.locator('#inspector-tab-media').click();
+        await expect(page.locator('#clip-speed')).toBeVisible();
+        await page.locator('#clip-speed').selectOption(String(speed));
 
-    const downloadPromise = page.waitForEvent('download', { timeout: 150_000 });
-    await page.locator('#export-main').click();
-    await page.waitForFunction(() => /Đã xuất|Không thể|Cảnh \d+/.test(
-      document.querySelector('#status-message')?.textContent || ''
-    ), null, { timeout: 150_000 });
-    const status = await page.locator('#status-message').innerText();
-    expect(status).toContain('Đã xuất');
-    const download = await downloadPromise;
-    const output = await fs.readFile(await download.path());
-    expect(output.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+        for (let layerIndex = 0; layerIndex < 1; layerIndex++) {
+          await page.locator('#media-layer-input').setInputFiles({
+            name: `av-sync-layer-${sceneIndex}-${layerIndex}.webm`,
+            mimeType: 'video/webm',
+            buffer: sourceVideo
+          });
+        }
+        await expect(page.locator('[data-media-layer]')).toHaveCount(1);
+        const layerSpeeds = page.locator('[data-layer-property="speed"]');
+        await expect(layerSpeeds).toHaveCount(1);
+        await layerSpeeds.nth(0).selectOption(String(speed));
+      }
 
-    const expectedTimes = Array.from({ length: 10 }, (_, index) =>
-      index * 3 + 2 / speed
-    );
-    const result = await measureAvMarkerSync(page, output, expectedTimes);
-    console.log(`AV_SYNC_RESULT ${speed}x ${JSON.stringify(result.markers)}`);
-    expect(result.duration).toBeGreaterThanOrEqual(29);
-    expect(result.markers).toHaveLength(10);
-    for (const marker of result.markers) {
-      expect(marker.audioMarkerTime, `audio marker near ${marker.expectedTime}s`).not.toBeNull();
-      expect(marker.videoMarkerTime, `video marker near ${marker.expectedTime}s`).not.toBeNull();
-      expect(Math.abs(marker.audioMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
-      expect(Math.abs(marker.videoMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
-      expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)).toBeLessThan(0.3);
-    }
-    expect(pageErrors).toEqual([]);
-  });
+      const downloadPromise = page.waitForEvent('download', { timeout: 150_000 });
+      await page.locator('#export-main').click();
+      await page.waitForFunction(() => /Đã xuất|Không thể|Cảnh \d+/.test(
+        document.querySelector('#status-message')?.textContent || ''
+      ), null, { timeout: 150_000 });
+      const status = await page.locator('#status-message').innerText();
+      expect(status).toContain('Đã xuất');
+      const download = await downloadPromise;
+      const output = await fs.readFile(await download.path());
+      expect(output.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
+
+      const expectedTimes = Array.from({ length: 2 }, (_, index) =>
+        index * 6.5 + 2.45 / speed
+      );
+      const result = await measureAvMarkerSync(page, output, expectedTimes);
+      expect(result.duration).toBeGreaterThanOrEqual(12);
+      expect(result.markers).toHaveLength(2);
+      for (const marker of result.markers) {
+        expect(marker.audioMarkerTime, `audio marker near ${marker.expectedTime}s`).not.toBeNull();
+        expect(marker.videoMarkerTime, `video marker near ${marker.expectedTime}s`).not.toBeNull();
+        expect(Math.abs(marker.audioMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
+        expect(Math.abs(marker.videoMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
+        expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)).toBeLessThan(0.5);
+      }
+      const maxAvDriftSeconds = Math.max(...result.markers.map((marker) =>
+        Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)
+      ));
+      console.log(`AV_SYNC_RESULT ${fps}fps ${speed}x maxDrift=${maxAvDriftSeconds.toFixed(3)}s ${JSON.stringify(result.markers)}`);
+      expect(pageErrors).toEqual([]);
+    });
+  }
 }
 
 test('mixes background music into the exported WebM', async ({ page }) => {

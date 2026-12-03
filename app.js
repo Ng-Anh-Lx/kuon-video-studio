@@ -36,6 +36,7 @@
   const localTranscriber = window.VideoStudioLocalTranscriber;
   if (!localTranscriber) throw new Error('Không tải được mô-đun chép lời cục bộ.');
   const $ = (selector) => document.querySelector(selector);
+  const MAX_PROJECT_SCENE_DURATION_SECONDS = 30;
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
     back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
@@ -1557,7 +1558,11 @@
       const crop = mediaCrop.normalizeCropSettings(prior);
       return {
         id: prior?.id || uid(), kicker: prior?.kicker ?? base.kicker, title: prior?.title ?? base.title, caption: prior?.caption ?? base.caption,
-        duration: Number(prior?.duration || base.duration), fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '',
+        duration: Math.min(
+          MAX_PROJECT_SCENE_DURATION_SECONDS,
+          Math.max(2, Number(prior?.duration) || base.duration)
+        ),
+        fileName: prior?.fileName || '', mediaPath: prior?.mediaPath || '',
         mediaSizeBytes: Number(prior?.mediaSizeBytes) || 0, mediaWidth: Number(prior?.mediaWidth) || 0,
         mediaHeight: Number(prior?.mediaHeight) || 0, videoDuration: Number(prior?.videoDuration) || 0,
         trimStart: Number(prior?.trimStart) || 0, trimEnd: Number(prior?.trimEnd) || 0,
@@ -1589,7 +1594,12 @@
     if (saved?.scenes?.length > template.scenes.length) saved.scenes.slice(template.scenes.length, 12).forEach((scene) => {
       const crop = mediaCrop.normalizeCropSettings(scene);
       project.scenes.push({
-        ...scene, mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
+        ...scene,
+        duration: Math.min(
+          MAX_PROJECT_SCENE_DURATION_SECONDS,
+          Math.max(2, Number(scene.duration) || 3)
+        ),
+        mediaPositionX: crop.x, mediaPositionY: crop.y, mediaScale: crop.scale,
         transition: transitions.normalizeTransition(scene.transition),
         sourceAudioGain: audioMixer.normalizeSceneGain(scene.sourceAudioGain),
         sourceAudioFadeIn: Math.min(30, Math.max(0, Number(scene.sourceAudioFadeIn) || 0)),
@@ -1729,7 +1739,7 @@
           <strong>${String(index + 1).padStart(2, '0')} · ${escapeHtml(scene.title.replace(/\n/g, ' ')) || `Cảnh ${index + 1}`}</strong>
           <span class="timeline-start">${formatTimelineTime(start)}</span>
         </button>
-        <input class="timeline-duration-slider" type="range" min="2" max="8" step="0.1" value="${Number(scene.duration) || 3}" data-timeline-duration="${escapeHtml(scene.id)}" aria-label="Thời lượng cảnh ${index + 1}">
+        <input class="timeline-duration-slider" type="range" min="2" max="${MAX_PROJECT_SCENE_DURATION_SECONDS}" step="0.1" value="${Number(scene.duration) || 3}" data-timeline-duration="${escapeHtml(scene.id)}" aria-label="Thời lượng cảnh ${index + 1}">
         <span class="timeline-duration-label">${scene.duration}s</span>
       </div>`;
       start += Number(scene.duration) || 0;
@@ -3887,7 +3897,9 @@
       return;
     }
     recordUndo(`field:duration:${sceneId}`);
-    scene.duration = Math.round(Math.min(8, Math.max(2, Number(value) || 3)) * 10) / 10;
+    scene.duration = Math.round(
+      Math.min(MAX_PROJECT_SCENE_DURATION_SECONDS, Math.max(2, Number(value) || 3)) * 10
+    ) / 10;
     const clip = elements.timelineTrack.querySelector(`[data-timeline-scene="${CSS.escape(sceneId)}"]`);
     if (clip) {
       const width = scene.duration * TIMELINE_PIXELS_PER_SECOND;
@@ -5131,6 +5143,7 @@
         if (sceneIndex === 0 && audioElement) {
           await Promise.race([withAbort(audioElement.play(), controller.signal), recorderCompletion]);
         }
+        const mediaPlaybackPromises = [];
         if (sceneVideo) {
           const trim = videoTrim.normalize(scene, sceneVideo.duration);
           const sceneStartTime = trim?.start || 0;
@@ -5152,12 +5165,10 @@
               recorderCompletion
             ]);
           }
-          try {
-            await Promise.race([withAbort(sceneVideo.play(), controller.signal), recorderCompletion]);
-          } catch (error) {
+          mediaPlaybackPromises.push(withAbort(sceneVideo.play(), controller.signal).catch((error) => {
             if (controller.signal.aborted) throw error;
             throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
-          }
+          }));
         }
         for (const layer of media?.layers || []) {
           const element = layer.video || layer.audio;
@@ -5173,15 +5184,13 @@
             element.pause();
             continue;
           }
-          try {
-            await withAbort(element.play(), controller.signal);
-          } catch (error) {
-            if (!controller.signal.aborted) {
-              warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
-              element.muted = true;
-            }
-          }
+          mediaPlaybackPromises.push(withAbort(element.play(), controller.signal).catch((error) => {
+            if (controller.signal.aborted) throw error;
+            warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
+            element.muted = true;
+          }));
         }
+        await Promise.race([Promise.all(mediaPlaybackPromises), recorderCompletion]);
         const sceneStart = recorderStartedAt + elapsedAll * 1000;
         let frameDeadline = sceneStart;
         let previousFrameAt = null;

@@ -1,11 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 
+const MAX_PROJECT_SCENE_DURATION_SECONDS = 30;
+const MAX_PROJECT_SCENES = 12;
+const MAX_BENCHMARK_SECONDS = MAX_PROJECT_SCENE_DURATION_SECONDS * MAX_PROJECT_SCENES;
 const requestedSeconds = Number(process.env.EXPORT_BENCHMARK_SECONDS || 96);
 const outputFormat = process.env.EXPORT_BENCHMARK_FORMAT || 'webm';
 
-if (!Number.isFinite(requestedSeconds) || requestedSeconds < 2 || requestedSeconds > 96) {
-  throw new Error('EXPORT_BENCHMARK_SECONDS must be between 2 and 96 for the current 12-scene editor limit.');
+if (!Number.isFinite(requestedSeconds) || requestedSeconds < 2 || requestedSeconds > MAX_BENCHMARK_SECONDS) {
+  throw new Error(`EXPORT_BENCHMARK_SECONDS must be between 2 and ${MAX_BENCHMARK_SECONDS}.`);
 }
 if (!['webm', 'mp4'].includes(outputFormat)) {
   throw new Error('EXPORT_BENCHMARK_FORMAT must be webm or mp4.');
@@ -48,10 +54,99 @@ async function createFixture(page) {
   return Buffer.from(base64, 'base64');
 }
 
-test('benchmarks sustained 1080p60 export and reports measured resource data', async ({ page }) => {
-  const sceneCount = Math.ceil(requestedSeconds / 8);
-  const durations = Array(sceneCount).fill(8);
-  const remainder = requestedSeconds - (sceneCount - 1) * 8;
+async function browserProcessMemoryBytes(processIds) {
+  if (!processIds.length) throw new Error('Chrome did not report any process IDs.');
+  if (process.platform === 'win32') {
+    const command = `$ids = @(${processIds.join(',')}); $processes = Get-Process -Id $ids -ErrorAction SilentlyContinue; $workingSet = ($processes | Measure-Object -Property WorkingSet64 -Sum).Sum; $privateBytes = ($processes | Measure-Object -Property PrivateMemorySize64 -Sum).Sum; [pscustomobject]@{ workingSetBytes = [int64]$workingSet; privateBytes = [int64]$privateBytes } | ConvertTo-Json -Compress`;
+    const output = execFileSync('powershell.exe', [
+      '-NoProfile', '-NonInteractive', '-Command', command
+    ], { encoding: 'utf8' }).trim();
+    const memory = JSON.parse(output);
+    if (![memory.workingSetBytes, memory.privateBytes].every(Number.isSafeInteger) ||
+      memory.workingSetBytes < 0 || memory.privateBytes < 0) {
+      throw new Error(`Could not parse Chrome process-memory sample: "${output}".`);
+    }
+    return memory;
+  }
+  if (process.platform === 'linux') {
+    const residentBytes = await Promise.all(processIds.map(async (processId) => {
+      let status;
+      try {
+        status = await fs.readFile(`/proc/${processId}/status`, 'utf8');
+      } catch (error) {
+        if (error.code === 'ENOENT') return 0;
+        throw error;
+      }
+      const residentKiB = Number(status.match(/^VmRSS:\s+(\d+)\s+kB$/m)?.[1]);
+      if (!Number.isSafeInteger(residentKiB) || residentKiB < 0) {
+        throw new Error(`Could not parse resident memory for Chrome process ${processId}.`);
+      }
+      return residentKiB * 1024;
+    }));
+    return {
+      workingSetBytes: residentBytes.reduce((total, bytes) => total + bytes, 0),
+      privateBytes: null
+    };
+  }
+  return null;
+}
+
+async function startBrowserMemorySampler(browser, page) {
+  if (!['win32', 'linux'].includes(process.platform)) {
+    return {
+      async stop() {
+        return { peakWorkingSetBytes: null, peakPrivateBytes: null, sampleCount: 0 };
+      }
+    };
+  }
+
+  const session = await browser.newBrowserCDPSession();
+  let peakWorkingSetBytes = null;
+  let peakPrivateBytes = null;
+  let sampleCount = 0;
+  let samplerError = null;
+  let currentSample = null;
+  const sample = () => {
+    if (currentSample) return currentSample;
+    currentSample = (async () => {
+      try {
+        const { processInfo } = await session.send('SystemInfo.getProcessInfo');
+        const processIds = [...new Set(processInfo.map(({ id }) => id))];
+        const memory = await browserProcessMemoryBytes(processIds);
+        if (memory && Number.isFinite(memory.workingSetBytes)) {
+          peakWorkingSetBytes = Math.max(peakWorkingSetBytes || 0, memory.workingSetBytes);
+          if (Number.isFinite(memory.privateBytes)) {
+            peakPrivateBytes = Math.max(peakPrivateBytes || 0, memory.privateBytes);
+          }
+          sampleCount++;
+        }
+      } catch (error) {
+        samplerError = error;
+      } finally {
+        currentSample = null;
+      }
+    })();
+    return currentSample;
+  };
+  const timer = setInterval(() => { void sample(); }, 5_000);
+  timer.unref();
+  page.once('close', () => clearInterval(timer));
+
+  return {
+    async stop() {
+      clearInterval(timer);
+      await sample();
+      await session.detach();
+      if (samplerError) throw new Error(`Chrome memory sampling failed: ${samplerError.message}`);
+      return { peakWorkingSetBytes, peakPrivateBytes, sampleCount };
+    }
+  };
+}
+
+test('benchmarks sustained 1080p60 export and reports measured resource data', async ({ page, browser }) => {
+  const sceneCount = Math.ceil(requestedSeconds / MAX_PROJECT_SCENE_DURATION_SECONDS);
+  const durations = Array(sceneCount).fill(MAX_PROJECT_SCENE_DURATION_SECONDS);
+  const remainder = requestedSeconds - (sceneCount - 1) * MAX_PROJECT_SCENE_DURATION_SECONDS;
   durations[sceneCount - 1] = Math.max(2, Math.round(remainder * 10) / 10);
   const actualDuration = durations.reduce((sum, duration) => sum + duration, 0);
   test.setTimeout(actualDuration * 5_000 + 300_000);
@@ -131,6 +226,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
     window.__exportBenchmark = tracker;
   });
 
+  const browserMemorySampler = await startBrowserMemorySampler(browser, page);
   const downloadPromise = page.waitForEvent('download', {
     timeout: actualDuration * 5_000 + 300_000
   });
@@ -149,6 +245,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
     ? output.subarray(0, 4).toString('hex')
     : output.subarray(4, 8).toString('ascii')
   ).toBe(outputFormat === 'webm' ? '1a45dfa3' : 'ftyp');
+  const browserMemory = await browserMemorySampler.stop();
   const measurements = await page.evaluate(() => {
     const tracker = window.__exportBenchmark;
     const status = document.querySelector('#status-message');
@@ -170,8 +267,22 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
     };
   });
   const canvasFps = status.match(/tốc độ vẽ Canvas ước tính ([\d.]+) FPS/i)?.[1] || null;
+  const encodedFps = status.match(/, mã hóa ([\d.]+) FPS/i)?.[1] || null;
   const missedDeadlines = Number(status.match(/đã trễ (\d+) mốc khung hình/i)?.[1] || 0);
   const result = {
+    environment: {
+      recordedAt: new Date().toISOString(),
+      commit: process.env.GITHUB_SHA ||
+        execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(),
+      os: `${os.type()} ${os.release()}`,
+      architecture: os.arch(),
+      cpu: os.cpus()[0]?.model || null,
+      logicalProcessors: os.cpus().length,
+      installedMemoryBytes: os.totalmem(),
+      nodeVersion: process.version,
+      playwrightVersion: require('@playwright/test/package.json').version,
+      chromeVersion: browser.version()
+    },
     format: outputFormat,
     resolution: '1920x1080',
     targetFps: 60,
@@ -186,14 +297,33 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       : null,
     totalRealtimeFactor: Number((actualDuration / measurements.elapsedSeconds).toFixed(3)),
     canvasFps,
+    encodedFps,
     missedDeadlines,
     sampledPeakJsHeapMiB: measurements.peakHeapBytes === null
       ? null
       : Number((measurements.peakHeapBytes / (1024 * 1024)).toFixed(1)),
+    sampledPeakChromeWorkingSetMiB: browserMemory.peakWorkingSetBytes
+      ? Number((browserMemory.peakWorkingSetBytes / (1024 * 1024)).toFixed(1))
+      : null,
+    sampledPeakChromePrivateMiB: browserMemory.peakPrivateBytes
+      ? Number((browserMemory.peakPrivateBytes / (1024 * 1024)).toFixed(1))
+      : null,
     heapMeasurementAvailable: measurements.heapMeasurementAvailable,
     memorySampleCount: measurements.sampleCount,
+    chromeWorkingSetSampleCount: browserMemory.sampleCount,
+    chromeProcessMemoryMeasurementAvailable: browserMemory.sampleCount > 0,
     deviceMemoryGiB: measurements.deviceMemoryGiB
   };
+  const resultPath = process.env.EXPORT_BENCHMARK_RESULT_PATH;
+  if (resultPath) {
+    const absoluteResultPath = path.resolve(resultPath);
+    await fs.mkdir(path.dirname(absoluteResultPath), { recursive: true });
+    await fs.writeFile(absoluteResultPath, `${JSON.stringify(result, null, 2)}\n`);
+    console.log(`EXPORT_BENCHMARK_RESULT_FILE ${absoluteResultPath}`);
+  }
   console.log(`EXPORT_BENCHMARK_RESULT ${JSON.stringify(result)}`);
   expect(status).toContain('FPS mục tiêu 60');
+  if (['win32', 'linux'].includes(process.platform)) {
+    expect(browserMemory.sampleCount).toBeGreaterThan(0);
+  }
 });
