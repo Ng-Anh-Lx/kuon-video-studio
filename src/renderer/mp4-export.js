@@ -52,8 +52,9 @@
       settings.requireAudio ? '0:a:0' : '0:a?',
       '-c:v', 'libx264',
       '-preset', settings.preset,
-      '-vf', 'format=yuv420p',
+      '-vf', 'scale=iw:ih:in_range=auto:out_range=tv,format=yuv420p',
       '-pix_fmt', 'yuv420p',
+      '-color_range', 'tv',
       '-fps_mode', 'cfr',
       '-r', String(settings.fps)
     ];

@@ -9,7 +9,12 @@ test('MP4 quality mode uses configurable CRF, preset, FPS, AAC, yuv420p and fast
   assert.ok(args.includes('libx264'));
   assert.ok(args.includes('aac'));
   assert.ok(args.includes('yuv420p'));
-  assert.deepEqual(args.slice(args.indexOf('-vf'), args.indexOf('-vf') + 2), ['-vf', 'format=yuv420p']);
+  assert.deepEqual(args.slice(args.indexOf('-vf'), args.indexOf('-vf') + 2), [
+    '-vf', 'scale=iw:ih:in_range=auto:out_range=tv,format=yuv420p'
+  ]);
+  assert.deepEqual(args.slice(args.indexOf('-color_range'), args.indexOf('-color_range') + 2), [
+    '-color_range', 'tv'
+  ]);
   assert.ok(args.includes('+faststart'));
   assert.ok(args.includes('19'));
   assert.ok(args.includes('medium'));
