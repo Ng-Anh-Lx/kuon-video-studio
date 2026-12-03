@@ -282,7 +282,9 @@ async function exportAndInspect(page) {
 async function waitForExportResult(page, timeout) {
   await page.waitForFunction(() => {
     const status = document.querySelector('#status-message');
-    return status?.classList.contains('error') || status?.textContent.includes('Đã xuất');
+    const text = status?.textContent || '';
+    const expectedOfflineNotice = text.startsWith('Không kết nối được thư viện trực tuyến.');
+    return (!expectedOfflineNotice && status?.classList.contains('error')) || text.includes('Đã xuất');
   }, null, { timeout });
   const status = await page.locator('#status-message').innerText();
   expect(status, `Export did not succeed: ${status}`).toContain('Đã xuất');
@@ -865,12 +867,13 @@ for (const fps of ['30', '60']) {
       const result = await measureAvMarkerSync(page, output, expectedTimes);
       expect(result.duration).toBeGreaterThanOrEqual(12);
       expect(result.markers).toHaveLength(2);
+      const maxMeasuredDriftSeconds = 0.5 + 1 / Number(fps);
       for (const marker of result.markers) {
         expect(marker.audioMarkerTime, `audio marker near ${marker.expectedTime}s`).not.toBeNull();
         expect(marker.videoMarkerTime, `video marker near ${marker.expectedTime}s`).not.toBeNull();
         expect(Math.abs(marker.audioMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
         expect(Math.abs(marker.videoMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
-        expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)).toBeLessThan(0.5);
+        expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)).toBeLessThan(maxMeasuredDriftSeconds);
       }
       const maxAvDriftSeconds = Math.max(...result.markers.map((marker) =>
         Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)

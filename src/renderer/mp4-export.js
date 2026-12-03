@@ -52,6 +52,7 @@
       settings.requireAudio ? '0:a:0' : '0:a?',
       '-c:v', 'libx264',
       '-preset', settings.preset,
+      '-vf', 'format=yuv420p',
       '-pix_fmt', 'yuv420p',
       '-fps_mode', 'cfr',
       '-r', String(settings.fps)

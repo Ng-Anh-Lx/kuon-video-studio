@@ -4881,8 +4881,11 @@
       return;
     }
     let stream;
+    let canvasVideoTrack = null;
     try {
       stream = canvas.captureStream(fps);
+      canvasVideoTrack = stream.getVideoTracks()[0] || null;
+      if (!canvasVideoTrack) throw new Error('Canvas stream did not provide a video track.');
     } catch (error) {
       setStatus(`Không thể khởi tạo luồng ghi video. ${error.message}`, true);
       return;
@@ -5041,10 +5044,14 @@
       const intermediateLimitMiB = exportQuality.safeIntermediateLimitMiB(deviceMemoryGiB);
       const intermediateLimitBytes = intermediateLimitMiB * 1024 * 1024;
       let recordedBytes = 0;
+      let dataAvailableEvents = 0;
+      let nonEmptyDataAvailableEvents = 0;
       const chunks = [];
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
       recorder.ondataavailable = (event) => {
+        dataAvailableEvents++;
         if (!event.data.size || recordingLimitError) return;
+        nonEmptyDataAvailableEvents++;
         if (exportQuality.wouldExceedByteLimit(recordedBytes, event.data.size, intermediateLimitBytes)) {
           recordingLimitError = new Error(
             `Tệp ghi vượt quá giới hạn ${intermediateLimitMiB} MiB cho máy có ~${deviceMemoryGiB || 'không xác định'} GB RAM; hãy giảm thời lượng, độ phân giải hoặc bitrate để tránh thiếu bộ nhớ.`
@@ -5330,7 +5337,14 @@
       }
       let blob = new Blob(chunks, { type: mimeType });
       chunks.length = 0;
-      if (!blob.size) throw new Error('Tệp video được tạo nhưng không có dữ liệu.');
+      if (!blob.size) {
+        const trackState = canvasVideoTrack
+          ? `${canvasVideoTrack.readyState}${canvasVideoTrack.muted ? ', muted' : ''}, ${canvasVideoTrack.getSettings().frameRate || 'unknown'} FPS`
+          : 'missing';
+        throw new Error(
+          `Tệp video được tạo nhưng không có dữ liệu (${dataAvailableEvents} lần nhận dữ liệu, ${nonEmptyDataAvailableEvents} khối không rỗng, track ${trackState}).`
+        );
+      }
       let extension = 'webm';
       let encodedMetadata = null;
       if (outputFormat === 'mp4') {
