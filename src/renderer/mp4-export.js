@@ -181,7 +181,9 @@
 
   function validateMp4Metadata(metadata, expected = {}) {
     if (metadata.videoCodec !== 'h264') throw new Error('Tệp MP4 không chứa video H.264.');
-    if (metadata.pixelFormat !== 'yuv420p') throw new Error('Tệp MP4 không dùng pixel format yuv420p.');
+    if (metadata.pixelFormat !== 'yuv420p') {
+      throw new Error(`Tệp MP4 dùng pixel format ${metadata.pixelFormat || 'không xác định'} thay vì yuv420p.`);
+    }
     if (!metadata.fastStart) throw new Error('MP4 thiếu metadata fast-start hợp lệ.');
     if (expected.width && metadata.width !== expected.width) {
       throw new Error(`Độ rộng MP4 thực tế ${metadata.width}px không khớp ${expected.width}px.`);

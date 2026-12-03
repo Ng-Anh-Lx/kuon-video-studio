@@ -270,17 +270,23 @@ async function createSingleImageProject(page, output = {}) {
 async function exportAndInspect(page) {
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
-  await page.waitForFunction(() => {
-    const status = document.querySelector('#status-message')?.textContent || '';
-    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
-  }, null, { timeout: 45_000 });
-  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  await waitForExportResult(page, 45_000);
   const download = await downloadPromise;
   const outputPath = await download.path();
   expect(outputPath).toBeTruthy();
   const output = await fs.readFile(outputPath);
   expect(output.length).toBeGreaterThan(0);
   return inspectPlayableVideo(page, output);
+}
+
+async function waitForExportResult(page, timeout) {
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#status-message');
+    return status?.classList.contains('error') || status?.textContent.includes('Đã xuất');
+  }, null, { timeout });
+  const status = await page.locator('#status-message').innerText();
+  expect(status, `Export did not succeed: ${status}`).toContain('Đã xuất');
+  return status;
 }
 
 async function inspectPlayableVideo(page, bytes, mimeType = 'video/webm') {
@@ -613,11 +619,7 @@ test('MP4 requires AAC for an independent audio timeline clip', async ({ page })
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
-  await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
-    document.querySelector('#status-message')?.textContent || ''
-  ), null, { timeout: 210_000 });
-  const status = await page.locator('#status-message').innerText();
-  expect(status).toContain('Đã xuất');
+  const status = await waitForExportResult(page, 210_000);
   expect(status).toContain('âm thanh AAC');
 
   const download = await downloadPromise;
@@ -679,12 +681,7 @@ test('exports a playable H.264 MP4 with selected VBR target and verified metadat
 
   const downloadPromise = page.waitForEvent('download');
   await page.locator('#export-main').click();
-  await page.waitForFunction(() => {
-    const status = document.querySelector('#status-message')?.textContent || '';
-    return /Đã xuất|Tệp video|Cảnh \d+/.test(status);
-  }, null, { timeout: 210_000 });
-  const status = await page.locator('#status-message').innerText();
-  expect(status).toContain('Đã xuất');
+  const status = await waitForExportResult(page, 210_000);
   expect(status).toContain('H.264');
   expect(status).toContain('1280×720');
   expect(status).toContain('FPS mã hóa MP4 theo metadata: 30.00');
@@ -725,11 +722,7 @@ for (const mp4Case of [
 
     const downloadPromise = page.waitForEvent('download');
     await page.locator('#export-main').click();
-    await page.waitForFunction(() => /Đã xuất|Cảnh \d+/.test(
-      document.querySelector('#status-message')?.textContent || ''
-    ), null, { timeout: 210_000 });
-    const status = await page.locator('#status-message').innerText();
-    expect(status).toContain('Đã xuất');
+    const status = await waitForExportResult(page, 210_000);
     expect(status).toContain('H.264');
     expect(status).toContain('1280×720');
 

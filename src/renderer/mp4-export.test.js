@@ -143,6 +143,10 @@ test('MP4 metadata probe checks codec, pixel format, dimensions, frame rate and 
       fastStart: true
     }
   );
+  assert.throws(
+    () => mp4Export.validateMp4Metadata({ ...metadata, pixelFormat: 'yuv422p' }),
+    /pixel format yuv422p thay vì yuv420p/
+  );
   assert.throws(() => mp4Export.validateMp4Metadata(metadata, { fps: 60 }), /FPS MP4 thực tế/);
   assert.equal(mp4Export.hasFastStart(new Uint8Array([
     0, 0, 0, 8, 102, 116, 121, 112,
