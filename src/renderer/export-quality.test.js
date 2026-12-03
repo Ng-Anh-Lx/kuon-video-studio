@@ -3,7 +3,8 @@ const test = require('node:test');
 const {
   coverScale, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps,
   estimateOutputBytes, estimateAverageBitrate, isHighExportLoad,
-  shouldWarnAboutOutputMemory, safeIntermediateLimitMiB, findUnavailableMediaScenes
+  shouldWarnAboutOutputMemory, safeIntermediateLimitMiB, wouldExceedByteLimit,
+  findUnavailableMediaScenes
 } = require('./export-quality.js');
 
 test('detects sources that need upscaling after cover-cropping to the output ratio', () => {
@@ -51,6 +52,12 @@ test('sets WebM intermediate limits from available device memory', () => {
   assert.equal(safeIntermediateLimitMiB(8), 300);
   assert.equal(safeIntermediateLimitMiB(16), 400);
   assert.equal(safeIntermediateLimitMiB(0), 256);
+});
+
+test('rejects a recording chunk that would exceed the in-memory byte limit', () => {
+  assert.equal(wouldExceedByteLimit(90, 10, 100), false);
+  assert.equal(wouldExceedByteLimit(90, 11, 100), true);
+  assert.throws(() => wouldExceedByteLimit(0, 1, 0), RangeError);
 });
 
 test('finds selected media that is missing or unavailable before export', () => {

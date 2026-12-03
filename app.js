@@ -4879,6 +4879,7 @@
     let prefetchedSceneIndex = -1, prefetchedScenePromise = null;
     let recorderStopped = null, recorderCompletion = null, recorderVideoBitrate = 0;
     let recorderStarted = false, recorderDidStop = false, recorderFailure = null;
+    let recordingLimitError = null;
     let recorderStartedAt = 0, recorderStoppedAt = 0, downloadUrl = '';
     let masterGain = null, musicGainNode = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
     let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null, previousSceneFrame = null;
@@ -5024,9 +5025,25 @@
           }
         }
       }
+      const deviceMemoryGiB = Number(navigator.deviceMemory) || 0;
+      const intermediateLimitMiB = exportQuality.safeIntermediateLimitMiB(deviceMemoryGiB);
+      const intermediateLimitBytes = intermediateLimitMiB * 1024 * 1024;
+      let recordedBytes = 0;
       const chunks = [];
       recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate });
-      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.ondataavailable = (event) => {
+        if (!event.data.size || recordingLimitError) return;
+        if (exportQuality.wouldExceedByteLimit(recordedBytes, event.data.size, intermediateLimitBytes)) {
+          recordingLimitError = new Error(
+            `Tệp ghi vượt quá giới hạn ${intermediateLimitMiB} MiB cho máy có ~${deviceMemoryGiB || 'không xác định'} GB RAM; hãy giảm thời lượng, độ phân giải hoặc bitrate để tránh thiếu bộ nhớ.`
+          );
+          controller.abort();
+          if (recorder.state !== 'inactive') recorder.stop();
+          return;
+        }
+        recordedBytes += event.data.size;
+        chunks.push(event.data);
+      };
       recorderStopped = new Promise((resolve) => {
         recorder.addEventListener('stop', () => {
           recorderDidStop = true;
@@ -5296,6 +5313,7 @@
       if (recorder.state !== 'inactive') recorder.stop();
       await waitForRecorderStop(recorderStopped, 5000);
       await recorderCompletion;
+      if (recordingLimitError) throw recordingLimitError;
       if (controller.signal.aborted) {
         setStatus('Đã hủy xuất video.');
         elements.exportHint.textContent = 'Quá trình xuất đã được hủy; không tạo tệp.';
@@ -5307,8 +5325,6 @@
       let extension = 'webm';
       let encodedMetadata = null;
       if (outputFormat === 'mp4') {
-        const deviceMemoryGiB = Number(navigator.deviceMemory) || 0;
-        const intermediateLimitMiB = exportQuality.safeIntermediateLimitMiB(deviceMemoryGiB);
         if (blob.size > intermediateLimitMiB * 1024 * 1024) {
           throw new Error(`Tệp dựng trung gian vượt quá ${intermediateLimitMiB} MB cho máy có ~${deviceMemoryGiB || 'không xác định'} GB RAM; hãy xuất ở 720p hoặc giảm thời lượng để tránh thiếu bộ nhớ khi chuyển MP4.`);
         }
@@ -5395,7 +5411,7 @@
       elements.exportHint.textContent = `Hoàn tất: ${(blob.size / 1_000_000).toFixed(1)} MB; bitrate trung bình toàn tệp ${(averageBitrate / 1_000_000).toFixed(1)} Mbps; mục tiêu ${fps} FPS, vẽ Canvas ${measuredFps.toFixed(1)} FPS${encodedMetadata ? `, mã hóa ${encodedMetadata.fps.toFixed(2)} FPS` : '; FPS mã hóa chưa đo trực tiếp'}.`;
       elements.progress.style.width = '100%'; elements.currentTime.textContent = formatTime(totalDuration());
     } catch (error) {
-      const wasCancelled = controller.signal.aborted && !recorderFailure;
+      const wasCancelled = controller.signal.aborted && !recorderFailure && !recordingLimitError;
       if (!controller.signal.aborted) controller.abort();
       let cleanupIssue = '';
       if (recorderStarted && recorder && recorder.state !== 'inactive') {
@@ -5421,6 +5437,7 @@
         });
       }
       if (recorderFailure) error = recorderFailure;
+      if (recordingLimitError) error = recordingLimitError;
       if (wasCancelled) {
         const cancellationMessage = cleanupIssue
           ? `${exportCancellationMessage || 'Đã hủy xuất video.'} ${cleanupIssue}`

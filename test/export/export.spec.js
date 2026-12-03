@@ -376,6 +376,67 @@ test('exports a playable WebM using the browser MediaRecorder', async ({ page })
   expect(pageErrors).toEqual([]);
 });
 
+test('stops recording when in-memory WebM chunks exceed the device limit', async ({ page }) => {
+  await page.addInitScript(() => {
+    class OversizedChunkRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+
+      constructor(_stream, options) {
+        this.mimeType = options.mimeType;
+        this.videoBitsPerSecond = options.videoBitsPerSecond;
+        this.state = 'inactive';
+        this.listeners = new Map();
+      }
+
+      addEventListener(type, listener, options = {}) {
+        const listeners = this.listeners.get(type) || [];
+        listeners.push({ listener, once: options.once });
+        this.listeners.set(type, listeners);
+      }
+
+      dispatch(type, event = {}) {
+        const handler = this[`on${type}`];
+        if (typeof handler === 'function') handler(event);
+        const listeners = this.listeners.get(type) || [];
+        for (const entry of [...listeners]) {
+          entry.listener(event);
+          if (entry.once) {
+            const current = this.listeners.get(type) || [];
+            this.listeners.set(type, current.filter((candidate) => candidate !== entry));
+          }
+        }
+      }
+
+      start() {
+        this.state = 'recording';
+        setTimeout(() => {
+          this.dispatch('dataavailable', { data: { size: 401 * 1024 * 1024 } });
+        }, 0);
+      }
+
+      stop() {
+        if (this.state === 'inactive') return;
+        this.state = 'inactive';
+        setTimeout(() => this.dispatch('stop'), 0);
+      }
+    }
+
+    window.MediaRecorder = OversizedChunkRecorder;
+  });
+  await createSingleImageProject(page);
+
+  await page.locator('#export-main').click();
+  await page.waitForFunction(
+    () => document.querySelector('#status-message')?.textContent.includes('vượt quá giới hạn'),
+    null,
+    { timeout: 45_000 }
+  );
+  await expect(page.locator('#status-message')).toContainText('MiB');
+  await expect(page.locator('#export-main')).toBeEnabled();
+});
+
 test('cross-dissolve blends both scenes in preview and the exported WebM', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));

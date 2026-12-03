@@ -74,6 +74,14 @@
     return 256;
   }
 
+  function wouldExceedByteLimit(currentBytes, additionalBytes, limitBytes) {
+    if (![currentBytes, additionalBytes, limitBytes].every(Number.isSafeInteger) ||
+      currentBytes < 0 || additionalBytes < 0 || limitBytes <= 0) {
+      throw new RangeError('Byte counts must be non-negative safe integers and the limit must be positive.');
+    }
+    return currentBytes > limitBytes - additionalBytes;
+  }
+
   function findUnavailableMediaScenes(scenes, availableSceneIds) {
     if (!Array.isArray(scenes)) return [];
     const availableIds = availableSceneIds instanceof Set ? availableSceneIds : new Set();
@@ -95,6 +103,7 @@
     isHighExportLoad,
     shouldWarnAboutOutputMemory,
     safeIntermediateLimitMiB,
+    wouldExceedByteLimit,
     findUnavailableMediaScenes
   });
 }));
