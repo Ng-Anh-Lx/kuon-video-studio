@@ -12,6 +12,9 @@ module.exports = defineConfig({
     baseURL: 'http://127.0.0.1:5173',
     browserName: 'chromium',
     headless: true,
+    screenshot: 'only-on-failure',
+    trace: 'retain-on-failure',
+    video: 'retain-on-failure',
     launchOptions: { channel: 'chrome' }
   },
   webServer: {

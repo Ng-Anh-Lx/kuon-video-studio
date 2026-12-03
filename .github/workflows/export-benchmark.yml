@@ -1,0 +1,44 @@
+name: Export benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      duration_seconds:
+        description: Timeline duration at 1080p60
+        required: true
+        type: choice
+        default: '96'
+        options:
+          - '96'
+          - '300'
+          - '360'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Chromium 1080p60 benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chrome
+      - run: npm run benchmark:export
+        env:
+          EXPORT_BENCHMARK_SECONDS: ${{ inputs.duration_seconds }}
+          EXPORT_BENCHMARK_FORMAT: webm
+          EXPORT_BENCHMARK_RESULT_PATH: benchmark-results/export-benchmark.json
+      - name: Upload benchmark result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-benchmark-${{ github.sha }}-${{ inputs.duration_seconds }}s
+          path: benchmark-results/
+          if-no-files-found: ignore
+          retention-days: 30
