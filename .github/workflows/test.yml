@@ -46,3 +46,28 @@ jobs:
             playwright-report/
           if-no-files-found: ignore
           retention-days: 7
+
+  supabase-rls:
+    name: Supabase RLS pgTAP
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ^2
+      - run: supabase init --force
+      - name: Load database setup as local migrations
+        run: |
+          mkdir -p supabase/migrations
+          cp supabase/setup.sql supabase/migrations/20260101000000_setup.sql
+          cp supabase/admin-features.sql supabase/migrations/20260101000001_admin_features.sql
+          cp supabase/projects.sql supabase/migrations/20260101000002_projects.sql
+          cp supabase/ai-features.sql supabase/migrations/20260101000003_ai_features.sql
+          cp supabase/stage-three.sql supabase/migrations/20260101000004_stage_three.sql
+      - run: supabase start
+      - run: supabase db reset
+      - run: supabase test db
+      - name: Stop local Supabase stack
+        if: always()
+        run: supabase stop --no-backup
