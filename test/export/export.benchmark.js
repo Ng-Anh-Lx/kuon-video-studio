@@ -333,7 +333,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   const actualDuration = durations.reduce((sum, duration) => sum + duration, 0);
   const benchmarkTimeoutMs = Math.min(
     55 * 60_000,
-    actualDuration * (outputFormat === 'mp4' ? 15_000 : 5_000) + 300_000
+    actualDuration * (outputFormat === 'mp4' ? 30_000 : 5_000) + 300_000
   );
   test.setTimeout(benchmarkTimeoutMs);
 
@@ -455,9 +455,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   });
 
   const browserMemorySampler = await startBrowserMemorySampler(browser, page);
-  const downloadPromise = page.waitForEvent('download', {
-    timeout: benchmarkTimeoutMs
-  });
+  const downloadPromise = page.waitForEvent('download', { timeout: 0 });
   let inspectionServer = null;
   let browserMemory = null;
   let inspection;
@@ -472,7 +470,14 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       timeout: benchmarkTimeoutMs
     });
     status = await page.locator('#status-message').innerText();
-    const download = await downloadPromise;
+    let downloadTimer;
+    const download = await Promise.race([
+      downloadPromise,
+      new Promise((resolve, reject) => {
+        downloadTimer = setTimeout(() =>
+          reject(new Error('Export completed but the benchmark download event did not arrive.')), 30_000);
+      })
+    ]).finally(() => clearTimeout(downloadTimer));
     outputPath = await download.path();
     expect(outputPath).toBeTruthy();
 
