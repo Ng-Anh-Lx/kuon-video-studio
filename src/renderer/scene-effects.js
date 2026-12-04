@@ -9,7 +9,9 @@
   const IMAGE_MOTIONS = Object.freeze(['none', 'pan-left', 'pan-right', 'pan-up', 'pan-down', 'zoom-in', 'zoom-out']);
   const BEAT_MOTION_EFFECTS = Object.freeze(['none', 'camera-shake', 'zoom-impact', 'flash', 'impact-frame', 'motion-blur']);
   const COLOR_FILTERS = Object.freeze(['none', 'warm', 'cool', 'monochrome', 'sepia', 'vivid']);
-  const MAX_KEYFRAMES = 16;
+  const KEYFRAME_PROPERTIES = Object.freeze(['zoom', 'x', 'y', 'opacity']);
+  const MAX_KEYFRAMES_PER_PROPERTY = 64;
+  const KEYFRAME_DEFAULTS = Object.freeze({ zoom: 1, x: 0, y: 0, opacity: 1 });
 
   function bounded(value, minimum, maximum, fallback) {
     if (value === null || value === undefined || value === '') return fallback;
@@ -18,45 +20,60 @@
   }
 
   function normalizeKeyframes(keyframes = {}) {
-    const normalizeFrame = (frame, index = 0) => {
-      if (!frame || typeof frame !== 'object') frame = {};
-      return {
-        id: typeof frame.id === 'string' && frame.id ? frame.id : `keyframe-${index}`,
-        position: bounded(frame.position, 0, 1, index === 0 ? 0 : 1),
-        zoom: bounded(frame.zoom, 1, 3, 1),
-        x: bounded(frame.x, -50, 50, 0),
-        y: bounded(frame.y, -50, 50, 0),
-        opacity: bounded(frame.opacity, 0, 1, 1)
-      };
-    };
-    const source = Array.isArray(keyframes?.points)
-      ? keyframes.points.slice(0, MAX_KEYFRAMES)
+    const legacyPoints = Array.isArray(keyframes?.points)
+      ? keyframes.points
       : [
           { id: 'keyframe-start', position: 0, ...keyframes?.start },
           { id: 'keyframe-end', position: 1, ...keyframes?.end }
         ];
-    const points = (source.length ? source : [
-      { id: 'keyframe-start', position: 0 },
-      { id: 'keyframe-end', position: 1 }
-    ]).map(normalizeFrame).sort((a, b) => a.position - b.position);
-    const uniquePoints = [];
-    const ids = new Set();
-    for (const point of points) {
-      if (uniquePoints.length && point.position - uniquePoints[uniquePoints.length - 1].position < 0.001) {
-        ids.delete(uniquePoints.pop().id);
+    const bounds = {
+      zoom: [1, 3],
+      x: [-50, 50],
+      y: [-50, 50],
+      opacity: [0, 1]
+    };
+    const tracks = {};
+    for (const property of KEYFRAME_PROPERTIES) {
+      const source = Array.isArray(keyframes?.tracks?.[property])
+        ? keyframes.tracks[property]
+        : legacyPoints.map((frame) => ({
+            id: frame?.id,
+            position: frame?.position,
+            value: frame?.[property]
+          }));
+      const [minimum, maximum] = bounds[property];
+      const points = source.slice(0, MAX_KEYFRAMES_PER_PROPERTY)
+        .map((frame, index) => ({
+          id: typeof frame?.id === 'string' && frame.id ? frame.id : `${property}-${index}`,
+          position: bounded(frame?.position, 0, 1, index === 0 ? 0 : 1),
+          value: bounded(frame?.value, minimum, maximum, KEYFRAME_DEFAULTS[property])
+        }))
+        .sort((a, b) => a.position - b.position);
+      const uniquePoints = [];
+      const ids = new Set();
+      for (const point of points) {
+        if (uniquePoints.length && point.position - uniquePoints[uniquePoints.length - 1].position < 0.001) {
+          ids.delete(uniquePoints.pop().id);
+        }
+        const baseId = point.id;
+        let suffix = 1;
+        while (ids.has(point.id)) point.id = `${baseId}-${suffix++}`;
+        ids.add(point.id);
+        uniquePoints.push(point);
       }
-      const baseId = point.id;
-      let suffix = 1;
-      while (ids.has(point.id)) point.id = `${baseId}-${suffix++}`;
-      ids.add(point.id);
-      uniquePoints.push(point);
+      if (!uniquePoints.length) {
+        uniquePoints.push(
+          { id: `${property}-start`, position: 0, value: KEYFRAME_DEFAULTS[property] },
+          { id: `${property}-end`, position: 1, value: KEYFRAME_DEFAULTS[property] }
+        );
+      } else if (uniquePoints.length === 1) {
+        const position = uniquePoints[0].position === 1 ? 0 : 1;
+        uniquePoints.push({ ...uniquePoints[0], id: `${uniquePoints[0].id}-end`, position });
+        uniquePoints.sort((a, b) => a.position - b.position);
+      }
+      tracks[property] = uniquePoints;
     }
-    if (uniquePoints.length === 1) {
-      const position = uniquePoints[0].position === 1 ? 0 : 1;
-      uniquePoints.push({ ...uniquePoints[0], id: `${uniquePoints[0].id}-end`, position });
-      uniquePoints.sort((a, b) => a.position - b.position);
-    }
-    return { points: uniquePoints };
+    return { tracks };
   }
 
   function progress(elapsed, duration) {
@@ -65,24 +82,18 @@
   }
 
   function interpolateKeyframes(keyframes, elapsed, duration) {
-    const frames = normalizeKeyframes(keyframes).points;
     const amount = progress(elapsed, duration);
-    const rightIndex = frames.findIndex((frame) => frame.position >= amount);
-    if (rightIndex < 0) {
-      const { zoom, x, y, opacity } = frames[frames.length - 1];
-      return { zoom, x, y, opacity };
-    }
-    if (rightIndex <= 0) {
-      const { zoom, x, y, opacity } = frames[0];
-      return { zoom, x, y, opacity };
-    }
-    const left = frames[rightIndex - 1];
-    const right = frames[rightIndex];
-    const segmentProgress = (amount - left.position) / (right.position - left.position);
-    return Object.fromEntries(['zoom', 'x', 'y', 'opacity'].map((property) => [
-      property,
-      left[property] + (right[property] - left[property]) * segmentProgress
-    ]));
+    const tracks = normalizeKeyframes(keyframes).tracks;
+    return Object.fromEntries(KEYFRAME_PROPERTIES.map((property) => {
+      const frames = tracks[property];
+      const rightIndex = frames.findIndex((frame) => frame.position >= amount);
+      if (rightIndex < 0) return [property, frames[frames.length - 1].value];
+      if (rightIndex <= 0) return [property, frames[0].value];
+      const left = frames[rightIndex - 1];
+      const right = frames[rightIndex];
+      const segmentProgress = (amount - left.position) / (right.position - left.position);
+      return [property, left.value + (right.value - left.value) * segmentProgress];
+    }));
   }
 
   function normalizeImageMotion(value) {
@@ -183,8 +194,8 @@
   }
 
   function maximumMediaScale(scene, isImage) {
-    const frames = normalizeKeyframes(scene?.keyframes).points;
-    const keyframeZoom = Math.max(...frames.map((frame) => frame.zoom));
+    const frames = normalizeKeyframes(scene?.keyframes).tracks.zoom;
+    const keyframeZoom = Math.max(...frames.map((frame) => frame.value));
     const imageMotion = isImage ? normalizeImageMotion(scene?.imageMotion) : 'none';
     const motionZoom = imageMotion === 'zoom-in' || imageMotion === 'zoom-out' ? 1.25 : 1;
     const beatEffect = normalizeBeatMotionEffect(scene?.motionEffect);
@@ -231,7 +242,8 @@
     IMAGE_MOTIONS,
     BEAT_MOTION_EFFECTS,
     COLOR_FILTERS,
-    MAX_KEYFRAMES,
+    KEYFRAME_PROPERTIES,
+    MAX_KEYFRAMES_PER_PROPERTY,
     normalizeKeyframes,
     interpolateKeyframes,
     normalizeImageMotion,

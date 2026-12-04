@@ -21,13 +21,13 @@ test('keyframes interpolate through sorted intermediate points and migrate legac
       { id: 'start', position: 0, zoom: 1, x: -20, y: 0, opacity: 1 }
     ]
   });
-  assert.equal(frames.points.length, 3);
+  assert.equal(frames.tracks.zoom.length, 3);
   assert.deepEqual(effects.interpolateKeyframes(frames, 1.5, 4), {
     zoom: 1.75, x: -5, y: 7.5, opacity: 0.625
   });
   assert.deepEqual(effects.normalizeKeyframes({
     start: { zoom: 1.2 }, end: { zoom: 2 }
-  }).points.map((frame) => [frame.position, frame.zoom]), [[0, 1.2], [1, 2]]);
+  }).tracks.zoom.map((frame) => [frame.position, frame.value]), [[0, 1.2], [1, 2]]);
   const partialFrames = {
     points: [
       { id: 'early', position: 0.25, zoom: 1 },
@@ -38,13 +38,36 @@ test('keyframes interpolate through sorted intermediate points and migrate legac
   assert.equal(effects.interpolateKeyframes(partialFrames, 4, 4).zoom, 2);
 });
 
-test('keyframe normalization enforces the per-scene point limit', () => {
-  const points = Array.from({ length: 20 }, (_, index) => ({
+test('keyframe property tracks can use independent point positions and values', () => {
+  const keyframes = effects.normalizeKeyframes({
+    tracks: {
+      zoom: [
+        { id: 'zoom-start', position: 0, value: 1 },
+        { id: 'zoom-mid', position: 0.5, value: 2 },
+        { id: 'zoom-end', position: 1, value: 1 }
+      ],
+      opacity: [
+        { id: 'opacity-start', position: 0, value: 1 },
+        { id: 'opacity-end', position: 1, value: 0 }
+      ]
+    }
+  });
+  assert.deepEqual(effects.interpolateKeyframes(keyframes, 1, 4), {
+    zoom: 1.5, x: 0, y: 0, opacity: 0.75
+  });
+  assert.deepEqual(keyframes.tracks.zoom.map((frame) => frame.position), [0, 0.5, 1]);
+  assert.deepEqual(keyframes.tracks.opacity.map((frame) => frame.position), [0, 1]);
+});
+
+test('keyframe normalization enforces a safe limit per property', () => {
+  const points = Array.from({ length: 80 }, (_, index) => ({
     id: `frame-${index}`,
-    position: index / 19,
-    zoom: 1
+    position: index / 79,
+    value: 1 + index / 79
   }));
-  assert.equal(effects.normalizeKeyframes({ points }).points.length, effects.MAX_KEYFRAMES);
+  const tracks = effects.normalizeKeyframes({ tracks: { zoom: points } }).tracks;
+  assert.equal(tracks.zoom.length, effects.MAX_KEYFRAMES_PER_PROPERTY);
+  assert.equal(tracks.opacity.length, 2);
 });
 
 test('image motion presets ease to their endpoint and leave video media unchanged', () => {

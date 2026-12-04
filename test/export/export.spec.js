@@ -850,18 +850,30 @@ test('scene transform keyframes can be added at the playhead and persisted', asy
   await createSingleImageProject(page);
   await page.locator('#inspector-tab-media').click();
   await page.locator('#keyframe-panel summary').click();
-  await expect(page.locator('.scene-keyframe')).toHaveCount(2);
+  const zoomTrack = page.locator('.scene-keyframe-track').nth(0);
+  const opacityTrack = page.locator('.scene-keyframe-track').nth(3);
+  await expect(zoomTrack.locator('.scene-keyframe')).toHaveCount(2);
+  await expect(opacityTrack.locator('.scene-keyframe')).toHaveCount(2);
 
   await page.locator('#play-button').click();
   await page.waitForTimeout(600);
   await page.locator('#play-button').click();
-  await page.locator('#keyframe-add').click();
-  await expect(page.locator('.scene-keyframe')).toHaveCount(3);
-  const middleKeyframe = page.locator('.scene-keyframe').nth(1);
-  const position = Number(await middleKeyframe.locator('[data-keyframe-field="position"]').inputValue());
+  await zoomTrack.locator('[data-keyframe-add-property="zoom"]').click();
+  await expect(zoomTrack.locator('.scene-keyframe')).toHaveCount(3);
+  await expect(opacityTrack.locator('.scene-keyframe')).toHaveCount(2);
+  await opacityTrack.locator('[data-keyframe-add-property="opacity"]').click();
+  await expect(zoomTrack.locator('.scene-keyframe')).toHaveCount(3);
+  await expect(opacityTrack.locator('.scene-keyframe')).toHaveCount(3);
+  const middleKeyframe = zoomTrack.locator('.scene-keyframe').nth(1);
+  const positionControl = middleKeyframe.locator('[data-keyframe-field="position"]');
+  const position = Number(await positionControl.inputValue());
   expect(position).toBeGreaterThan(0);
   expect(position).toBeLessThan(1000);
-  await middleKeyframe.locator('[data-keyframe-field="zoom"]').evaluate((input) => {
+  await positionControl.evaluate((input) => {
+    input.value = '400';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await middleKeyframe.locator('[data-keyframe-field="value"]').evaluate((input) => {
     input.value = '200';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
@@ -869,9 +881,11 @@ test('scene transform keyframes can be added at the playhead and persisted', asy
   const savedProject = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('kuon-video-project-v1'))
   );
-  const savedKeyframes = savedProject.scenes[0].keyframes.points;
-  expect(savedKeyframes).toHaveLength(3);
-  expect(savedKeyframes.find((frame) => frame.position > 0 && frame.position < 1).zoom).toBe(2);
+  const savedTracks = savedProject.scenes[0].keyframes.tracks;
+  expect(savedTracks.zoom).toHaveLength(3);
+  expect(savedTracks.opacity).toHaveLength(3);
+  expect(savedTracks.zoom.find((frame) => frame.position === 0.4).value).toBe(2);
+  expect(savedTracks.opacity.find((frame) => frame.position > 0 && frame.position < 1).position).not.toBe(0.4);
 });
 
 test('project-wide image tracks remain visible across scene boundaries in preview and export', async ({ page }) => {

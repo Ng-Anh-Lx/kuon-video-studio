@@ -94,30 +94,54 @@
 
 .scene-keyframe-list {
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-top: 10px;
 }
 
-.scene-keyframe {
-  display: grid;
-  gap: 8px;
+.scene-keyframe-track {
   min-width: 0;
-  padding: 9px;
+  padding: 8px;
   border: 1px solid rgba(255,255,255,.1);
   border-radius: 9px;
 }
 
-.scene-keyframe legend {
+.scene-keyframe-track legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
   padding: 0 4px;
   color: #b9f4df;
   font-size: .75rem;
   font-weight: 700;
 }
 
-.scene-keyframe-fields {
+.scene-keyframe-track legend button {
+  margin: 0;
+}
+
+.scene-keyframe-track-points {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
+  max-height: 340px;
+  overflow: auto;
+}
+
+.scene-keyframe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 9px;
+}
+
+.scene-keyframe .field {
+  min-width: 0;
 }
 
 .scene-keyframe input[type=range] {
@@ -127,7 +151,8 @@
 }
 
 .scene-keyframe > button {
-  justify-self: start;
+  align-self: center;
+  padding: 3px 6px;
 }
 
 .keyframe-panel > button {
@@ -328,7 +353,11 @@
     grid-template-columns: 1fr;
   }
 
-  .scene-keyframe-fields {
+  .scene-keyframe-list {
     grid-template-columns: 1fr;
+  }
+
+  .scene-keyframe {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   }
 }

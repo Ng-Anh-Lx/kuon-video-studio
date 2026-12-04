@@ -3366,50 +3366,71 @@
   }
 
   function renderSceneKeyframes(scene, hasMedia) {
-    const points = scene.keyframes.points;
-    elements.keyframeAdd.disabled = !hasMedia || exportBusy || points.length >= sceneEffects.MAX_KEYFRAMES;
-    elements.keyframeList.innerHTML = points.map((frame, index) => {
-      const id = escapeHtml(frame.id);
-      const fields = [
-        ['zoom', 'Thu phóng', 100, 300, Math.round(frame.zoom * 100)],
-        ['x', 'Dịch ngang', -50, 50, Math.round(frame.x)],
-        ['y', 'Dịch dọc', -50, 50, Math.round(frame.y)],
-        ['opacity', 'Độ mờ', 0, 100, Math.round(frame.opacity * 100)]
-      ];
-      return `<fieldset class="scene-keyframe">
-        <legend>Keyframe ${index + 1}</legend>
-        <div class="field scene-keyframe-position">
-          <div class="field-label-row"><label for="scene-keyframe-${index}-position">Vị trí trong cảnh</label><output data-keyframe-output="position">${(frame.position * scene.duration).toFixed(2)}s</output></div>
-          <input id="scene-keyframe-${index}-position" type="range" min="0" max="1000" step="1" value="${Math.round(frame.position * 1000)}" data-keyframe-id="${id}" data-keyframe-field="position" ${exportBusy ? 'disabled' : ''}>
-        </div>
-        <div class="scene-keyframe-fields">${fields.map(([field, label, min, max, value]) => `
-          <div class="field">
-            <div class="field-label-row"><label for="scene-keyframe-${index}-${field}">${label}</label><output data-keyframe-output="${field}">${value}%</output></div>
-            <input id="scene-keyframe-${index}-${field}" type="range" min="${min}" max="${max}" step="1" value="${value}" data-keyframe-id="${id}" data-keyframe-field="${field}" ${exportBusy ? 'disabled' : ''}>
-          </div>`).join('')}
-        </div>
-        <button class="text-button compact" type="button" data-keyframe-remove="${id}" aria-label="Xóa keyframe ${index + 1}" ${exportBusy || points.length <= 2 ? 'disabled' : ''}>Xóa keyframe</button>
+    const definitions = [
+      ['zoom', 'Thu phóng', 100, 300],
+      ['x', 'Dịch ngang', -50, 50],
+      ['y', 'Dịch dọc', -50, 50],
+      ['opacity', 'Độ mờ', 0, 100]
+    ];
+    const tracks = scene.keyframes.tracks;
+    const hasCapacity = definitions.some(([property]) =>
+      tracks[property].length < sceneEffects.MAX_KEYFRAMES_PER_PROPERTY
+    );
+    elements.keyframeAdd.disabled = !hasMedia || exportBusy || !hasCapacity;
+    elements.keyframeList.innerHTML = definitions.map(([property, label, minimum, maximum]) => {
+      const points = tracks[property];
+      return `<fieldset class="scene-keyframe-track">
+        <legend>${label}<button class="text-button compact" type="button" data-keyframe-add-property="${property}" aria-label="Thêm keyframe ${label}" ${exportBusy || points.length >= sceneEffects.MAX_KEYFRAMES_PER_PROPERTY ? 'disabled' : ''}>+</button></legend>
+        <div class="scene-keyframe-track-points">${points.map((frame, index) => {
+          const id = escapeHtml(frame.id);
+          const value = property === 'zoom' || property === 'opacity'
+            ? Math.round(frame.value * 100)
+            : Math.round(frame.value);
+          return `<div class="scene-keyframe">
+            <div class="field scene-keyframe-position">
+              <div class="field-label-row"><label for="scene-keyframe-${property}-${index}-position">Vị trí</label><output data-keyframe-output="position">${(frame.position * scene.duration).toFixed(2)}s</output></div>
+              <input id="scene-keyframe-${property}-${index}-position" type="range" min="0" max="1000" step="1" value="${Math.round(frame.position * 1000)}" data-keyframe-id="${id}" data-keyframe-property="${property}" data-keyframe-field="position" ${exportBusy ? 'disabled' : ''}>
+            </div>
+            <div class="field">
+              <div class="field-label-row"><label for="scene-keyframe-${property}-${index}-value">Giá trị</label><output data-keyframe-output="value">${value}%</output></div>
+              <input id="scene-keyframe-${property}-${index}-value" type="range" min="${minimum}" max="${maximum}" step="1" value="${value}" data-keyframe-id="${id}" data-keyframe-property="${property}" data-keyframe-field="value" ${exportBusy ? 'disabled' : ''}>
+            </div>
+            <button class="text-button compact" type="button" data-keyframe-remove="${id}" data-keyframe-property="${property}" aria-label="Xóa keyframe ${label} ${index + 1}" ${exportBusy || points.length <= 2 ? 'disabled' : ''}>×</button>
+          </div>`;
+        }).join('')}</div>
       </fieldset>`;
     }).join('');
   }
 
-  function addSceneKeyframe() {
+  function addSceneKeyframe(event) {
     const scene = activeScene();
     if (!scene || exportBusy) return;
     const keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
-    if (keyframes.points.length >= sceneEffects.MAX_KEYFRAMES) {
-      setStatus(`Mỗi cảnh hỗ trợ tối đa ${sceneEffects.MAX_KEYFRAMES} keyframe.`, true);
-      return;
-    }
+    const selectedProperty = event?.target?.closest('[data-keyframe-add-property]')?.dataset.keyframeAddProperty;
+    const properties = selectedProperty ? [selectedProperty] : sceneEffects.KEYFRAME_PROPERTIES;
     const elapsed = Math.min(Number(scene.duration), Math.max(0, currentPreviewElapsed()));
     const position = elapsed / Number(scene.duration);
-    if (keyframes.points.some((frame) => Math.abs(frame.position - position) < 0.001)) {
-      setStatus('Đã có keyframe tại vị trí playhead này.', true);
+    const positionTolerance = Math.max(0.001, 0.05 / Number(scene.duration));
+    const availableProperties = properties.filter((property) => {
+      const points = keyframes.tracks[property];
+      return points.length < sceneEffects.MAX_KEYFRAMES_PER_PROPERTY &&
+        !points.some((frame) => Math.abs(frame.position - position) < positionTolerance);
+    });
+    if (!availableProperties.length) {
+      setStatus(selectedProperty
+        ? 'Thuộc tính này đã có keyframe tại playhead hoặc đã đạt giới hạn.'
+        : 'Các thuộc tính đã có keyframe tại playhead hoặc đã đạt giới hạn.', true);
       return;
     }
     recordUndo('field:keyframes-add');
-    const frame = sceneEffects.interpolateKeyframes(keyframes, elapsed, Number(scene.duration));
-    keyframes.points.push({ id: uid(), position, ...frame });
+    const values = sceneEffects.interpolateKeyframes(keyframes, elapsed, Number(scene.duration));
+    availableProperties.forEach((property) => {
+      keyframes.tracks[property].push({
+        id: uid(),
+        position,
+        value: values[property]
+      });
+    });
     scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
     renderSceneEffectsControls(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing), /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || ''));
     renderPreviewFrame(elapsed);
@@ -3425,14 +3446,21 @@
       renderSceneKeyframes(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing));
       return;
     }
+    const addButton = event.target.closest('[data-keyframe-add-property]');
+    if (addButton) {
+      addSceneKeyframe(event);
+      return;
+    }
     const removeButton = event.target.closest('[data-keyframe-remove]');
     const keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
     if (removeButton) {
-      if (keyframes.points.length <= 2) return;
-      const index = keyframes.points.findIndex((frame) => frame.id === removeButton.dataset.keyframeRemove);
+      const property = removeButton.dataset.keyframeProperty;
+      const points = keyframes.tracks[property];
+      if (!points || points.length <= 2) return;
+      const index = points.findIndex((frame) => frame.id === removeButton.dataset.keyframeRemove);
       if (index < 0) return;
       recordUndo('field:keyframes-remove');
-      keyframes.points.splice(index, 1);
+      points.splice(index, 1);
       scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
       renderSceneEffectsControls(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing), /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || ''));
       renderPreviewFrame();
@@ -3441,13 +3469,16 @@
     }
     const control = event.target.closest('[data-keyframe-field]');
     if (!control) return;
-    const frame = keyframes.points.find((point) => point.id === control.dataset.keyframeId);
+    const property = control.dataset.keyframeProperty;
+    const points = keyframes.tracks[property];
+    if (!points) return;
+    const frame = points.find((point) => point.id === control.dataset.keyframeId);
     if (!frame) return;
     const field = control.dataset.keyframeField;
     const inputValue = Number(control.value);
     let positionBounds = null;
     if (field === 'position') {
-      const ordered = [...keyframes.points].sort((a, b) => a.position - b.position);
+      const ordered = [...points].sort((a, b) => a.position - b.position);
       const index = ordered.findIndex((point) => point.id === frame.id);
       const minimum = index > 0 ? ordered[index - 1].position + 0.001 : 0;
       const maximum = index < ordered.length - 1 ? ordered[index + 1].position - 0.001 : 1;
@@ -3462,8 +3493,8 @@
       const { minimum, maximum } = positionBounds;
       frame.position = Math.min(maximum, Math.max(minimum, inputValue / 1000));
       control.value = String(Math.round(frame.position * 1000));
-    } else {
-      frame[field] = field === 'zoom' || field === 'opacity' ? inputValue / 100 : inputValue;
+    } else if (field === 'value') {
+      frame.value = property === 'zoom' || property === 'opacity' ? inputValue / 100 : inputValue;
     }
     scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
     const output = control.closest('.field')?.querySelector('output');
