@@ -1,5 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
@@ -7,6 +9,9 @@ const { execFileSync } = require('node:child_process');
 const MAX_PROJECT_SCENE_DURATION_SECONDS = 30;
 const MAX_PROJECT_SCENES = 12;
 const MAX_BENCHMARK_SECONDS = MAX_PROJECT_SCENE_DURATION_SECONDS * MAX_PROJECT_SCENES;
+const TARGET_FPS = 60;
+const JS_HEAP_SAMPLE_INTERVAL_MS = 250;
+const CHROME_MEMORY_SAMPLE_INTERVAL_MS = 1_000;
 const requestedSeconds = Number(process.env.EXPORT_BENCHMARK_SECONDS || 96);
 const outputFormat = process.env.EXPORT_BENCHMARK_FORMAT || 'webm';
 
@@ -25,33 +30,204 @@ async function setDuration(page, seconds) {
   }, seconds);
 }
 
-async function createFixture(page) {
-  const base64 = await page.evaluate(() => new Promise((resolve, reject) => {
+async function createVideoFixture(page, seed) {
+  const base64 = await page.evaluate((fixtureSeed) => new Promise((resolve, reject) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 64;
-    canvas.height = 48;
+    canvas.width = 640;
+    canvas.height = 360;
     const context = canvas.getContext('2d');
     if (!context) {
       reject(new Error('Canvas 2D context is unavailable'));
       return;
     }
-    const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
-    gradient.addColorStop(0, '#ff4455');
-    gradient.addColorStop(1, '#3355ff');
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    canvas.toBlob((blob) => {
-      if (!blob) {
-        reject(new Error('PNG fixture could not be encoded'));
+    const videoStream = canvas.captureStream(30);
+    const mimeType = ['video/webm;codecs=vp8,opus', 'video/webm']
+      .find((type) => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) {
+      videoStream.getTracks().forEach((track) => track.stop());
+      reject(new Error('No supported WebM A/V MediaRecorder type'));
+      return;
+    }
+    const audioContext = new AudioContext();
+    const destination = audioContext.createMediaStreamDestination();
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+    oscillator.frequency.value = 180 + fixtureSeed * 90;
+    gain.gain.value = 0.08;
+    oscillator.connect(gain).connect(destination);
+    const stream = new MediaStream([
+      ...videoStream.getVideoTracks(),
+      ...destination.stream.getAudioTracks()
+    ]);
+    const recorder = new MediaRecorder(stream, { mimeType });
+    const chunks = [];
+    let frameId = 0;
+    let oscillatorStarted = false;
+    const stopped = new Promise((resolve, rejectStopped) => {
+      recorder.addEventListener('dataavailable', (event) => {
+        if (event.data.size) chunks.push(event.data);
+      });
+      recorder.addEventListener('stop', resolve, { once: true });
+      recorder.addEventListener('error', (event) =>
+        rejectStopped(event.error || new Error('MediaRecorder failed')), { once: true });
+    });
+    const startedAt = performance.now();
+    const draw = () => {
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const hue = (elapsed * 75 + fixtureSeed * 105) % 360;
+      const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+      gradient.addColorStop(0, `hsl(${hue}, 85%, 42%)`);
+      gradient.addColorStop(1, `hsl(${(hue + 145) % 360}, 90%, 58%)`);
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      for (let index = 0; index < 18; index++) {
+        const x = (index * 97 + elapsed * (35 + index % 5) * 20 + fixtureSeed * 83) % canvas.width;
+        const y = (index * 61 + Math.sin(elapsed * 2 + index) * 90 + fixtureSeed * 29) % canvas.height;
+        context.beginPath();
+        context.arc(x, y, 12 + index % 17, 0, Math.PI * 2);
+        context.fillStyle = `hsla(${(hue + index * 19) % 360}, 90%, 70%, 0.72)`;
+        context.fill();
+      }
+      if (elapsed >= 6) {
+        recorder.stop();
         return;
       }
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1]);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    }, 'image/png');
-  }));
+      frameId = requestAnimationFrame(draw);
+    };
+
+    (async () => {
+      try {
+        await audioContext.resume();
+        oscillator.start();
+        oscillatorStarted = true;
+        recorder.start();
+        frameId = requestAnimationFrame(draw);
+        await stopped;
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',').pop());
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(blob);
+      } catch (error) {
+        reject(error);
+      } finally {
+        cancelAnimationFrame(frameId);
+        if (recorder.state !== 'inactive') recorder.stop();
+        stream.getTracks().forEach((track) => track.stop());
+        if (oscillatorStarted) oscillator.stop();
+        await audioContext.close();
+      }
+    })();
+  }), seed);
   return Buffer.from(base64, 'base64');
+}
+
+async function serveVideoForInspection(filePath, format) {
+  const fileSize = (await fs.stat(filePath)).size;
+  const contentType = format === 'mp4' ? 'video/mp4' : 'video/webm';
+  const server = http.createServer((request, response) => {
+    const range = request.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+    if (request.headers.range && !range) {
+      response.writeHead(416, { 'Content-Range': `bytes */${fileSize}` }).end();
+      return;
+    }
+    const start = range ? Number(range[1]) : 0;
+    const end = range && range[2] ? Math.min(Number(range[2]), fileSize - 1) : fileSize - 1;
+    if (start >= fileSize || end < start) {
+      response.writeHead(416, { 'Content-Range': `bytes */${fileSize}` }).end();
+      return;
+    }
+    const headers = {
+      'Accept-Ranges': 'bytes',
+      'Access-Control-Allow-Origin': '*',
+      'Content-Length': end - start + 1,
+      'Content-Type': contentType
+    };
+    if (range) headers['Content-Range'] = `bytes ${start}-${end}/${fileSize}`;
+    response.writeHead(range ? 206 : 200, headers);
+    if (request.method === 'HEAD') {
+      response.end();
+      return;
+    }
+    fsSync.createReadStream(filePath, { start, end }).pipe(response);
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}/benchmark-output.${format}`,
+    close: () => new Promise((resolve, reject) =>
+      server.close((error) => error ? reject(error) : resolve()))
+  };
+}
+
+async function inspectOutputPlayback(page, url, expectedSeconds, format) {
+  return page.evaluate(async ({ sourceUrl, expectedDuration, outputFormat }) => {
+    const video = document.createElement('video');
+    video.preload = 'auto';
+    video.muted = true;
+    video.playsInline = true;
+    video.src = sourceUrl;
+    document.body.append(video);
+    const waitFor = (eventName, timeoutMs) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error(`Timed out waiting for ${eventName}`)), timeoutMs);
+      const finish = (error) => {
+        clearTimeout(timer);
+        video.removeEventListener(eventName, onEvent);
+        video.removeEventListener('error', onError);
+        if (error) reject(error);
+        else resolve();
+      };
+      const onEvent = () => finish();
+      const onError = () => finish(new Error(
+        `Output decode failed (${video.error?.code}): ${video.error?.message}`
+      ));
+      video.addEventListener(eventName, onEvent, { once: true });
+      video.addEventListener('error', onError, { once: true });
+    });
+    try {
+      await waitFor('loadedmetadata', 30_000);
+      const metadata = {
+        duration: video.duration,
+        width: video.videoWidth,
+        height: video.videoHeight
+      };
+      if ((Number.isFinite(metadata.duration) && metadata.duration <= 0) ||
+        metadata.width !== 1920 || metadata.height !== 1080) {
+        throw new Error(`Unexpected output metadata: ${JSON.stringify(metadata)}`);
+      }
+      const playbackStartedAt = performance.now();
+      await video.play();
+      await waitFor('ended', Math.max(120_000, expectedDuration * 2_000));
+      const playbackSeconds = (performance.now() - playbackStartedAt) / 1000;
+      const duration = Number.isFinite(video.duration) ? video.duration : video.currentTime;
+      if (!Number.isFinite(duration) || duration <= 0) {
+        throw new Error('Could not measure the full decoded output duration.');
+      }
+      const quality = video.getVideoPlaybackQuality?.();
+      const presentedFrames = quality?.totalVideoFrames || 0;
+      const droppedFrames = quality?.droppedVideoFrames || 0;
+      const presentedFps = presentedFrames / duration;
+      return {
+        ...metadata,
+        duration,
+        durationMetadataAvailable: Number.isFinite(metadata.duration),
+        playbackSeconds,
+        presentedFrames,
+        droppedFrames,
+        presentedFps,
+        audioDecodedBytes: video.webkitAudioDecodedByteCount || 0,
+        format: outputFormat
+      };
+    } finally {
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+      video.remove();
+    }
+  }, { sourceUrl: url, expectedDuration: expectedSeconds, outputFormat: format });
 }
 
 async function browserProcessMemoryBytes(processIds) {
@@ -106,6 +282,8 @@ async function startBrowserMemorySampler(browser, page) {
   let sampleCount = 0;
   let samplerError = null;
   let currentSample = null;
+  let lastSampleAt = null;
+  let maximumSampleGapMs = 0;
   const sample = () => {
     if (currentSample) return currentSample;
     currentSample = (async () => {
@@ -119,6 +297,9 @@ async function startBrowserMemorySampler(browser, page) {
             peakPrivateBytes = Math.max(peakPrivateBytes || 0, memory.privateBytes);
           }
           sampleCount++;
+          const sampledAt = Date.now();
+          if (lastSampleAt !== null) maximumSampleGapMs = Math.max(maximumSampleGapMs, sampledAt - lastSampleAt);
+          lastSampleAt = sampledAt;
         }
       } catch (error) {
         samplerError = error;
@@ -128,7 +309,8 @@ async function startBrowserMemorySampler(browser, page) {
     })();
     return currentSample;
   };
-  const timer = setInterval(() => { void sample(); }, 5_000);
+  void sample();
+  const timer = setInterval(() => { void sample(); }, CHROME_MEMORY_SAMPLE_INTERVAL_MS);
   timer.unref();
   page.once('close', () => clearInterval(timer));
 
@@ -138,7 +320,7 @@ async function startBrowserMemorySampler(browser, page) {
       await sample();
       await session.detach();
       if (samplerError) throw new Error(`Chrome memory sampling failed: ${samplerError.message}`);
-      return { peakWorkingSetBytes, peakPrivateBytes, sampleCount };
+      return { peakWorkingSetBytes, peakPrivateBytes, sampleCount, maximumSampleGapMs };
     }
   };
 }
@@ -158,6 +340,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   await page.route('**/*supabase-js*', (route) => route.abort());
   await page.route('**/*.supabase.co/**', (route) => route.abort());
   await page.goto('/');
+  page.setDefaultTimeout(15_000);
   await expect(page.locator('[data-template]').first()).toBeVisible({ timeout: 10_000 });
   await page.locator('[data-template]').first().click();
 
@@ -168,19 +351,51 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
 
   await page.locator('#export-format').selectOption(outputFormat);
   await page.locator('#export-resolution').selectOption('1080');
-  await page.locator('#export-fps').selectOption('60');
+  await page.locator('#export-fps').selectOption(String(TARGET_FPS));
   await page.locator('#format-select').selectOption('landscape');
   await setDuration(page, durations[0]);
   for (const duration of durations.slice(1)) {
     await page.locator('#add-scene').click();
     await setDuration(page, duration);
   }
-  await page.locator('#media-input').setInputFiles({
-    name: 'export-benchmark.png',
-    mimeType: 'image/png',
-    buffer: await createFixture(page)
-  });
-  await expect(page.locator('#media-status')).toContainText('export-benchmark.png');
+  const sourceVideos = await Promise.all([
+    createVideoFixture(page, 0),
+    createVideoFixture(page, 1),
+    createVideoFixture(page, 2)
+  ]);
+  for (let sceneIndex = 0; sceneIndex < sceneCount; sceneIndex++) {
+    await page.locator('#scene-list [data-scene]').nth(sceneIndex).click();
+    await page.locator('#inspector-tab-scene').click();
+    await page.locator('#scene-transition-type').selectOption('cross-dissolve');
+    await page.locator('#inspector-tab-media').click();
+    await page.locator('#media-input').setInputFiles({
+      name: `benchmark-source-${sceneIndex}.webm`,
+      mimeType: 'video/webm',
+      buffer: sourceVideos[0]
+    });
+    await expect(page.locator('#media-status')).toContainText(`benchmark-source-${sceneIndex}.webm`);
+    await page.locator('#color-filter').selectOption('vivid');
+    for (let layerIndex = 0; layerIndex < 2; layerIndex++) {
+      await page.locator('#media-layer-input').setInputFiles({
+        name: `benchmark-layer-${sceneIndex}-${layerIndex}.webm`,
+        mimeType: 'video/webm',
+        buffer: sourceVideos[layerIndex + 1]
+      });
+    }
+    await expect(page.locator('[data-media-layer]')).toHaveCount(2);
+    const speeds = page.locator('[data-layer-property="speed"]');
+    await speeds.nth(0).selectOption('0.75');
+    await speeds.nth(1).selectOption('1.25');
+    const volumes = page.locator('[data-layer-property="volume"]');
+    await volumes.nth(0).evaluate((input) => {
+      input.value = '15';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await volumes.nth(1).evaluate((input) => {
+      input.value = '0';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
 
   await page.evaluate(() => {
     const memory = performance.memory;
@@ -191,7 +406,9 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       heapMeasurementAvailable: Boolean(memory),
       stageSeconds: { recording: 0, ffmpeg: 0, browserValidation: 0 },
       currentStage: '',
-      stageStartedAt: 0
+      stageStartedAt: 0,
+      lastHeapSampleAt: null,
+      maximumHeapSampleGapMs: 0
     };
     const status = document.querySelector('#status-message');
     const updateStage = () => {
@@ -220,9 +437,16 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       if (Number.isFinite(usedHeapBytes)) {
         tracker.peakHeapBytes = Math.max(tracker.peakHeapBytes || 0, usedHeapBytes);
       }
+      const sampledAt = performance.now();
+      if (tracker.lastHeapSampleAt !== null) {
+        tracker.maximumHeapSampleGapMs = Math.max(
+          tracker.maximumHeapSampleGapMs, sampledAt - tracker.lastHeapSampleAt
+        );
+      }
+      tracker.lastHeapSampleAt = sampledAt;
     };
     sample();
-    tracker.timer = setInterval(sample, 1_000);
+    tracker.timer = setInterval(sample, 250);
     window.__exportBenchmark = tracker;
   });
 
@@ -230,22 +454,50 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   const downloadPromise = page.waitForEvent('download', {
     timeout: actualDuration * 5_000 + 300_000
   });
-  await page.locator('#export-main').click();
-  await expect(page.locator('#status-message')).toContainText('Đã xuất', {
-    timeout: actualDuration * 5_000 + 300_000
-  });
-  const status = await page.locator('#status-message').innerText();
-  const download = await downloadPromise;
-  const outputPath = await download.path();
-  expect(outputPath).toBeTruthy();
+  let inspectionServer = null;
+  let browserMemory = null;
+  let inspection;
+  let status;
+  let outputPath;
+  let outputBytes;
+  let outputSignature;
+  let decodeVerificationSeconds = 0;
+  try {
+    await page.locator('#export-main').click();
+    await expect(page.locator('#status-message')).toContainText('Đã xuất', {
+      timeout: actualDuration * 5_000 + 300_000
+    });
+    status = await page.locator('#status-message').innerText();
+    const download = await downloadPromise;
+    outputPath = await download.path();
+    expect(outputPath).toBeTruthy();
 
-  const output = await fs.readFile(outputPath);
-  expect(output.length).toBeGreaterThan(0);
-  expect(outputFormat === 'webm'
-    ? output.subarray(0, 4).toString('hex')
-    : output.subarray(4, 8).toString('ascii')
-  ).toBe(outputFormat === 'webm' ? '1a45dfa3' : 'ftyp');
-  const browserMemory = await browserMemorySampler.stop();
+    const outputStat = await fs.stat(outputPath);
+    outputBytes = outputStat.size;
+    expect(outputBytes).toBeGreaterThan(0);
+    const outputFile = await fs.open(outputPath, 'r');
+    try {
+      const signatureBytes = Buffer.alloc(12);
+      await outputFile.read(signatureBytes, 0, signatureBytes.length, 0);
+      outputSignature = outputFormat === 'webm'
+        ? signatureBytes.subarray(0, 4).toString('hex')
+        : signatureBytes.subarray(4, 8).toString('ascii');
+    } finally {
+      await outputFile.close();
+    }
+    expect(outputSignature).toBe(outputFormat === 'webm' ? '1a45dfa3' : 'ftyp');
+
+    inspectionServer = await serveVideoForInspection(outputPath, outputFormat);
+    const decodeStartedAt = Date.now();
+    inspection = await inspectOutputPlayback(page, inspectionServer.url, actualDuration, outputFormat);
+    decodeVerificationSeconds = (Date.now() - decodeStartedAt) / 1000;
+    expect(Math.abs(inspection.duration - actualDuration)).toBeLessThan(1);
+    expect(inspection.presentedFrames).toBeGreaterThan(0);
+    expect(inspection.presentedFps).toBeGreaterThan(0);
+  } finally {
+    if (inspectionServer) await inspectionServer.close();
+    browserMemory = await browserMemorySampler.stop();
+  }
   const measurements = await page.evaluate(() => {
     const tracker = window.__exportBenchmark;
     const status = document.querySelector('#status-message');
@@ -262,6 +514,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       stageSeconds: tracker.stageSeconds,
       sampleCount: tracker.sampleCount,
       peakHeapBytes: tracker.peakHeapBytes,
+      maximumHeapSampleGapMs: tracker.maximumHeapSampleGapMs,
       heapMeasurementAvailable: tracker.heapMeasurementAvailable,
       deviceMemoryGiB: navigator.deviceMemory || null
     };
@@ -274,6 +527,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       recordedAt: new Date().toISOString(),
       commit: process.env.GITHUB_SHA ||
         execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim(),
+      workingTreeDirty: Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim()),
       os: `${os.type()} ${os.release()}`,
       architecture: os.arch(),
       cpu: os.cpus()[0]?.model || null,
@@ -285,12 +539,24 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
     },
     format: outputFormat,
     resolution: '1920x1080',
-    targetFps: 60,
+    targetFps: TARGET_FPS,
     timelineSeconds: actualDuration,
-    outputBytes: output.length,
+    workload: {
+      sourceResolution: '640x360',
+      sourceFps: 30,
+      uniqueSyntheticVideoFixtures: sourceVideos.length,
+      videoClipInstances: sceneCount * 3,
+      videoMediaElementsPerScene: 3,
+      sceneCount,
+      videoLayersPerScene: 2,
+      transitions: 'cross-dissolve',
+      colorFilter: 'vivid'
+    },
+    outputBytes,
     recordingSeconds: Number(measurements.stageSeconds.recording.toFixed(1)),
     ffmpegProcessingSeconds: Number(measurements.stageSeconds.ffmpeg.toFixed(1)),
     browserValidationSeconds: Number(measurements.stageSeconds.browserValidation.toFixed(1)),
+    decodeVerificationSeconds: Number(decodeVerificationSeconds.toFixed(1)),
     totalElapsedSeconds: Number(measurements.elapsedSeconds.toFixed(1)),
     renderRealtimeFactor: measurements.stageSeconds.recording
       ? Number((actualDuration / measurements.stageSeconds.recording).toFixed(3))
@@ -298,6 +564,14 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
     totalRealtimeFactor: Number((actualDuration / measurements.elapsedSeconds).toFixed(3)),
     canvasFps,
     encodedFps,
+    presentedFrames: inspection.presentedFrames,
+    presentedFps: Number(inspection.presentedFps.toFixed(2)),
+    presentedFpsMeets90PercentTarget: inspection.presentedFps >= TARGET_FPS * 0.9,
+    decodedDurationMetadataAvailable: inspection.durationMetadataAvailable,
+    droppedFrames: inspection.droppedFrames,
+    decodedPlaybackSeconds: Number(inspection.playbackSeconds.toFixed(1)),
+    decodedAudioBytes: inspection.audioDecodedBytes,
+    outputDurationSeconds: Number(inspection.duration.toFixed(3)),
     missedDeadlines,
     sampledPeakJsHeapMiB: measurements.peakHeapBytes === null
       ? null
@@ -310,7 +584,11 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
       : null,
     heapMeasurementAvailable: measurements.heapMeasurementAvailable,
     memorySampleCount: measurements.sampleCount,
+    jsHeapSampleIntervalMs: JS_HEAP_SAMPLE_INTERVAL_MS,
+    maximumJsHeapSampleGapMs: Number(measurements.maximumHeapSampleGapMs.toFixed(1)),
     chromeWorkingSetSampleCount: browserMemory.sampleCount,
+    chromeProcessSampleIntervalMs: CHROME_MEMORY_SAMPLE_INTERVAL_MS,
+    maximumChromeProcessSampleGapMs: browserMemory.maximumSampleGapMs,
     chromeProcessMemoryMeasurementAvailable: browserMemory.sampleCount > 0,
     deviceMemoryGiB: measurements.deviceMemoryGiB
   };
@@ -323,6 +601,8 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   }
   console.log(`EXPORT_BENCHMARK_RESULT ${JSON.stringify(result)}`);
   expect(status).toContain('FPS mục tiêu 60');
+  expect(inspection.width).toBe(1920);
+  expect(inspection.height).toBe(1080);
   if (['win32', 'linux'].includes(process.platform)) {
     expect(browserMemory.sampleCount).toBeGreaterThan(0);
   }
