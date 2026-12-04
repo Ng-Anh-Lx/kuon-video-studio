@@ -34,7 +34,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 - Ảnh tĩnh được chuẩn bị gần độ phân giải đầu ra (tối đa 1920 px cạnh dài trên thiết bị có trên 4 GiB RAM, 1280 px trên thiết bị yếu/không rõ RAM); cảnh báo chất lượng tính trên kích thước ảnh đã chuẩn bị.
 - Chỉnh màu cho media chính gồm nhiệt độ, tint, exposure, contrast, highlights và shadows, kết hợp preset và độ sáng. Các điều chỉnh dùng Canvas CSS filters; highlights/shadows là xấp xỉ, chưa phải color curves hay xử lý màu theo không gian chuyên nghiệp.
 - Hiệu ứng gaming theo beat có Camera Shake, Zoom Impact, Flash, Impact Frame và Motion Blur; tất cả được dựng chung giữa preview và export.
-- Tạo phụ đề tự động từ nhạc nền bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
+- Tạo phụ đề tự động từ nhạc nền của dự án bằng Whisper tiny chạy cục bộ, hoặc thêm/sửa phụ đề thủ công. Hiện chưa chép lời từ tiếng video nguồn, lớp media hay toàn bộ hội thoại trên timeline; giới hạn tệp là 15 phút. Các dòng phụ đề được ghi trực tiếp lên hình và lưu cùng dự án.
 - Phân tích onset nhạc nền trên các cửa sổ chồng lấp để ước lượng BPM. Bỏ qua phần đầu yên lặng; nếu phát hiện tempo thay đổi, dùng onset marker thay vì áp một beat grid cố định. Trường hợp half-time/double-time được báo là có thể mơ hồ; các mốc vẫn chỉnh được thủ công và chạy cục bộ trên thiết bị.
 - Xuất bản khuôn công khai ngay lên thư viện cộng đồng. Chỉ cấu trúc cảnh, chữ và hiệu ứng được chia sẻ; không gồm tệp media riêng. Cần đăng nhập và xác nhận quyền chia sẻ.
 - Hiển thị ước tính dung lượng, cảnh báo cấu hình nặng và bitrate WebM thấp. Kết quả phân biệt FPS mục tiêu, tốc độ vẽ Canvas và FPS mã hóa; FPS mã hóa không được đo trực tiếp trong ứng dụng.
@@ -46,7 +46,7 @@ Mở `http://localhost:5173`. Có thể mở tệp trực tiếp, nhưng localho
 ### Giai đoạn 3: xuất, phụ đề và chia sẻ
 
 - Xuất MP4/H.264 cần trình duyệt hỗ trợ WebAssembly và bộ nhớ đủ cho cả tệp WebM tạm lẫn FFmpeg. FFmpeg Core được tải từ jsDelivr khi người dùng chọn MP4; bản phân phối dùng giấy phép GPL-2.0-or-later. Nếu bộ mã hóa H.264 không có trong core tải về, ứng dụng báo lỗi thay vì tạo tệp sai định dạng.
-- Whisper tiny (mô hình Xenova, giấy phép Apache-2.0) và thư viện Transformers.js được tải từ Hugging Face/jsDelivr khi người dùng yêu cầu chép lời lần đầu. Tệp âm thanh được giải mã, xử lý và chép lời trong trình duyệt; nội dung âm thanh không được gửi lên máy chủ. Tính năng hiện chép lời từ nhạc nền của dự án, tối đa 15 phút; chất lượng và thời gian phụ thuộc thiết bị.
+- Whisper tiny (mô hình Xenova, giấy phép Apache-2.0) và thư viện Transformers.js được tải từ Hugging Face/jsDelivr khi người dùng yêu cầu chép lời lần đầu. Tệp âm thanh được giải mã, xử lý và chép lời trong trình duyệt; nội dung âm thanh không được gửi lên máy chủ. Nguồn hiện tại chỉ là nhạc nền của dự án, tối đa 15 phút; chưa hỗ trợ chép lời trực tiếp từ audio của video nguồn, lớp media hoặc toàn bộ các track hội thoại. Chất lượng và thời gian phụ thuộc thiết bị.
 - Migration `supabase/stage-three.sql` bổ sung lưu phụ đề và chính sách xuất bản khuôn cộng đồng. Chạy sau `supabase/setup.sql`, `supabase/admin-features.sql` và `supabase/projects.sql`. Khuôn cộng đồng được công khai ngay khi đăng; chỉ người sở hữu được sửa hoặc xóa khuôn của mình.
 - CSP trong `vercel.json` cho phép tải thư viện/mô hình và chạy worker WebAssembly cần thiết. Khi thay CDN hoặc nguồn mô hình, cập nhật allowlist tương ứng và kiểm tra lại trên deployment.
 
