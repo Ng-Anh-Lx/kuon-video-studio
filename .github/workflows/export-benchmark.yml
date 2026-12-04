@@ -54,3 +54,11 @@ jobs:
           path: benchmark-results/
           if-no-files-found: ignore
           retention-days: 30
+      - name: Upload benchmark diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: export-benchmark-diagnostics-${{ matrix.format }}-${{ github.sha }}-${{ inputs.duration_seconds || '12' }}s
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
