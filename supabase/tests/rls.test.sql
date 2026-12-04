@@ -68,12 +68,14 @@ select extensions.throws_ok(
     values ('rls-test-spoof', 'Spoofed owner', 'TEST', 'studio', 'visual-memory', 'art-3', '[{}]'::jsonb, true,
       '00000000-0000-0000-0000-000000000002')$$,
   '42501',
+  null,
   'users cannot publish a community template for another account'
 );
 select extensions.throws_ok(
   $$insert into public.templates (id, name, tag, category, visual, art, scenes, is_published, owner_id)
     values ('rls-test-unpublished-community', 'Private community', 'TEST', 'studio', 'visual-memory', 'art-3', '[{}]'::jsonb, false, auth.uid())$$,
   '42501',
+  null,
   'community submissions must be immediately public'
 );
 set local role anon;
@@ -86,6 +88,7 @@ select extensions.is((select count(*)::integer from public.projects where id = '
 select extensions.throws_ok(
   $$insert into public.templates (id, name, tag, category, visual, art, scenes) values ('rls-test-forbidden', 'Forbidden', 'TEST', 'studio', 'visual-memory', 'art-3', '[]'::jsonb)$$,
   '42501',
+  null,
   'non-admin users cannot create templates'
 );
 select extensions.ok(
@@ -114,12 +117,14 @@ select extensions.is((select count(*)::integer from public.templates where id = 
 select extensions.throws_ok(
   $$insert into public.templates (id, name, tag, category, visual, art, scenes) values ('rls-test-aal1-created', 'AAL1 template', 'TEST', 'studio', 'visual-memory', 'art-3', '[]'::jsonb)$$,
   '42501',
+  null,
   'admins at aal1 cannot create templates'
 );
 select extensions.is((select count(*)::integer from public.admin_list_users()), 0, 'admins at aal1 cannot list accounts');
 select extensions.throws_ok(
   $$select public.admin_set_user_role('00000000-0000-0000-0000-000000000001', 'admin')$$,
   '42501',
+  null,
   'admins at aal1 cannot change roles'
 );
 
