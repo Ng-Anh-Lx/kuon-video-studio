@@ -1307,6 +1307,24 @@ test('mixes background music into the exported WebM', async ({ page }) => {
   expect(pageErrors).toEqual([]);
 });
 
+test('persists the selected speech-band ducking mode', async ({ page }) => {
+  await createSingleImageProject(page);
+  await page.locator('#audio-input').setInputFiles({
+    name: 'ducking-mode-fixture.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  await expect(page.locator('#audio-name')).toContainText('ducking-mode-fixture.wav');
+  await page.locator('#inspector-tab-audio').click();
+  await page.locator('#audio-mixer-settings summary').click();
+  const mode = page.locator('#music-ducking-mode');
+  await expect(mode).toBeVisible();
+  await mode.selectOption('voice-band');
+  await expect.poll(async () => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('kuon-video-project-v1')).audioSettings.duckingMode
+  )).toBe('voice-band');
+});
+
 test('rejects a WebM that the browser cannot decode instead of reporting success', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));

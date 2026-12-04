@@ -190,6 +190,7 @@
                     <div class="field"><label for="music-end">Kết thúc tại (giây)</label><input id="music-end" type="number" min="0" step="0.1" value="0"></div>
                   </div>
                   <div class="field"><div class="field-label-row"><label for="music-ducking">Giảm nhạc khi có tiếng video</label><output id="music-ducking-output" for="music-ducking">0%</output></div><input id="music-ducking" type="range" min="0" max="100" step="5" value="0"></div>
+                  <div class="field"><label for="music-ducking-mode">Cách phát hiện âm thanh</label><select id="music-ducking-mode"><option value="rms">RMS toàn dải (mặc định)</option><option value="voice-band">Tập trung dải 250–4000 Hz</option></select><small>Dải tần giúp giảm phản ứng với bass, nhưng không nhận diện giọng nói và vẫn có thể phản ứng với trống.</small></div>
                   <div class="field-label-row"><span class="field-label">Keyframe âm lượng nhạc nền</span><button class="text-button compact" id="music-keyframe-add" type="button" data-audio-keyframe-add="music" data-audio-track-scope="music">Thêm tại playhead</button></div>
                   <div id="music-keyframe-list" class="track-volume-keyframes"></div>
                   <div class="audio-trim-fields">

@@ -61,6 +61,7 @@
       fadeIn: clamp(settings?.fadeIn, 0, 10, 0),
       fadeOut: clamp(settings?.fadeOut, 0, 10, 0),
       ducking: clamp(settings?.ducking, 0, 1, 0),
+      duckingMode: settings?.duckingMode === 'voice-band' ? 'voice-band' : 'rms',
       musicStart,
       musicEnd,
       musicDuration: duration,

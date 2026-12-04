@@ -7,8 +7,14 @@ test('audio settings clamp gains and keep a valid trim range', () => {
     musicGain: 4, masterGain: -1, musicStart: 8, musicEnd: 2, musicDuration: 10
   }), {
     musicGain: 2, loudnessGain: 1, masterGain: 0, fadeIn: 0, fadeOut: 0, ducking: 0,
+    duckingMode: 'rms',
     musicStart: 8, musicEnd: 10, musicDuration: 10, volumeKeyframes: []
   });
+});
+
+test('audio settings preserve only supported ducking modes', () => {
+  assert.equal(audioMixer.normalizeAudioSettings({ duckingMode: 'voice-band' }).duckingMode, 'voice-band');
+  assert.equal(audioMixer.normalizeAudioSettings({ duckingMode: 'invalid' }).duckingMode, 'rms');
 });
 
 test('music envelope applies fades and optional ducking', () => {

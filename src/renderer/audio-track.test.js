@@ -35,6 +35,15 @@ test('RMS ducking scales smoothly and ignores silence', () => {
   assert.ok(Math.abs(audioTrack.rmsDuckFactor(0.2, 0.7) - 0.3) < 1e-10);
 });
 
+test('speech-band ducking ignores bass and frequencies above the configured band', () => {
+  const bins = new Float32Array(512).fill(-Infinity);
+  bins[2] = -1;
+  bins[20] = -20;
+  bins[100] = -1;
+  assert.ok(Math.abs(audioTrack.spectralBandRms(bins, 48_000, 1024, 250, 4000) - 0.1) < 1e-8);
+  assert.equal(audioTrack.spectralBandRms(bins, 48_000, 1024, 5000, 4000), 0);
+});
+
 test('EBU R128 analysis returns silence safely and caps normalization at true peak', () => {
   const silence = audioTrack.measureEbuR128([new Float32Array(24_000)], 48_000);
   assert.equal(silence.integratedLufs, null);

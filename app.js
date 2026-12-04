@@ -58,7 +58,7 @@
     musicFadeInOutput: $('#music-fade-in-output'), musicFadeOut: $('#music-fade-out'),
     musicFadeOutOutput: $('#music-fade-out-output'), musicStart: $('#music-start'),
     musicEnd: $('#music-end'), musicDucking: $('#music-ducking'),
-    musicDuckingOutput: $('#music-ducking-output'),
+    musicDuckingOutput: $('#music-ducking-output'), musicDuckingMode: $('#music-ducking-mode'),
     normalizeMusic: $('#normalize-music'), normalizeTarget: $('#normalize-target'),
     normalizeStatus: $('#normalize-status'), addBeatMarker: $('#add-beat-marker'),
     beatMarkerList: $('#beat-marker-list'),
@@ -2256,6 +2256,7 @@
     elements.musicFadeOutOutput.textContent = `${settings.fadeOut.toFixed(1)} giây`;
     elements.musicDucking.value = String(Math.round(settings.ducking * 100));
     elements.musicDuckingOutput.textContent = `${Math.round(settings.ducking * 100)}%`;
+    elements.musicDuckingMode.value = settings.duckingMode;
     const duration = settings.musicDuration || Number(previewAudio?.duration) || 0;
     elements.musicStart.max = String(duration);
     elements.musicEnd.max = String(duration);
@@ -2284,8 +2285,19 @@
       </div>`).join('');
   }
 
-  function readAudioRms(analyser) {
+  function readAudioRms(analyser, mode = 'rms') {
     if (!analyser) return 0;
+    if (mode === 'voice-band') {
+      const bins = new Float32Array(analyser.frequencyBinCount);
+      analyser.getFloatFrequencyData(bins);
+      return audioTrackTools.spectralBandRms(
+        bins,
+        analyser.context.sampleRate,
+        analyser.fftSize,
+        250,
+        4000
+      );
+    }
     const samples = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(samples);
     let squares = 0;
@@ -2308,7 +2320,7 @@
       : 0;
     const rmsValues = activePreviewAudioMeters
       .filter((meter) => meter.element && !meter.element.paused && !meter.element.muted)
-      .map((meter) => readAudioRms(meter.analyser) * Math.max(0, meter.gain?.gain.value ?? 1));
+      .map((meter) => readAudioRms(meter.analyser, settings.duckingMode) * Math.max(0, meter.gain?.gain.value ?? 1));
     const rms = rmsValues.length
       ? Math.sqrt(rmsValues.reduce((sum, value) => sum + value * value, 0) / rmsValues.length)
       : 0;
@@ -2400,9 +2412,10 @@
     const inputs = {
       musicGain: elements.musicGain, masterGain: elements.masterGain,
       fadeIn: elements.musicFadeIn, fadeOut: elements.musicFadeOut,
-      ducking: elements.musicDucking, musicStart: elements.musicStart, musicEnd: elements.musicEnd
+      ducking: elements.musicDucking, duckingMode: elements.musicDuckingMode,
+      musicStart: elements.musicStart, musicEnd: elements.musicEnd
     };
-    const value = Number(inputs[field].value);
+    const value = field === 'duckingMode' ? inputs[field].value : Number(inputs[field].value);
     const scaledFields = {
       musicGain: value / 100,
       masterGain: value / 100,
@@ -5740,14 +5753,14 @@
                 .filter((layer) => layer.audioAnalyser && (layer.video || layer.audio))
                 .map((layer) => ({ analyser: layer.audioAnalyser, gain: layer.audioGain }))
             ].filter(Boolean);
+            const duckingSettings = audioMixer.normalizeAudioSettings(project.audioSettings);
             const levels = analysers.map((item) =>
-              readAudioRms(item.analyser) * Math.max(0, item.gain?.gain.value ?? 1));
+              readAudioRms(item.analyser, duckingSettings.duckingMode) * Math.max(0, item.gain?.gain.value ?? 1));
             const rms = levels.length
               ? Math.sqrt(levels.reduce((sum, level) => sum + level * level, 0) / levels.length)
               : 0;
-            const ducking = audioMixer.normalizeAudioSettings(project.audioSettings).ducking;
             musicDuckingGain.gain.setTargetAtTime(
-              audioTrackTools.rmsDuckFactor(rms, ducking),
+              audioTrackTools.rmsDuckFactor(rms, duckingSettings.ducking),
               audioContext.currentTime,
               0.08
             );
@@ -6578,6 +6591,7 @@
   elements.musicFadeIn.addEventListener('input', () => updateAudioSetting('fadeIn'));
   elements.musicFadeOut.addEventListener('input', () => updateAudioSetting('fadeOut'));
   elements.musicDucking.addEventListener('input', () => updateAudioSetting('ducking'));
+  elements.musicDuckingMode.addEventListener('change', () => updateAudioSetting('duckingMode'));
   elements.normalizeMusic.addEventListener('click', normalizeMusicLoudness);
   elements.musicKeyframeAdd.addEventListener('click', editAudioTrackKeyframe);
   elements.musicKeyframeList.addEventListener('change', updateAudioTrackControl);

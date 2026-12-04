@@ -198,6 +198,26 @@
     return 1 - strength * activity;
   }
 
+  function spectralBandRms(decibelBins, sampleRate, fftSize, minimumHz, maximumHz) {
+    const rate = Number(sampleRate);
+    const size = Number(fftSize);
+    const minimum = Number(minimumHz);
+    const maximum = Number(maximumHz);
+    if (!decibelBins?.length || !Number.isFinite(rate) || rate <= 0 ||
+      !Number.isFinite(size) || size <= 0 || !Number.isFinite(minimum) ||
+      !Number.isFinite(maximum) || maximum <= minimum) return 0;
+    const firstBin = Math.max(0, Math.ceil(minimum * size / rate));
+    const lastBin = Math.min(decibelBins.length - 1, Math.floor(maximum * size / rate));
+    let energy = 0;
+    for (let index = firstBin; index <= lastBin; index++) {
+      const decibels = Number(decibelBins[index]);
+      if (!Number.isFinite(decibels)) continue;
+      const magnitude = Math.pow(10, decibels / 20);
+      energy += magnitude * magnitude;
+    }
+    return Math.sqrt(energy);
+  }
+
   return Object.freeze({
     MAX_KEYFRAMES,
     normalizeTrack,
@@ -205,6 +225,7 @@
     gainAt,
     measureEbuR128,
     normalizationGain,
-    rmsDuckFactor
+    rmsDuckFactor,
+    spectralBandRms
   });
 }));
