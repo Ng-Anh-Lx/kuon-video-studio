@@ -75,7 +75,14 @@
     mediaScaleOutput: $('#media-scale-output'),
     imageMotion: $('#image-motion'), beatMotionEffect: $('#beat-motion-effect'), colorFilter: $('#color-filter'),
     mediaBrightness: $('#media-brightness'), mediaBrightnessOutput: $('#media-brightness-output'),
-    keyframePanel: $('#keyframe-panel'), resetKeyframes: $('#reset-keyframes'),
+    colorTemperature: $('#color-temperature'), colorTemperatureOutput: $('#color-temperature-output'),
+    colorTint: $('#color-tint'), colorTintOutput: $('#color-tint-output'),
+    colorExposure: $('#color-exposure'), colorExposureOutput: $('#color-exposure-output'),
+    colorContrast: $('#color-contrast'), colorContrastOutput: $('#color-contrast-output'),
+    colorHighlights: $('#color-highlights'), colorHighlightsOutput: $('#color-highlights-output'),
+    colorShadows: $('#color-shadows'), colorShadowsOutput: $('#color-shadows-output'),
+    keyframePanel: $('#keyframe-panel'), keyframeAdd: $('#keyframe-add'),
+    keyframeList: $('#scene-keyframe-list'), resetKeyframes: $('#reset-keyframes'),
     videoTrimControls: $('#video-trim-controls'), videoTrimStart: $('#video-trim-start'),
     videoTrimEnd: $('#video-trim-end'), musicVolume: $('#music-gain'),
     clipSpeed: $('#clip-speed'), mediaLayerInput: $('#media-layer-input'),
@@ -150,7 +157,8 @@
       imageMotion: sceneEffects.normalizeImageMotion(source.imageMotion),
       motionEffect: sceneEffects.normalizeBeatMotionEffect(source.motionEffect),
       colorFilter: sceneEffects.normalizeColorFilter(source.colorFilter),
-      brightness: Math.min(1.5, Math.max(0.5, Number(source.brightness) || 1))
+      brightness: Math.min(1.5, Math.max(0.5, Number(source.brightness) || 1)),
+      colorGrade: sceneEffects.normalizeColorGrade(source.colorGrade)
     };
   };
   const normalizeTemplate = (template) => ({
@@ -204,6 +212,7 @@
   const previewVideoAudioNodes = new WeakMap();
   const previewLayerAudioNodes = new WeakMap();
   let previewTransitionPreviousFrame = null;
+  let previewTransitionOutgoing = null;
   let previewTransitionSurface = null;
   let transitionLayerCanvas = null;
   const PROJECT_KEY = 'kuon-video-project-v1';
@@ -258,7 +267,6 @@
   const MAX_PROJECT_MEDIA_BYTES = 500 * 1024 * 1024;
   const MAX_CLOUD_REVISIONS = 10;
   const MAX_MEDIA_PIXELS = 50_000_000;
-  const MAX_PREPARED_IMAGE_EDGE = 1280;
   const DEFAULT_MUSIC_VOLUME = 1;
   const DEFAULT_VIDEO_VOLUME = 0.8;
   const MEDIA_OVERLAY_OPACITY = 0.66;
@@ -294,16 +302,33 @@
     if (format === 'square') return high ? [1080, 1080] : [720, 720];
     return high ? [1080, 1920] : [720, 1280];
   }
+  function preparedImageDimensions(width, height) {
+    const deviceMemory = Number(navigator.deviceMemory) || 0;
+    const [targetWidth, targetHeight] = outputDimensions(
+      project?.format,
+      Number(elements.exportResolution?.value) === 1080 ? 1080 : 720
+    );
+    return exportQuality.preparedImageDimensions(width, height, targetWidth, targetHeight, deviceMemory);
+  }
   function updateOutputQualityWarning() {
     if (!project || !elements.exportQualityWarning) return;
     const resolution = Number(elements.exportResolution.value) === 1080 ? 1080 : 720;
     const [outputWidth, outputHeight] = outputDimensions(project.format, resolution);
-    const qualityScenes = project.scenes.map((scene) => ({
-      ...scene,
-      mediaScale: sceneEffects.maximumMediaScale(
-        scene, /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || '')
-      )
-    }));
+    const qualityScenes = project.scenes.map((scene) => {
+      const sourceWidth = Number(scene.mediaWidth) || 0;
+      const sourceHeight = Number(scene.mediaHeight) || 0;
+      const prepared = /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || '')
+        ? preparedImageDimensions(sourceWidth, sourceHeight)
+        : { width: sourceWidth, height: sourceHeight };
+      return {
+        ...scene,
+        mediaWidth: prepared.width,
+        mediaHeight: prepared.height,
+        mediaScale: sceneEffects.maximumMediaScale(
+          scene, /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || '')
+        )
+      };
+    });
     const lowResolution = exportQuality.findLowResolutionScenes(qualityScenes, outputWidth, outputHeight);
     if (!lowResolution.length) {
       elements.exportQualityWarning.hidden = true;
@@ -888,7 +913,8 @@
           imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
           motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
           colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
-          brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1))
+          brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
+          colorGrade: sceneEffects.normalizeColorGrade(scene.colorGrade)
         };
       });
       const timelineClips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration()).map((clip) => ({
@@ -1342,6 +1368,7 @@
           motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
           colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
           brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
+          colorGrade: sceneEffects.normalizeColorGrade(scene.colorGrade),
           localMediaSaved: Boolean(scene.localMediaSaved), localMediaKey: scene.localMediaKey || ''
         };
       })
@@ -1586,7 +1613,8 @@
         imageMotion: sceneEffects.normalizeImageMotion(prior?.imageMotion || base.imageMotion),
         motionEffect: sceneEffects.normalizeBeatMotionEffect(prior?.motionEffect || base.motionEffect),
         colorFilter: sceneEffects.normalizeColorFilter(prior?.colorFilter || base.colorFilter),
-        brightness: Math.min(1.5, Math.max(0.5, Number(prior?.brightness ?? base.brightness) || 1))
+        brightness: Math.min(1.5, Math.max(0.5, Number(prior?.brightness ?? base.brightness) || 1)),
+        colorGrade: sceneEffects.normalizeColorGrade(prior?.colorGrade ?? base.colorGrade)
       };
     }) };
     elements.editor.dataset.category = template.category || 'studio';
@@ -1620,6 +1648,7 @@
         motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
         colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
         brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
+        colorGrade: sceneEffects.normalizeColorGrade(scene.colorGrade),
         kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName)
       });
     });
@@ -1786,7 +1815,11 @@
         const classNames = [
           'timeline-layer-clip',
           `timeline-media-clip-${clip.type}`,
-          laneType === 'audio' && clip.type === 'video' ? 'timeline-media-clip-audio-source' : ''
+          laneType === 'audio' && clip.type === 'video' ? 'timeline-media-clip-audio-source' : '',
+          clip.projectTimeline && clip.hidden ? 'is-track-hidden' : '',
+          clip.projectTimeline && clip.locked ? 'is-locked' : '',
+          clip.projectTimeline && clip.muted ? 'is-muted' : '',
+          clip.projectTimeline && clip.solo ? 'is-solo' : ''
         ].filter(Boolean).join(' ');
         const left = clip.start * TIMELINE_PIXELS_PER_SECOND;
         const width = Math.max(1, (clip.end - clip.start) * TIMELINE_PIXELS_PER_SECOND);
@@ -2081,7 +2114,8 @@
       imageMotion: sceneEffects.normalizeImageMotion(scene.imageMotion),
       motionEffect: sceneEffects.normalizeBeatMotionEffect(scene.motionEffect),
       colorFilter: sceneEffects.normalizeColorFilter(scene.colorFilter),
-      brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1))
+      brightness: Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)),
+      colorGrade: sceneEffects.normalizeColorGrade(scene.colorGrade)
     }));
     if (!scenes.length || scenes.length > 12) {
       setStatus('Khuôn cộng đồng cần có từ 1 đến 12 cảnh.', true);
@@ -2259,6 +2293,10 @@
     return Math.sqrt(squares / samples.length);
   }
 
+  function hasSoloTimelineAudio() {
+    return projectTimelineTools.hasSoloAudio(project?.timelineClips, totalDuration());
+  }
+
   function applyPreviewMusicSettings() {
     if (!previewAudio || !project) return;
     const settings = audioMixer.normalizeAudioSettings(project.audioSettings, Number(previewAudio.duration));
@@ -2275,7 +2313,9 @@
       ? Math.sqrt(rmsValues.reduce((sum, value) => sum + value * value, 0) / rmsValues.length)
       : 0;
     const duckFactor = audioTrackTools.rmsDuckFactor(rms, settings.ducking);
-    const gain = audioMixer.musicEnvelope(settings, position, totalDuration(), duckFactor);
+    const gain = hasSoloTimelineAudio()
+      ? 0
+      : audioMixer.musicEnvelope(settings, position, totalDuration(), duckFactor);
     if (previewMusicGain && previewAudioContext) {
       previewMusicGain.gain.setTargetAtTime(Math.max(0, gain), previewAudioContext.currentTime, 0.06);
     }
@@ -2525,7 +2565,9 @@
       activePreviewVideoSource = nodes.source;
       activePreviewVideoGain = nodes.gain;
       activePreviewVideoGain.gain.value =
-        audioMixer.normalizeSceneGain(scene?.sourceAudioGain) * audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
+        audioMixer.normalizeSceneGain(scene?.sourceAudioGain) *
+        audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain *
+        (hasSoloTimelineAudio() ? 0 : 1);
       activePreviewVideoSource.connect(activePreviewVideoGain).connect(previewAudioOutput());
       activePreviewVideo = video;
       activePreviewAudioMeters.push({ element: video, analyser: nodes.analyser, gain: nodes.gain });
@@ -2557,7 +2599,13 @@
       }
       nodes.source.connect(nodes.analyser);
       const settings = audioMixer.normalizeAudioSettings(project?.audioSettings);
-      nodes.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
+      const projectClip = project?.timelineClips?.find((clip) => clip.id === layer.id);
+      const audioAllowed = projectClip
+        ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio())
+        : !hasSoloTimelineAudio();
+      nodes.gain.gain.value = audioAllowed
+        ? mediaLayerTools.normalize(layer).volume * settings.masterGain
+        : 0;
       nodes.source.connect(nodes.gain).connect(previewAudioOutput());
       element.muted = false;
       activePreviewLayerAudio.push({ element, source: nodes.source, gain: nodes.gain, layerId: layer.id });
@@ -2585,12 +2633,21 @@
     if (previewMusicGain) applyPreviewMusicSettings();
     if (activePreviewVideoGain) {
       activePreviewVideoGain.gain.value =
-        audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain) * settings.masterGain;
+        (hasSoloTimelineAudio() ? 0 :
+          audioMixer.normalizeSceneGain(activeScene()?.sourceAudioGain)) * settings.masterGain;
     }
     activePreviewLayerAudio.forEach((item) => {
       const layer = activeScene()?.mediaLayers?.find((candidate) => candidate.id === item.layerId) ||
         project?.timelineClips?.find((candidate) => candidate.id === item.layerId);
-      if (layer) item.gain.gain.value = mediaLayerTools.normalize(layer).volume * settings.masterGain;
+      if (layer) {
+        const projectClip = project?.timelineClips?.find((clip) => clip.id === item.layerId);
+        const audioAllowed = projectClip
+          ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio())
+          : !hasSoloTimelineAudio();
+        item.gain.gain.value = audioAllowed
+          ? mediaLayerTools.normalize(layer).volume * settings.masterGain
+          : 0;
+      }
     });
   }
 
@@ -2598,6 +2655,7 @@
     if (!previewAudioContext) return;
     const master = audioMixer.normalizeAudioSettings(project?.audioSettings).masterGain;
     const scene = activeScene();
+    const soloMode = hasSoloTimelineAudio();
     if (activePreviewVideoGain && scene) {
       const local = absoluteTime - timelineStartForScene(scene.id);
       const track = {
@@ -2607,7 +2665,7 @@
         volumeKeyframes: scene.sourceAudioVolumeKeyframes || []
       };
       activePreviewVideoGain.gain.setTargetAtTime(
-        audioTrackTools.gainAt(track, local, scene.duration) * master,
+        audioTrackTools.gainAt(track, local, scene.duration) * master * (soloMode ? 0 : 1),
         previewAudioContext.currentTime,
         0.025
       );
@@ -2617,7 +2675,8 @@
       if (clip) {
         const duration = Math.max(0, clip.end - clip.start);
         const local = absoluteTime - clip.start;
-        const gain = local >= 0 && local < duration
+        const gain = local >= 0 && local < duration &&
+          projectTimelineTools.isAudioAudible(clip, soloMode)
           ? audioTrackTools.gainAt(clip, local, duration) * master
           : 0;
         item.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.025);
@@ -2631,7 +2690,7 @@
         (layer.end > 0 ? Math.min(scene.duration, layer.end) : scene.duration);
       const duration = Math.max(0, end - start);
       const local = absoluteTime - start;
-      const gain = local >= 0 && local < duration
+      const gain = local >= 0 && local < duration && !soloMode
         ? audioTrackTools.gainAt(layer, local, duration) * master
         : 0;
       item.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.025);
@@ -2704,12 +2763,8 @@
         () => { video.currentTime = target; }
       );
     }
-    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      await waitForMediaEvent(
-        video, 'loadeddata', 10_000, 'Video nguồn chưa giải mã được khung hình.', signal, () => {}
-      );
-    }
     if (video.paused) await withAbort(video.play(), signal);
+    await waitForVideoFrame(video, signal);
     return true;
   }
 
@@ -2861,18 +2916,41 @@
     elements.projectTimelineInput.disabled = exportBusy || clips.length >= projectTimelineTools.MAX_CLIPS;
     elements.projectTimelineList.innerHTML = clips.map((clip) => {
       const label = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
-      return `<article class="project-track-clip ${clip.id === selectedTimelineClipId ? 'is-selected' : ''}" data-project-track-clip="${escapeHtml(clip.id)}">
-        <div class="project-track-clip-heading"><strong>${escapeHtml(clip.fileName || 'Clip độc lập')}</strong><span>${label}</span><button class="text-button compact" type="button" data-project-track-remove="${escapeHtml(clip.id)}">Xóa</button></div>
+      const stateClasses = [
+        clip.id === selectedTimelineClipId ? 'is-selected' : '',
+        clip.locked ? 'is-locked' : '',
+        clip.hidden ? 'is-track-hidden' : '',
+        clip.muted ? 'is-muted' : '',
+        clip.solo ? 'is-solo' : ''
+      ].filter(Boolean).join(' ');
+      const disabled = clip.locked || exportBusy;
+      return `<article class="project-track-clip ${stateClasses}" data-project-track-clip="${escapeHtml(clip.id)}">
+        <div class="project-track-clip-heading">
+          <strong>${escapeHtml(clip.fileName || 'Clip độc lập')}</strong><span>${label}</span>
+          <div class="project-track-clip-actions">
+            <button class="text-button compact" type="button" data-project-track-toggle="locked" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.locked}" ${exportBusy ? 'disabled' : ''}>${clip.locked ? 'Mở khóa' : 'Khóa'}</button>
+            ${clip.type !== 'audio' ? `<button class="text-button compact" type="button" data-project-track-toggle="hidden" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.hidden}" ${disabled ? 'disabled' : ''}>${clip.hidden ? 'Hiện' : 'Ẩn'}</button>` : ''}
+            ${clip.type !== 'image' ? `<button class="text-button compact" type="button" data-project-track-toggle="muted" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.muted}" ${disabled ? 'disabled' : ''}>${clip.muted ? 'Bật tiếng' : 'Tắt tiếng'}</button><button class="text-button compact" type="button" data-project-track-toggle="solo" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.solo}" title="Solo clip này và tắt các nguồn âm thanh khác trong dự án" ${disabled ? 'disabled' : ''}>${clip.solo ? 'Bỏ solo' : 'Solo'}</button>` : ''}
+            <button class="text-button compact" type="button" data-project-track-remove="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>Xóa</button>
+          </div>
+        </div>
         <div class="project-track-clip-fields">
-          <label>Bắt đầu (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.start.toFixed(1)}" data-project-track-field="start" data-project-track-id="${escapeHtml(clip.id)}"></label>
-          <label>Kết thúc (giây)<input type="number" min="0.1" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.end.toFixed(1)}" data-project-track-field="end" data-project-track-id="${escapeHtml(clip.id)}"></label>
-          ${clip.type !== 'image' ? `<label>Âm lượng<input type="number" min="0" max="200" step="5" value="${Math.round(clip.volume * 100)}" data-project-track-field="volume" data-project-track-id="${escapeHtml(clip.id)}"></label>` : ''}
-          ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}"></label>` : ''}
-          ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}">${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
+          <label>Bắt đầu (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.start.toFixed(1)}" data-project-track-field="start" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
+          <label>Kết thúc (giây)<input type="number" min="0.1" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.end.toFixed(1)}" data-project-track-field="end" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
+          ${clip.type !== 'image' ? `<label>Âm lượng<input type="number" min="0" max="200" step="5" value="${Math.round(clip.volume * 100)}" data-project-track-field="volume" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
+          ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
+          ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
         </div>
         ${renderTrackAudioTools(clip, 'project', clip.id, Math.max(0.1, clip.end - clip.start))}
       </article>`;
     }).join('');
+    clips.filter((clip) => clip.locked).forEach((clip) => {
+      const card = elements.projectTimelineList.querySelector(
+        `[data-project-track-clip="${CSS.escape(clip.id)}"]`
+      );
+      card?.querySelectorAll('input, select, [data-audio-keyframe-add], [data-audio-keyframe-remove]')
+        .forEach((control) => { control.disabled = true; });
+    });
     renderTrackWaveforms(elements.projectTimelineList);
   }
 
@@ -2949,6 +3027,10 @@
     const scope = input.dataset.audioTrackScope;
     const track = getAudioTrack(scope, input.dataset.audioTrackId);
     if (!track) return;
+    if (scope === 'project' && track.locked) {
+      renderProjectTimelineControls();
+      return;
+    }
     const duration = scope === 'music' ? totalDuration()
       : scope === 'project'
       ? track.end - track.start
@@ -3000,6 +3082,10 @@
     const scope = button.dataset.audioTrackScope;
     const track = getAudioTrack(scope, button.dataset.audioTrackId || button.dataset.audioKeyframeAdd);
     if (!track) return;
+    if (scope === 'project' && track.locked) {
+      renderProjectTimelineControls();
+      return;
+    }
     const duration = scope === 'music' ? totalDuration()
       : scope === 'project'
       ? track.end - track.start
@@ -3133,6 +3219,10 @@
     if (!input || exportBusy) return;
     const clip = project?.timelineClips?.find((item) => item.id === input.dataset.projectTrackId);
     if (!clip) return;
+    if (clip.locked) {
+      renderProjectTimelineControls();
+      return;
+    }
     const property = input.dataset.projectTrackField;
     const raw = Number(input.value);
     if (!Number.isFinite(raw)) {
@@ -3163,7 +3253,7 @@
 
   function removeProjectTimelineClip(clipId) {
     const clip = project?.timelineClips?.find((item) => item.id === clipId);
-    if (!clip || exportBusy) return;
+    if (!clip || clip.locked || exportBusy) return;
     recordUndo();
     project.timelineClips = project.timelineClips.filter((item) => item.id !== clipId);
     layerMediaUrls.delete(clipId);
@@ -3172,6 +3262,25 @@
     saveProject();
     pruneMediaUrls();
     setStatus(`Đã xóa clip "${clip.fileName}".`);
+  }
+
+  function toggleProjectTimelineClip(event) {
+    const button = event.target.closest('[data-project-track-toggle]');
+    if (!button || exportBusy) return false;
+    const clip = project?.timelineClips?.find((item) => item.id === button.dataset.projectTrackId);
+    if (!clip) return true;
+    const property = button.dataset.projectTrackToggle;
+    if (property !== 'locked' && clip.locked) return true;
+    if (!['locked', 'hidden', 'muted', 'solo'].includes(property)) return true;
+    recordUndo(`timeline-clip:${clip.id}:${property}`);
+    clip[property] = !clip[property];
+    renderTimeline();
+    renderProjectTimelineControls();
+    renderPreviewFrame();
+    saveProject();
+    const state = clip[property] ? 'đã bật' : 'đã tắt';
+    setStatus(`${property === 'locked' ? 'Trạng thái khóa' : property === 'hidden' ? 'Ẩn hình' : property === 'muted' ? 'Tắt tiếng' : 'Solo'} ${state} cho "${clip.fileName}".`);
+    return true;
   }
 
   async function addMediaLayers(files) {
@@ -3238,18 +3347,134 @@
     elements.colorFilter.value = sceneEffects.normalizeColorFilter(scene.colorFilter);
     elements.mediaBrightness.value = String(Math.round(Math.min(1.5, Math.max(0.5, Number(scene.brightness) || 1)) * 100));
     elements.mediaBrightnessOutput.textContent = `${elements.mediaBrightness.value}%`;
+    scene.colorGrade = sceneEffects.normalizeColorGrade(scene.colorGrade);
+    const gradeControls = [
+      ['Temperature', 'temperature'], ['Tint', 'tint'], ['Exposure', 'exposure'],
+      ['Contrast', 'contrast'], ['Highlights', 'highlights'], ['Shadows', 'shadows']
+    ];
+    gradeControls.forEach(([name, key]) => {
+      const input = elements[`color${name}`];
+      const output = elements[`color${name}Output`];
+      if (!input || !output) return;
+      const value = scene.colorGrade[key];
+      input.value = String(key === 'temperature' || key === 'tint' ? value : Math.round(value));
+      output.textContent = key === 'temperature' || key === 'tint' ? `${value}` : `${value}%`;
+    });
     scene.keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
-    for (const side of ['start', 'end']) {
-      for (const property of ['zoom', 'x', 'y', 'opacity']) {
-        const input = $(`#keyframe-${side}-${property}`);
-        const output = $(`#keyframe-${side}-${property}-output`);
-        const value = scene.keyframes[side][property];
-        const displayValue = Math.round(property === 'zoom' || property === 'opacity' ? value * 100 : value);
-        input.value = String(displayValue);
-        output.textContent = `${displayValue}%`;
-      }
-    }
+    renderSceneKeyframes(scene, hasMedia);
     elements.keyframePanel.hidden = !hasMedia;
+  }
+
+  function renderSceneKeyframes(scene, hasMedia) {
+    const points = scene.keyframes.points;
+    elements.keyframeAdd.disabled = !hasMedia || exportBusy || points.length >= sceneEffects.MAX_KEYFRAMES;
+    elements.keyframeList.innerHTML = points.map((frame, index) => {
+      const id = escapeHtml(frame.id);
+      const fields = [
+        ['zoom', 'Thu phóng', 100, 300, Math.round(frame.zoom * 100)],
+        ['x', 'Dịch ngang', -50, 50, Math.round(frame.x)],
+        ['y', 'Dịch dọc', -50, 50, Math.round(frame.y)],
+        ['opacity', 'Độ mờ', 0, 100, Math.round(frame.opacity * 100)]
+      ];
+      return `<fieldset class="scene-keyframe">
+        <legend>Keyframe ${index + 1}</legend>
+        <div class="field scene-keyframe-position">
+          <div class="field-label-row"><label for="scene-keyframe-${index}-position">Vị trí trong cảnh</label><output data-keyframe-output="position">${(frame.position * scene.duration).toFixed(2)}s</output></div>
+          <input id="scene-keyframe-${index}-position" type="range" min="0" max="1000" step="1" value="${Math.round(frame.position * 1000)}" data-keyframe-id="${id}" data-keyframe-field="position" ${exportBusy ? 'disabled' : ''}>
+        </div>
+        <div class="scene-keyframe-fields">${fields.map(([field, label, min, max, value]) => `
+          <div class="field">
+            <div class="field-label-row"><label for="scene-keyframe-${index}-${field}">${label}</label><output data-keyframe-output="${field}">${value}%</output></div>
+            <input id="scene-keyframe-${index}-${field}" type="range" min="${min}" max="${max}" step="1" value="${value}" data-keyframe-id="${id}" data-keyframe-field="${field}" ${exportBusy ? 'disabled' : ''}>
+          </div>`).join('')}
+        </div>
+        <button class="text-button compact" type="button" data-keyframe-remove="${id}" aria-label="Xóa keyframe ${index + 1}" ${exportBusy || points.length <= 2 ? 'disabled' : ''}>Xóa keyframe</button>
+      </fieldset>`;
+    }).join('');
+  }
+
+  function addSceneKeyframe() {
+    const scene = activeScene();
+    if (!scene || exportBusy) return;
+    const keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
+    if (keyframes.points.length >= sceneEffects.MAX_KEYFRAMES) {
+      setStatus(`Mỗi cảnh hỗ trợ tối đa ${sceneEffects.MAX_KEYFRAMES} keyframe.`, true);
+      return;
+    }
+    const elapsed = Math.min(Number(scene.duration), Math.max(0, currentPreviewElapsed()));
+    const position = elapsed / Number(scene.duration);
+    if (keyframes.points.some((frame) => Math.abs(frame.position - position) < 0.001)) {
+      setStatus('Đã có keyframe tại vị trí playhead này.', true);
+      return;
+    }
+    recordUndo('field:keyframes-add');
+    const frame = sceneEffects.interpolateKeyframes(keyframes, elapsed, Number(scene.duration));
+    keyframes.points.push({ id: uid(), position, ...frame });
+    scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
+    renderSceneEffectsControls(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing), /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || ''));
+    renderPreviewFrame(elapsed);
+    saveProject();
+    setStatus(`Đã thêm keyframe tại ${(elapsed).toFixed(2)} giây.`);
+  }
+
+  function updateSceneKeyframe(event) {
+    const scene = activeScene();
+    if (!scene) return;
+    if (exportBusy) {
+      scene.keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
+      renderSceneKeyframes(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing));
+      return;
+    }
+    const removeButton = event.target.closest('[data-keyframe-remove]');
+    const keyframes = sceneEffects.normalizeKeyframes(scene.keyframes);
+    if (removeButton) {
+      if (keyframes.points.length <= 2) return;
+      const index = keyframes.points.findIndex((frame) => frame.id === removeButton.dataset.keyframeRemove);
+      if (index < 0) return;
+      recordUndo('field:keyframes-remove');
+      keyframes.points.splice(index, 1);
+      scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
+      renderSceneEffectsControls(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing), /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || ''));
+      renderPreviewFrame();
+      saveProject();
+      return;
+    }
+    const control = event.target.closest('[data-keyframe-field]');
+    if (!control) return;
+    const frame = keyframes.points.find((point) => point.id === control.dataset.keyframeId);
+    if (!frame) return;
+    const field = control.dataset.keyframeField;
+    const inputValue = Number(control.value);
+    let positionBounds = null;
+    if (field === 'position') {
+      const ordered = [...keyframes.points].sort((a, b) => a.position - b.position);
+      const index = ordered.findIndex((point) => point.id === frame.id);
+      const minimum = index > 0 ? ordered[index - 1].position + 0.001 : 0;
+      const maximum = index < ordered.length - 1 ? ordered[index + 1].position - 0.001 : 1;
+      if (minimum > maximum) {
+        control.value = String(Math.round(frame.position * 1000));
+        return;
+      }
+      positionBounds = { minimum, maximum };
+    }
+    recordUndo('field:keyframes');
+    if (field === 'position' && positionBounds) {
+      const { minimum, maximum } = positionBounds;
+      frame.position = Math.min(maximum, Math.max(minimum, inputValue / 1000));
+      control.value = String(Math.round(frame.position * 1000));
+    } else {
+      frame[field] = field === 'zoom' || field === 'opacity' ? inputValue / 100 : inputValue;
+    }
+    scene.keyframes = sceneEffects.normalizeKeyframes(keyframes);
+    const output = control.closest('.field')?.querySelector('output');
+    if (output) {
+      output.textContent = field === 'position'
+        ? `${(frame.position * scene.duration).toFixed(2)}s`
+        : `${Math.round(inputValue)}%`;
+    }
+    renderPreviewFrame();
+    updateOutputQualityWarning();
+    saveProject();
   }
 
   function updateSceneEffect(control) {
@@ -3260,15 +3485,7 @@
       return;
     }
     recordUndo(`field:${control.id}`);
-    const keyframeMatch = control.id.match(/^keyframe-(start|end)-(zoom|x|y|opacity)$/);
-    if (keyframeMatch) {
-      const [, side, property] = keyframeMatch;
-      const frames = sceneEffects.normalizeKeyframes(scene.keyframes);
-      const value = Number(control.value);
-      frames[side][property] = property === 'zoom' || property === 'opacity' ? value / 100 : value;
-      scene.keyframes = sceneEffects.normalizeKeyframes(frames);
-      $(`#${control.id}-output`).textContent = `${Math.round(value)}%`;
-    } else if (control.id === 'image-motion') {
+    if (control.id === 'image-motion') {
       scene.imageMotion = sceneEffects.normalizeImageMotion(control.value);
     } else if (control.id === 'beat-motion-effect') {
       scene.motionEffect = sceneEffects.normalizeBeatMotionEffect(control.value);
@@ -3277,6 +3494,21 @@
     } else if (control.id === 'media-brightness') {
       scene.brightness = Math.min(1.5, Math.max(0.5, Number(control.value) / 100));
       elements.mediaBrightnessOutput.textContent = `${Math.round(scene.brightness * 100)}%`;
+    } else {
+      const gradeFields = {
+        'color-temperature': 'temperature', 'color-tint': 'tint',
+        'color-exposure': 'exposure', 'color-contrast': 'contrast',
+        'color-highlights': 'highlights', 'color-shadows': 'shadows'
+      };
+      const field = gradeFields[control.id];
+      if (!field) return;
+      const grade = sceneEffects.normalizeColorGrade(scene.colorGrade);
+      grade[field] = Number(control.value);
+      scene.colorGrade = sceneEffects.normalizeColorGrade(grade);
+      const output = $(`#${control.id}-output`);
+      output.textContent = field === 'temperature' || field === 'tint'
+        ? String(grade[field])
+        : `${grade[field]}%`;
     }
     renderPreviewFrame();
     updateOutputQualityWarning();
@@ -3460,22 +3692,24 @@
   }
 
   function syncProjectTimelinePlayback(layers, projectTime, audioEnabled, previewMode = true) {
+    const soloMode = hasSoloTimelineAudio();
     for (const item of layers) {
       const clip = item.timelineClip;
       const element = item.video || item.audio;
       if (!clip || !element) continue;
       const active = projectTimelineTools.isActiveAt(clip, projectTime);
+      const clipAudioEnabled = projectTimelineTools.isAudioAudible(clip, soloMode);
       if (element instanceof HTMLVideoElement) {
         element.playbackRate = clip.speed;
-        element.muted = !audioEnabled || clip.volume <= 0;
+        element.muted = !audioEnabled || !clipAudioEnabled;
       }
-      if (clip.type === 'audio' && !audioEnabled) {
+      if (clip.type === 'audio' && (!audioEnabled || !clipAudioEnabled)) {
         element.pause();
       } else if (active) {
         const targetTime = projectTimelineTools.sourceTimeAt(clip, projectTime);
         const tolerance = element instanceof HTMLVideoElement ? 0.75 : 0.35;
         if (Math.abs(element.currentTime - targetTime) > tolerance) element.currentTime = targetTime;
-        if (previewMode && audioEnabled && clip.type !== 'image' && clip.volume > 0) connectPreviewLayerAudio(element, clip);
+        if (previewMode && audioEnabled && clipAudioEnabled) connectPreviewLayerAudio(element, clip);
         if (element.paused) element.play().catch((error) => {
           if (audioEnabled) setStatus(`Không thể phát track "${clip.fileName}". ${error.message}`, true);
         });
@@ -3485,7 +3719,7 @@
       if (previewMode && audioEnabled && clip.type !== 'image') {
         const activeAudio = activePreviewLayerAudio.find((entry) => entry.element === element);
         if (activeAudio && previewAudioContext) {
-          const gain = active && clip.volume > 0
+          const gain = active && clipAudioEnabled
             ? clip.volume * audioMixer.normalizeAudioSettings(project.audioSettings).masterGain
             : 0;
           activeAudio.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.02);
@@ -3577,8 +3811,14 @@
         }
         surface = previewTransitionSurface;
       }
-      drawScene(context, scene, width, height, elapsed, prepared, surface, previewTransitionPreviousFrame);
-      if (type === 'cross-dissolve' && elapsed >= transition.duration) previewTransitionPreviousFrame = null;
+      drawScene(
+        context, scene, width, height, elapsed, prepared, surface,
+        previewTransitionPreviousFrame, previewTransitionOutgoing
+      );
+      if (type === 'cross-dissolve' && elapsed >= transition.duration) {
+        previewTransitionPreviousFrame = null;
+        previewTransitionOutgoing = null;
+      }
     } catch (error) {
       setStatus(`Không thể dựng khung xem trước. ${error.message}`, true);
     }
@@ -3614,6 +3854,40 @@
     return transitions.normalizeTransition(scene?.transition).type === 'cross-dissolve'
       ? copyCanvasFrame(elements.previewCanvas)
       : null;
+  }
+
+  function capturePreviewOutgoing(scene) {
+    if (!scene) return null;
+    const layers = (scene.mediaLayers || []).map((layer) => {
+      const element = previewLayerElements.get(layer.id);
+      if (!element) return null;
+      return layer.type === 'image' ? { layer, image: element } :
+        layer.type === 'video' ? { layer, video: element } : null;
+    }).filter(Boolean);
+    const sceneStart = timelineStartForScene(scene.id);
+    const projectLayers = (project?.timelineClips || []).map((clip) => {
+      const element = previewLayerElements.get(clip.id);
+      if (!element || clip.end <= sceneStart || clip.start >= sceneStart + scene.duration) return null;
+      const layer = {
+        ...clip,
+        start: Math.max(0, clip.start - sceneStart),
+        end: clip.end - sceneStart
+      };
+      return {
+        layer,
+        ...(clip.type === 'image' ? { image: element } :
+          clip.type === 'video' ? { video: element } : { audio: element }),
+        timelineClip: clip
+      };
+    }).filter(Boolean);
+    return {
+      scene,
+      media: {
+        video: elements.mediaLayer.querySelector('video'),
+        image: elements.mediaLayer.querySelector('img'),
+        layers: [...layers, ...projectLayers]
+      }
+    };
   }
 
   function stopPreviewRenderLoop() {
@@ -3676,7 +3950,8 @@
       sourceAudioFadeIn: 0, sourceAudioFadeOut: 0, sourceAudioVolumeKeyframes: [],
       mediaPositionX: 50, mediaPositionY: 50, mediaScale: 1,
       transition: transitions.DEFAULT_TRANSITION,
-      keyframes: sceneEffects.normalizeKeyframes(), imageMotion: 'none', motionEffect: 'none', colorFilter: 'none', brightness: 1
+      keyframes: sceneEffects.normalizeKeyframes(), imageMotion: 'none', motionEffect: 'none',
+      colorFilter: 'none', brightness: 1, colorGrade: sceneEffects.normalizeColorGrade()
     };
     recordUndo();
     project.scenes.push(scene);
@@ -3802,6 +4077,7 @@
       scene.imageMotion = 'none';
       scene.colorFilter = 'none';
       scene.brightness = 1;
+      scene.colorGrade = sceneEffects.normalizeColorGrade();
       scene.mediaMissing = false;
       applied = true;
       localMediaError = '';
@@ -3844,6 +4120,7 @@
     scene.imageMotion = 'none';
     scene.colorFilter = 'none';
     scene.brightness = 1;
+    scene.colorGrade = sceneEffects.normalizeColorGrade();
     scene.localMediaSaved = false;
     scene.localMediaKey = '';
     delete scene.pendingFile;
@@ -3995,6 +4272,7 @@
     elements.previewArt.style.opacity = '';
     elements.previewArt.style.transform = '';
     elements.previewArt.style.filter = '';
+    previewTransitionOutgoing = null;
     if (elements.previewTimingStatus) {
       elements.previewTimingStatus.textContent = previewMissedFrames
         ? `Preview: trễ clock tối đa ${Math.round(previewTimingDriftMs)} ms`
@@ -4032,15 +4310,26 @@
         : 0;
       if (Math.abs(measuredDrift) > targetInterval * 0.5) previewMissedFrames++;
       previewTimingDriftMs = Math.max(previewTimingDriftMs, Math.abs(measuredDrift));
-      if (absolute >= totalDuration()) { stopPlayback(); previewTransitionPreviousFrame = null; activeSceneId = project.scenes[0].id; renderAll(); return; }
+      if (absolute >= totalDuration()) {
+        stopPlayback();
+        previewTransitionPreviousFrame = null;
+        previewTransitionOutgoing = null;
+        activeSceneId = project.scenes[0].id;
+        renderAll();
+        return;
+      }
       updateTimelinePlayhead(absolute);
       elements.currentTime.textContent = formatTime(absolute);
       elements.progress.style.width = `${(absolute / totalDuration()) * 100}%`;
       const nextIndex = project.scenes.findIndex((scene) => absolute < project.scenes.slice(0, project.scenes.indexOf(scene) + 1).reduce((sum, item) => sum + item.duration, 0));
       if (nextIndex >= 0 && project.scenes[nextIndex].id !== activeSceneId) {
         const nextScene = project.scenes[nextIndex];
+        const outgoingScene = activeScene();
         previewTransitionPreviousFrame = transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve'
           ? copyCanvasFrame(elements.previewCanvas)
+          : null;
+        previewTransitionOutgoing = transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve'
+          ? capturePreviewOutgoing(outgoingScene)
           : null;
         activeSceneId = project.scenes[nextIndex].id;
         renderAll();
@@ -4230,11 +4519,15 @@
       };
       drawCover(
         ctx, source, width, height, MEDIA_OVERLAY_OPACITY * transform.opacity,
-        crop, sceneEffects.canvasFilter(scene.colorFilter, scene.brightness)
+        crop, [
+          sceneEffects.canvasFilter(scene.colorFilter, scene.brightness, scene.colorGrade),
+          beatEffect.blur ? `blur(${beatEffect.blur}px)` : ''
+        ].filter(Boolean).join(' ')
       );
     }
-    (prepared?.layers || []).forEach(({ layer: rawLayer, image, video }) => {
+    (prepared?.layers || []).forEach(({ layer: rawLayer, image, video, timelineClip }) => {
       const layer = mediaLayerTools.normalize(rawLayer);
+      if (timelineClip?.hidden) return;
       if (!mediaLayerTools.isVisibleAt(layer, elapsed) || layer.opacity <= 0) return;
       const layerSource = video || image;
       const imageReady = image && (image instanceof HTMLImageElement
@@ -4293,7 +4586,7 @@
     }
   }
 
-  function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null, transitionBackground = null) {
+  function drawScene(ctx, scene, width, height, elapsed, prepared = null, transitionSurface = null, transitionBackground = null, dynamicOutgoing = null) {
     const config = transitions.normalizeTransition(scene.transition);
     const state = transitions.evaluateTransition(config, elapsed, scene.duration, width, height);
     const sceneIndex = project.scenes.indexOf(scene);
@@ -4301,6 +4594,64 @@
     if (state.phase === 'out'
       && transitions.normalizeTransition(nextScene?.transition).type === 'cross-dissolve') {
       renderSceneContents(ctx, scene, width, height, elapsed, prepared);
+      return;
+    }
+    if (config.type === 'cross-dissolve' && state.phase === 'in' &&
+      dynamicOutgoing?.scene && dynamicOutgoing.media && transitionSurface?.context) {
+      if (!transitionSurface.outgoingCanvas) {
+        transitionSurface.outgoingCanvas = document.createElement('canvas');
+        transitionSurface.outgoingContext = transitionSurface.outgoingCanvas.getContext('2d');
+        if (!transitionSurface.outgoingContext) throw new Error('Không khởi tạo được vùng dựng cảnh chuyển tiếp.');
+      }
+      const outgoingCanvas = transitionSurface.outgoingCanvas;
+      if (outgoingCanvas.width !== width || outgoingCanvas.height !== height) {
+        outgoingCanvas.width = width;
+        outgoingCanvas.height = height;
+      }
+      transitionSurface.context.clearRect(0, 0, width, height);
+      renderSceneContents(transitionSurface.context, scene, width, height, elapsed, prepared);
+      const outgoingElapsed = Math.min(
+        dynamicOutgoing.scene.duration,
+        Math.max(0, dynamicOutgoing.scene.duration - config.duration + elapsed)
+      );
+      syncSceneSourceVideo(dynamicOutgoing.media.video, dynamicOutgoing.scene, outgoingElapsed);
+      (dynamicOutgoing.media.layers || []).forEach((layer) => {
+        if (layer.timelineClip) return;
+        const element = layer.video || layer.audio;
+        if (element) {
+          syncTimelineMediaLayer(
+            element,
+            layer.layer,
+            0,
+            dynamicOutgoing.scene.duration,
+            outgoingElapsed,
+            true
+          );
+        }
+      });
+      syncProjectTimelinePlayback(
+        (dynamicOutgoing.media.layers || []).filter((layer) => layer.timelineClip),
+        timelineStartForScene(dynamicOutgoing.scene.id) + outgoingElapsed,
+        false,
+        false
+      );
+      transitionSurface.outgoingContext.clearRect(0, 0, width, height);
+      renderSceneContents(
+        transitionSurface.outgoingContext,
+        dynamicOutgoing.scene,
+        width,
+        height,
+        outgoingElapsed,
+        dynamicOutgoing.media
+      );
+      transitions.drawCrossDissolve(
+        ctx,
+        outgoingCanvas,
+        transitionSurface.canvas,
+        width,
+        height,
+        state.alpha
+      );
       return;
     }
     if (config.type === 'cross-dissolve') {
@@ -4362,6 +4713,36 @@
     });
   }
 
+  async function waitForVideoFrame(video, signal) {
+    const deadline = performance.now() + 20_000;
+    while (performance.now() < deadline) {
+      if (signal?.aborted) throw new Error('Đã hủy xuất video.');
+      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) break;
+      }
+      if (video.paused) video.play().catch(() => {});
+      await new Promise((resolve) => setTimeout(resolve, 16));
+    }
+    if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA || !video.videoWidth || !video.videoHeight) {
+      throw new Error('Video không giải mã được khung hình hiện tại.');
+    }
+  }
+
+  async function seekVideoToTime(video, time, signal) {
+    if (Math.abs(video.currentTime - time) > 0.05) {
+      await waitForMediaEvent(
+        video,
+        'seeked',
+        10_000,
+        'Thời gian chờ tua video cho chuyển cảnh đã hết.',
+        signal,
+        () => { video.currentTime = time; }
+      );
+    }
+    await waitForVideoFrame(video, signal);
+  }
+
   function waitForRecorderStop(stoppedPromise, timeoutMs) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -4389,7 +4770,8 @@
       const gain = audioContext.createGain();
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 1024;
-      gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain);
+      gain.gain.value = audioMixer.normalizeSceneGain(scene.sourceAudioGain) *
+        (hasSoloTimelineAudio() ? 0 : 1);
       source.connect(gain).connect(audioDestination);
       source.connect(analyser);
       video.muted = false;
@@ -4427,7 +4809,7 @@
       try {
         if (/\.(mp4|webm|mov)$/i.test(scene.fileName)) {
           video = document.createElement('video');
-          video.preload = 'metadata';
+          video.preload = 'auto';
           video.playsInline = true;
           video.loop = false;
           video.muted = true;
@@ -4474,12 +4856,13 @@
           if (/\.gif$/i.test(scene.fileName)) {
             media.image = image;
           } else {
-            const scale = Math.min(1, MAX_PREPARED_IMAGE_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+            const preparedSize = preparedImageDimensions(image.naturalWidth, image.naturalHeight);
             const bitmap = document.createElement('canvas');
-            bitmap.width = Math.max(1, Math.round(image.naturalWidth * scale));
-            bitmap.height = Math.max(1, Math.round(image.naturalHeight * scale));
+            bitmap.width = preparedSize.width;
+            bitmap.height = preparedSize.height;
             const bitmapContext = bitmap.getContext('2d');
             if (!bitmapContext) throw new Error('Không tạo được vùng xử lý ảnh.');
+            bitmapContext.imageSmoothingQuality = 'high';
             bitmapContext.drawImage(image, 0, 0, bitmap.width, bitmap.height);
             image.removeAttribute('src');
             media.image = bitmap;
@@ -4529,12 +4912,13 @@
             media.layers.push({ layer, image: source, timelineClip });
             continue;
           }
-          const scale = Math.min(1, MAX_PREPARED_IMAGE_EDGE / Math.max(source.naturalWidth, source.naturalHeight));
+          const preparedSize = preparedImageDimensions(source.naturalWidth, source.naturalHeight);
           const bitmap = document.createElement('canvas');
-          bitmap.width = Math.max(1, Math.round(source.naturalWidth * scale));
-          bitmap.height = Math.max(1, Math.round(source.naturalHeight * scale));
+          bitmap.width = preparedSize.width;
+          bitmap.height = preparedSize.height;
           const bitmapContext = bitmap.getContext('2d');
           if (!bitmapContext) throw new Error('Không tạo được vùng xử lý lớp ảnh.');
+          bitmapContext.imageSmoothingQuality = 'high';
           bitmapContext.drawImage(source, 0, 0, bitmap.width, bitmap.height);
           source.removeAttribute('src');
           media.layers.push({ layer, image: bitmap, timelineClip });
@@ -4576,7 +4960,11 @@
         let releaseAudio = null;
         let audioGain = null;
         let audioAnalyser = null;
-        if (audioContext && audioDestination && layer.volume > 0) {
+        const soloMode = hasSoloTimelineAudio();
+        const layerAudioEnabled = timelineClip
+          ? projectTimelineTools.isAudioAudible(timelineClip, soloMode)
+          : !soloMode;
+        if (audioContext && audioDestination && layerAudioEnabled && layer.volume > 0) {
           try {
             const source = audioContext.createMediaElementSource(element);
             audioGain = audioContext.createGain();
@@ -4652,22 +5040,10 @@
           ].filter(Boolean);
           for (const video of preflightVideos) {
             await withAbort(video.play(), signal);
-            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-              await waitForMediaEvent(
-                video,
-                'loadeddata',
-                10_000,
-                'Thời gian chờ giải mã khung hình đầu tiên của video/lớp đã hết.',
-                signal,
-                () => {}
-              );
-            }
-            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-              throw new Error('Video nguồn hoặc lớp video không giải mã được khung hình đầu tiên.');
-            }
+            await waitForVideoFrame(video, signal);
           }
           drawScene(ctx, scene, width, height, 0, preparedMedia, transitionSurface);
-          preflightVideos.forEach((video) => video.pause());
+          if (index !== 0) preflightVideos.forEach((video) => video.pause());
           if (index === 0) {
             firstSceneMedia = preparedMedia;
             preparedMedia = null;
@@ -4862,6 +5238,7 @@
     const highResolution = elements.exportResolution.value === '1080';
     const fps = Number(elements.exportFps.value);
     const bitrate = Number(elements.exportBitrate.value);
+    const soloTimelineAudio = projectTimelineTools.hasSoloAudio(project.timelineClips, totalDuration());
     const mp4Options = {
       mode: elements.exportMp4Mode.value,
       rateControl: elements.exportRateControl.value,
@@ -4869,12 +5246,14 @@
       preset: elements.exportPreset.value,
       bitrate,
       fps,
-      requireAudio: Boolean(audioUrl) || project.scenes.some((scene) =>
-        (mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
-        (scene.mediaLayers || []).some((layer) =>
-          ['audio', 'video'].includes(layer.type) &&
-          layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
-        projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration()),
+      requireAudio: soloTimelineAudio
+        ? projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration())
+        : Boolean(audioUrl) || project.scenes.some((scene) =>
+          (mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
+          (scene.mediaLayers || []).some((layer) =>
+            ['audio', 'video'].includes(layer.type) &&
+            layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
+          projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration()),
       expectedDuration: totalDuration()
     };
     const canvas = document.createElement('canvas');
@@ -4904,6 +5283,7 @@
     let recorderStartedAt = 0, recorderStoppedAt = 0, downloadUrl = '';
     let masterGain = null, musicGainNode = null, musicDuckingGain = null, musicFadeGain = null, musicSettingsForExport = null;
     let musicLoopHandler = null, musicEndedHandler = null, transitionSurface = null, previousSceneFrame = null;
+    let dynamicOutgoing = null;
     const warnings = [];
     const controller = new AbortController();
     exportAbortController = controller;
@@ -5011,7 +5391,7 @@
           musicGainNode = audioContext.createGain();
           musicDuckingGain = audioContext.createGain();
           musicFadeGain = audioContext.createGain();
-          musicGainNode.gain.value = settings.musicGain * settings.loudnessGain;
+          musicGainNode.gain.value = soloTimelineAudio ? 0 : settings.musicGain * settings.loudnessGain;
           musicDuckingGain.gain.value = 1;
           source.connect(musicGainNode).connect(musicDuckingGain).connect(musicFadeGain).connect(masterGain);
         }
@@ -5029,7 +5409,10 @@
         }
         for (const layer of preparedMedia?.layers || []) {
           const element = layer.video || layer.audio;
-          if (!element || layer.releaseAudio || layer.layer.volume <= 0) continue;
+          const layerAudioEnabled = layer.timelineClip
+            ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio)
+            : !soloTimelineAudio;
+          if (!element || layer.releaseAudio || layer.layer.volume <= 0 || !layerAudioEnabled) continue;
           try {
             const source = audioContext.createMediaElementSource(element);
             const gain = audioContext.createGain();
@@ -5178,10 +5561,12 @@
               recorderCompletion
             ]);
           }
-          mediaPlaybackPromises.push(withAbort(sceneVideo.play(), controller.signal).catch((error) => {
-            if (controller.signal.aborted) throw error;
-            throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
-          }));
+          mediaPlaybackPromises.push(withAbort(sceneVideo.play(), controller.signal)
+            .then(() => waitForVideoFrame(sceneVideo, controller.signal))
+            .catch((error) => {
+              if (controller.signal.aborted) throw error;
+              throw new Error(`Cảnh ${sceneIndex + 1} "${scene.title}": không thể phát video nguồn (${error.message}).`);
+            }));
         }
         for (const layer of media?.layers || []) {
           const element = layer.video || layer.audio;
@@ -5227,11 +5612,15 @@
             element.pause();
             continue;
           }
-          mediaPlaybackPromises.push(withAbort(element.play(), controller.signal).catch((error) => {
-            if (controller.signal.aborted) throw error;
-            warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
-            element.muted = true;
-          }));
+          mediaPlaybackPromises.push(withAbort(element.play(), controller.signal)
+            .then(() => element instanceof HTMLVideoElement
+              ? waitForVideoFrame(element, controller.signal)
+              : undefined)
+            .catch((error) => {
+              if (controller.signal.aborted) throw error;
+              warnings.push(`Lớp "${layer.layer.fileName}": không thể phát media (${error.message}).`);
+              element.muted = true;
+            }));
         }
         await Promise.race([Promise.all(mediaPlaybackPromises), recorderCompletion]);
         const sceneStart = recorderStartedAt + elapsedAll * 1000;
@@ -5264,7 +5653,10 @@
                 : mediaLayerTools.timelineStateAt(
                   layer.layer, elapsedAll, scene.duration, absoluteElapsed, element.duration
                 ).elapsed;
-              const gain = active
+              const layerAudioEnabled = layer.timelineClip
+                ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio)
+                : !soloTimelineAudio;
+              const gain = active && layerAudioEnabled
                 ? audioTrackTools.gainAt(layer.layer, trackTime, trackDuration)
                 : 0;
               layer.audioGain.gain.setTargetAtTime(gain, audioContext.currentTime, 0.025);
@@ -5273,6 +5665,19 @@
           }
           if (sceneVideo) {
             await syncSceneSourceVideoForExport(sceneVideo, scene, elapsed, controller.signal);
+          }
+          if (dynamicOutgoing?.media?.video) {
+            const outgoingElapsed = Math.min(
+              dynamicOutgoing.scene.duration,
+              Math.max(0, dynamicOutgoing.scene.duration -
+                transitions.normalizeTransition(scene.transition).duration + elapsed)
+            );
+            await syncSceneSourceVideoForExport(
+              dynamicOutgoing.media.video,
+              dynamicOutgoing.scene,
+              outgoingElapsed,
+              controller.signal
+            );
           }
           syncProjectTimelinePlayback(
             (preparedMedia.layers || []).filter((layer) => layer.timelineClip),
@@ -5288,7 +5693,8 @@
               volumeKeyframes: scene.sourceAudioVolumeKeyframes || []
             };
             preparedMedia.sourceAudioGainNode.gain.setTargetAtTime(
-              audioTrackTools.gainAt(sourceAudioTrack, elapsed, scene.duration),
+              audioTrackTools.gainAt(sourceAudioTrack, elapsed, scene.duration) *
+                (soloTimelineAudio ? 0 : 1),
               audioContext.currentTime,
               0.025
             );
@@ -5315,7 +5721,14 @@
               0.08
             );
           }
-          drawScene(ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia, transitionSurface, previousSceneFrame);
+          drawScene(
+            ctx, scene, canvas.width, canvas.height, elapsed, preparedMedia,
+            transitionSurface, previousSceneFrame, dynamicOutgoing
+          );
+          if (dynamicOutgoing && elapsed >= transitions.normalizeTransition(scene.transition).duration) {
+            releasePreparedScene(dynamicOutgoing.media);
+            dynamicOutgoing = null;
+          }
           const frameFinishedAt = performance.now();
           if (previousFrameAt !== null) {
             renderedFrameIntervals++;
@@ -5329,7 +5742,8 @@
               overall
             );
             musicGainNode.gain.setTargetAtTime(
-              musicSettingsForExport.musicGain * musicSettingsForExport.loudnessGain * keyframeGain,
+              musicSettingsForExport.musicGain * musicSettingsForExport.loudnessGain *
+                keyframeGain * (soloTimelineAudio ? 0 : 1),
               audioContext.currentTime,
               0.025
             );
@@ -5359,7 +5773,22 @@
         } else {
           previousSceneFrame = null;
         }
-        releasePreparedScene(preparedMedia);
+        const holdForDissolve = nextScene &&
+          transitions.normalizeTransition(nextScene.transition).type === 'cross-dissolve';
+        if (holdForDissolve) {
+          if (preparedMedia.video) {
+            const dissolveDuration = transitions.normalizeTransition(nextScene.transition).duration;
+            const outgoingElapsed = Math.max(0, Number(scene.duration) - dissolveDuration);
+            const sourceTime = timelineScheduler.sceneSourceTimeAt(
+              scene, outgoingElapsed, preparedMedia.video.duration
+            );
+            await seekVideoToTime(preparedMedia.video, sourceTime, controller.signal);
+            await withAbort(preparedMedia.video.play(), controller.signal);
+          }
+          dynamicOutgoing = { scene, media: preparedMedia };
+        } else {
+          releasePreparedScene(preparedMedia);
+        }
         preparedMedia = null;
         elapsedAll += scene.duration;
       }
@@ -5529,8 +5958,13 @@
       if (transitionSurface) {
         transitionSurface.canvas.width = 0;
         transitionSurface.canvas.height = 0;
+        if (transitionSurface.outgoingCanvas) {
+          transitionSurface.outgoingCanvas.width = 0;
+          transitionSurface.outgoingCanvas.height = 0;
+        }
       }
       releasePreparedScene(preparedMedia);
+      if (dynamicOutgoing) releasePreparedScene(dynamicOutgoing.media);
       if (audioContext) await audioContext.close().catch(() => {});
       stream.getTracks().forEach((track) => track.stop());
       activeSceneId = originalId; renderAll();
@@ -6084,14 +6518,24 @@
   elements.mediaPositionX.addEventListener('input', () => updateMediaCrop('mediaPositionX'));
   elements.mediaPositionY.addEventListener('input', () => updateMediaCrop('mediaPositionY'));
   elements.mediaScale.addEventListener('input', () => updateMediaCrop('mediaScale'));
-  elements.mediaCropControls.addEventListener('input', (event) => {
-    if (event.target.id.startsWith('keyframe-')) updateSceneEffect(event.target);
-  });
   elements.imageMotion.addEventListener('change', () => updateSceneEffect(elements.imageMotion));
   elements.beatMotionEffect.addEventListener('change', () => updateSceneEffect(elements.beatMotionEffect));
   elements.colorFilter.addEventListener('change', () => updateSceneEffect(elements.colorFilter));
   elements.mediaBrightness.addEventListener('input', () => updateSceneEffect(elements.mediaBrightness));
+  [
+    elements.colorTemperature, elements.colorTint, elements.colorExposure,
+    elements.colorContrast, elements.colorHighlights, elements.colorShadows
+  ].forEach((input) => input.addEventListener('input', () => updateSceneEffect(input)));
   elements.resetKeyframes.addEventListener('click', resetSceneKeyframes);
+  elements.keyframeAdd.addEventListener('click', addSceneKeyframe);
+  elements.keyframeList.addEventListener('input', updateSceneKeyframe);
+  elements.keyframeList.addEventListener('change', (event) => {
+    if (event.target.dataset.keyframeField === 'position') {
+      const scene = activeScene();
+      if (scene) renderSceneEffectsControls(scene, Boolean(mediaUrls.get(scene.id) && !scene.mediaMissing), /\.(png|jpe?g|webp|gif)$/i.test(scene.fileName || ''));
+    }
+  });
+  elements.keyframeList.addEventListener('click', updateSceneKeyframe);
   elements.transitionType.addEventListener('change', () => updateTransition('type'));
   elements.transitionDirection.addEventListener('change', () => updateTransition('direction'));
   elements.transitionDuration.addEventListener('input', () => updateTransition('duration'));
@@ -6118,6 +6562,7 @@
   elements.sourceAudioAutomation.addEventListener('change', updateAudioTrackControl);
   elements.sourceAudioAutomation.addEventListener('click', editAudioTrackKeyframe);
   elements.projectTimelineList.addEventListener('click', (event) => {
+    if (toggleProjectTimelineClip(event)) return;
     const removeButton = event.target.closest('[data-project-track-remove]');
     if (removeButton) {
       removeProjectTimelineClip(removeButton.dataset.projectTrackRemove);

@@ -1,5 +1,6 @@
 const { defineConfig } = require('@playwright/test');
 const path = require('node:path');
+const browserChannel = process.env.PLAYWRIGHT_BROWSER_CHANNEL || 'chrome';
 
 module.exports = defineConfig({
   testDir: __dirname,
@@ -15,7 +16,7 @@ module.exports = defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
     video: 'retain-on-failure',
-    launchOptions: { channel: 'chrome' }
+    launchOptions: { channel: browserChannel }
   },
   webServer: {
     command: 'node test/export/server.js',

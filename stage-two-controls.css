@@ -92,6 +92,44 @@
   margin: 0 0 5px;
 }
 
+.scene-keyframe-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.scene-keyframe {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 9px;
+}
+
+.scene-keyframe legend {
+  padding: 0 4px;
+  color: #b9f4df;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.scene-keyframe-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.scene-keyframe input[type=range] {
+  width: 100%;
+  margin: 0;
+  accent-color: #78e5c1;
+}
+
+.scene-keyframe > button {
+  justify-self: start;
+}
+
 .keyframe-panel > button {
   margin-top: 10px;
 }
@@ -287,6 +325,10 @@
   }
 
   .keyframe-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .scene-keyframe-fields {
     grid-template-columns: 1fr;
   }
 }

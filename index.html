@@ -122,7 +122,7 @@
               <div class="field"><label for="scene-title">Tiêu đề trên video</label><input id="scene-title" maxlength="70" placeholder="Nhập tiêu đề"></div>
               <div class="field"><label for="scene-caption">Dòng mô tả</label><textarea id="scene-caption" rows="3" maxlength="140" placeholder="Viết một câu ngắn"></textarea></div>
               <div class="field"><div class="field-label-row"><label for="scene-duration">Thời lượng cảnh</label><output id="duration-output" for="scene-duration">3 giây</output></div><input id="scene-duration" type="range" min="2" max="30" step="0.1" value="3"></div>
-              <div class="field"><label for="beat-motion-effect">Hiệu ứng chuyển động theo nhịp</label><select id="beat-motion-effect"><option value="none">Không dùng</option><option value="camera-shake">Camera Shake</option><option value="zoom-impact">Zoom Impact</option><option value="flash">Flash</option></select><small class="hint">Phân tích nhạc để kích hoạt hiệu ứng tại các điểm nhấn trong cảnh.</small></div>
+              <div class="field"><label for="beat-motion-effect">Hiệu ứng chuyển động theo nhịp</label><select id="beat-motion-effect"><option value="none">Không dùng</option><option value="camera-shake">Camera Shake</option><option value="zoom-impact">Zoom Impact</option><option value="flash">Flash</option><option value="impact-frame">Impact Frame</option><option value="motion-blur">Motion Blur</option></select><small class="hint">Phân tích nhạc để kích hoạt hiệu ứng tại các điểm nhấn trong cảnh.</small></div>
               <section class="scene-transition-controls" aria-label="Hiệu ứng chuyển cảnh">
               <div class="field"><label for="scene-transition-type">Hiệu ứng vào / ra cảnh này</label><select id="scene-transition-type"><option value="fade">Mờ dần</option><option value="cross-dissolve">Hòa tan</option><option value="cut">Cắt thẳng</option><option value="zoom">Thu phóng</option><option value="slide">Trượt</option><option value="whip">Whip</option><option value="blur">Làm mờ</option><option value="glitch">Glitch</option><option value="none">Không hiệu ứng</option></select></div>
               <small class="hint transition-help" id="transition-help" aria-live="polite" aria-atomic="true"></small>
@@ -154,23 +154,22 @@
                   <div class="field"><label for="color-filter">Bộ lọc màu</label><select id="color-filter"><option value="none">Nguyên bản</option><option value="warm">Ấm</option><option value="cool">Lạnh</option><option value="monochrome">Đen trắng</option><option value="sepia">Nâu cổ điển</option><option value="vivid">Rực rỡ</option></select></div>
                 </div>
                 <div class="field"><div class="field-label-row"><label for="media-brightness">Độ sáng</label><output id="media-brightness-output" for="media-brightness">100%</output></div><input id="media-brightness" type="range" min="50" max="150" step="1" value="100"></div>
+                <details class="keyframe-panel" aria-label="Chỉnh màu nâng cao">
+                  <summary>Chỉnh nhiệt độ, sáng tối và vùng đen/trắng</summary>
+                  <div class="keyframe-columns">
+                    <div class="field"><div class="field-label-row"><label for="color-temperature">Nhiệt độ</label><output id="color-temperature-output">0</output></div><input id="color-temperature" type="range" min="-50" max="50" step="1" value="0"></div>
+                    <div class="field"><div class="field-label-row"><label for="color-tint">Tint</label><output id="color-tint-output">0</output></div><input id="color-tint" type="range" min="-50" max="50" step="1" value="0"></div>
+                    <div class="field"><div class="field-label-row"><label for="color-exposure">Exposure</label><output id="color-exposure-output">100%</output></div><input id="color-exposure" type="range" min="50" max="150" step="1" value="100"></div>
+                    <div class="field"><div class="field-label-row"><label for="color-contrast">Contrast</label><output id="color-contrast-output">100%</output></div><input id="color-contrast" type="range" min="50" max="150" step="1" value="100"></div>
+                    <div class="field"><div class="field-label-row"><label for="color-highlights">Highlights</label><output id="color-highlights-output">100%</output></div><input id="color-highlights" type="range" min="50" max="150" step="1" value="100"></div>
+                    <div class="field"><div class="field-label-row"><label for="color-shadows">Shadows</label><output id="color-shadows-output">100%</output></div><input id="color-shadows" type="range" min="50" max="150" step="1" value="100"></div>
+                  </div>
+                </details>
                 <details class="keyframe-panel" id="keyframe-panel">
                   <summary>Chuyển động bằng keyframe</summary>
-                  <p class="hint">Đặt trạng thái đầu và cuối cảnh. Vị trí là phần trăm dịch chuyển từ điểm lấy nét hiện tại.</p>
-                  <div class="keyframe-columns">
-                    <fieldset><legend>Đầu cảnh</legend>
-                      <label for="keyframe-start-zoom">Thu phóng</label><output id="keyframe-start-zoom-output" for="keyframe-start-zoom">100%</output><input id="keyframe-start-zoom" type="range" min="100" max="300" value="100">
-                      <label for="keyframe-start-x">Dịch ngang</label><output id="keyframe-start-x-output" for="keyframe-start-x">0%</output><input id="keyframe-start-x" type="range" min="-50" max="50" value="0">
-                      <label for="keyframe-start-y">Dịch dọc</label><output id="keyframe-start-y-output" for="keyframe-start-y">0%</output><input id="keyframe-start-y" type="range" min="-50" max="50" value="0">
-                      <label for="keyframe-start-opacity">Độ mờ</label><output id="keyframe-start-opacity-output" for="keyframe-start-opacity">100%</output><input id="keyframe-start-opacity" type="range" min="0" max="100" value="100">
-                    </fieldset>
-                    <fieldset><legend>Cuối cảnh</legend>
-                      <label for="keyframe-end-zoom">Thu phóng</label><output id="keyframe-end-zoom-output" for="keyframe-end-zoom">100%</output><input id="keyframe-end-zoom" type="range" min="100" max="300" value="100">
-                      <label for="keyframe-end-x">Dịch ngang</label><output id="keyframe-end-x-output" for="keyframe-end-x">0%</output><input id="keyframe-end-x" type="range" min="-50" max="50" value="0">
-                      <label for="keyframe-end-y">Dịch dọc</label><output id="keyframe-end-y-output" for="keyframe-end-y">0%</output><input id="keyframe-end-y" type="range" min="-50" max="50" value="0">
-                      <label for="keyframe-end-opacity">Độ mờ</label><output id="keyframe-end-opacity-output" for="keyframe-end-opacity">100%</output><input id="keyframe-end-opacity" type="range" min="0" max="100" value="100">
-                    </fieldset>
-                  </div>
+                  <p class="hint">Mỗi keyframe điều khiển thu phóng, vị trí và độ mờ. Thêm keyframe tại playhead để tạo chuyển động qua nhiều điểm; tối đa 16 điểm mỗi cảnh.</p>
+                  <button class="text-button compact" id="keyframe-add" type="button">Thêm keyframe tại playhead</button>
+                  <div class="scene-keyframe-list" id="scene-keyframe-list"></div>
                   <button class="text-button compact" id="reset-keyframes" type="button">Đặt lại keyframe</button>
                 </details>
               </div>

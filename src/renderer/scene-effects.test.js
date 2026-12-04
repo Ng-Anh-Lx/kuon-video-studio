@@ -13,6 +13,40 @@ test('keyframes interpolate zoom, position offsets, and opacity across a scene',
   assert.equal(effects.interpolateKeyframes(frames, 4, 4).zoom, 2);
 });
 
+test('keyframes interpolate through sorted intermediate points and migrate legacy endpoints', () => {
+  const frames = effects.normalizeKeyframes({
+    points: [
+      { id: 'end', position: 1, zoom: 1, x: 20, y: 0, opacity: 1 },
+      { id: 'middle', position: 0.5, zoom: 2, x: 0, y: 10, opacity: 0.5 },
+      { id: 'start', position: 0, zoom: 1, x: -20, y: 0, opacity: 1 }
+    ]
+  });
+  assert.equal(frames.points.length, 3);
+  assert.deepEqual(effects.interpolateKeyframes(frames, 1.5, 4), {
+    zoom: 1.75, x: -5, y: 7.5, opacity: 0.625
+  });
+  assert.deepEqual(effects.normalizeKeyframes({
+    start: { zoom: 1.2 }, end: { zoom: 2 }
+  }).points.map((frame) => [frame.position, frame.zoom]), [[0, 1.2], [1, 2]]);
+  const partialFrames = {
+    points: [
+      { id: 'early', position: 0.25, zoom: 1 },
+      { id: 'late', position: 0.75, zoom: 2 }
+    ]
+  };
+  assert.equal(effects.interpolateKeyframes(partialFrames, 0, 4).zoom, 1);
+  assert.equal(effects.interpolateKeyframes(partialFrames, 4, 4).zoom, 2);
+});
+
+test('keyframe normalization enforces the per-scene point limit', () => {
+  const points = Array.from({ length: 20 }, (_, index) => ({
+    id: `frame-${index}`,
+    position: index / 19,
+    zoom: 1
+  }));
+  assert.equal(effects.normalizeKeyframes({ points }).points.length, effects.MAX_KEYFRAMES);
+});
+
 test('image motion presets ease to their endpoint and leave video media unchanged', () => {
   assert.deepEqual(effects.imageMotionAt('pan-left', 0, 4), { x: 0, y: 0, zoom: 1 });
   assert.deepEqual(effects.imageMotionAt('pan-left', 4, 4), { x: 40, y: 0, zoom: 1 });
@@ -40,10 +74,19 @@ test('beat motion effects ignore markers outside the scene and normalize unknown
   assert.deepEqual(effects.beatMotionEffectAt('camera-shake', 0.2, [0.5, 5], 1, 2), {
     x: 0, y: 0, scale: 1, flash: 0
   });
+
   assert.equal(effects.normalizeBeatMotionEffect('unknown'), 'none');
   assert.deepEqual(effects.beatMotionEffectAt('unknown', 0.5, [1.5], 1, 2), {
     x: 0, y: 0, scale: 1, flash: 0
   });
+});
+
+test('impact-frame and motion-blur effects add short beat-synchronized intensity', () => {
+  const impact = effects.beatMotionEffectAt('impact-frame', 0.02, [1], 1, 2);
+  assert.ok(impact.scale > 1);
+  assert.ok(impact.flash > 0);
+  const blur = effects.beatMotionEffectAt('motion-blur', 0.02, [1], 1, 2);
+  assert.ok(blur.blur > 0);
 });
 
 test('media transforms combine keyframes and motion while bounding opacity', () => {
@@ -63,9 +106,13 @@ test('maximum media scale accounts for image motion and keyframes', () => {
   }, true), 1.25);
   assert.equal(effects.maximumMediaScale({
     mediaScale: 1,
-    keyframes: { start: { zoom: 2 }, end: { zoom: 1 } },
+    keyframes: { points: [
+      { id: 'start', position: 0, zoom: 1 },
+      { id: 'middle', position: 0.5, zoom: 2.5 },
+      { id: 'end', position: 1, zoom: 1 }
+    ] },
     imageMotion: 'zoom-in'
-  }, false), 2);
+  }, false), 2.5);
   assert.equal(effects.maximumMediaScale({
     mediaScale: 1,
     motionEffect: 'zoom-impact'
@@ -75,4 +122,11 @@ test('maximum media scale accounts for image motion and keyframes', () => {
 test('filter configuration is whitelisted and bounds brightness', () => {
   assert.equal(effects.canvasFilter('monochrome', 1.2), 'brightness(1.2) grayscale(1)');
   assert.equal(effects.canvasFilter('unexpected', 9), 'brightness(1.5)');
+  assert.deepEqual(effects.normalizeColorGrade({
+    temperature: 100, tint: -100, exposure: 20, contrast: 200
+  }), {
+    temperature: 50, tint: -50, exposure: 50, contrast: 150,
+    highlights: 100, shadows: 100
+  });
+  assert.match(effects.canvasFilter('none', 1, { exposure: 120 }), /contrast\(1\)/);
 });

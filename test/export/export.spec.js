@@ -34,6 +34,52 @@ async function createPngFixture(page, color = null) {
   return Buffer.from(base64, 'base64');
 }
 
+async function createMovingWebmFixture(page, backgroundColor, markerY, reverse = false) {
+  const base64 = await page.evaluate(({ color, y, isReversed }) => new Promise((resolve, reject) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 160;
+    canvas.height = 90;
+    const context = canvas.getContext('2d');
+    if (!context || typeof canvas.captureStream !== 'function' ||
+      typeof MediaRecorder !== 'function' || !MediaRecorder.isTypeSupported('video/webm')) {
+      reject(new Error('Browser cannot create the moving WebM fixture'));
+      return;
+    }
+    const stream = canvas.captureStream(30);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const chunks = [];
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data.size) chunks.push(event.data);
+    });
+    recorder.addEventListener('error', (event) => reject(event.error || new Error('WebM fixture recording failed')));
+    recorder.addEventListener('stop', () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      stream.getTracks().forEach((track) => track.stop());
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    }, { once: true });
+
+    const duration = 3;
+    const startedAt = performance.now();
+    const drawFrame = () => {
+      const elapsed = Math.min(duration, (performance.now() - startedAt) / 1000);
+      const progress = elapsed / duration;
+      const x = isReversed ? 130 - progress * 120 : 10 + progress * 120;
+      context.fillStyle = color;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = '#00ff00';
+      context.fillRect(x, y, 20, 12);
+      if (elapsed >= duration) recorder.stop();
+      else requestAnimationFrame(drawFrame);
+    };
+    recorder.start();
+    drawFrame();
+  }), { color: backgroundColor, y: markerY, isReversed: reverse });
+  return Buffer.from(base64, 'base64');
+}
+
 function createWavFixture() {
   const sampleRate = 44_100;
   const sampleCount = sampleRate * 4;
@@ -245,6 +291,36 @@ async function measureAvMarkerSync(page, bytes, expectedTimes) {
   }, { encoded: base64, expected: expectedTimes });
 }
 
+function createTimedToneWavFixture(onsetSeconds, durationSeconds = 0.18, totalDurationSeconds = 30) {
+  const sampleRate = 44_100;
+  const sampleCount = sampleRate * totalDurationSeconds;
+  const dataSize = sampleCount * 2;
+  const buffer = Buffer.alloc(44 + dataSize);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(36 + dataSize, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(sampleRate, 24);
+  buffer.writeUInt32LE(sampleRate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(dataSize, 40);
+  for (let index = 0; index < sampleCount; index++) {
+    const time = index / sampleRate;
+    const offset = time - onsetSeconds;
+    let envelope = 0;
+    if (offset >= 0 && offset < durationSeconds) {
+      envelope = Math.min(1, offset / 0.01, (durationSeconds - offset) / 0.02);
+    }
+    const sample = Math.sin(2 * Math.PI * 1000 * offset) * envelope * 0.7;
+    buffer.writeInt16LE(Math.round(sample * 32767), 44 + index * 2);
+  }
+  return buffer;
+}
+
 async function createSingleImageProject(page, output = {}) {
   await page.addInitScript(() => {
     const resetKey = 'kuon-video-export-test-storage-reset';
@@ -386,6 +462,136 @@ async function inspectVideoPixels(page, bytes, times) {
       URL.revokeObjectURL(url);
     }
   }, { encoded: base64, sampleTimes: times });
+}
+
+async function findVideoColorTransition(page, bytes, expectedTime) {
+  const base64 = bytes.toString('base64');
+  return page.evaluate(async ({ encoded, transitionTime }) => {
+    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+    const url = URL.createObjectURL(blob);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = url;
+    document.body.append(video);
+    try {
+      await new Promise((resolve, reject) => {
+        video.addEventListener('loadedmetadata', resolve, { once: true });
+        video.addEventListener('error', () => reject(new Error('Could not decode WebM metadata')), { once: true });
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      const isBlueFrame = async (time) => {
+        await new Promise((resolve, reject) => {
+          video.addEventListener('seeked', resolve, { once: true });
+          video.addEventListener('error', () => reject(new Error('Could not seek in WebM')), { once: true });
+          video.currentTime = Math.min(time, video.duration);
+        });
+        context.drawImage(video, 0, 0);
+        const pixel = context.getImageData(20, Math.floor(canvas.height / 2), 1, 1).data;
+        return pixel[2] > pixel[0] * 1.3;
+      };
+      let before = Math.max(0, transitionTime - 0.5);
+      let after = Math.min(video.duration, transitionTime + 0.5);
+      if (await isBlueFrame(before) || !(await isBlueFrame(after))) {
+        throw new Error('Exported video does not contain the expected red-to-blue cut.');
+      }
+      for (let index = 0; index < 7; index++) {
+        const midpoint = (before + after) / 2;
+        if (await isBlueFrame(midpoint)) after = midpoint;
+        else before = midpoint;
+      }
+      return after;
+    } finally {
+      video.pause();
+      video.remove();
+      URL.revokeObjectURL(url);
+    }
+  }, { encoded: base64, transitionTime: expectedTime });
+}
+
+async function inspectMovingTransitionMarkers(page, bytes, sampleTimes) {
+  const base64 = bytes.toString('base64');
+  return page.evaluate(async ({ encoded, times }) => {
+    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+    const url = URL.createObjectURL(blob);
+    const video = document.createElement('video');
+    video.muted = true;
+    video.src = url;
+    document.body.append(video);
+    try {
+      await new Promise((resolve, reject) => {
+        video.addEventListener('loadedmetadata', resolve, { once: true });
+        video.addEventListener('error', () => reject(new Error('Could not decode WebM metadata')), { once: true });
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      const markerCenterAt = (yRatio) => {
+        const row = context.getImageData(0, Math.floor(canvas.height * yRatio), canvas.width, 1).data;
+        let totalScore = 0;
+        let weightedPosition = 0;
+        for (let x = 0; x < canvas.width; x++) {
+          const offset = x * 4;
+          const score = Math.max(0, row[offset + 1] - Math.max(row[offset], row[offset + 2]));
+          totalScore += score;
+          weightedPosition += score * x;
+        }
+        return totalScore > 0 ? weightedPosition / totalScore : -1;
+      };
+      const markers = [];
+      for (const time of times) {
+        await new Promise((resolve, reject) => {
+          video.addEventListener('seeked', resolve, { once: true });
+          video.addEventListener('error', () => reject(new Error('Could not seek in WebM')), { once: true });
+          video.currentTime = Math.min(time, video.duration);
+        });
+        context.drawImage(video, 0, 0);
+        markers.push({
+          incoming: markerCenterAt(10 / 90),
+          outgoing: markerCenterAt(68 / 90)
+        });
+      }
+      return markers;
+    } finally {
+      video.pause();
+      video.remove();
+      URL.revokeObjectURL(url);
+    }
+  }, { encoded: base64, times: sampleTimes });
+}
+
+async function findAudioToneOnset(page, bytes, expectedTime) {
+  const base64 = bytes.toString('base64');
+  return page.evaluate(async ({ encoded, expectedTime }) => {
+    const blob = await fetch(`data:video/webm;base64,${encoded}`).then((response) => response.blob());
+    const context = new AudioContext();
+    try {
+      const audio = await context.decodeAudioData(await blob.arrayBuffer());
+      const windowSize = Math.round(audio.sampleRate * 0.01);
+      const expectedSamples = Math.round(audio.sampleRate * expectedTime);
+      for (let start = Math.max(0, expectedSamples - Math.round(audio.sampleRate * 0.5));
+        start < Math.min(audio.length, expectedSamples + Math.round(audio.sampleRate * 0.5));
+        start += windowSize) {
+        let squares = 0;
+        let count = 0;
+        for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+          const samples = audio.getChannelData(channel);
+          const end = Math.min(samples.length, start + windowSize);
+          for (let index = start; index < end; index++) {
+            squares += samples[index] * samples[index];
+            count++;
+          }
+        }
+        if (count && Math.sqrt(squares / count) > 0.04) return start / audio.sampleRate;
+      }
+      throw new Error('The synchronized audio tone was not found in the exported file.');
+    } finally {
+      await context.close();
+    }
+  }, { encoded: base64, expectedTime });
 }
 
 test('exports a playable WebM using the browser MediaRecorder', async ({ page }) => {
@@ -559,6 +765,115 @@ test('cross-dissolve blends both scenes in preview and the exported WebM', async
   expect(pageErrors).toEqual([]);
 });
 
+test('cross-dissolve keeps two moving video sources live during export', async ({ page }) => {
+  test.setTimeout(120_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page, { format: 'landscape' });
+  await page.locator('#media-input').setInputFiles({
+    name: 'moving-outgoing.webm',
+    mimeType: 'video/webm',
+    buffer: await createMovingWebmFixture(page, '#ff0000', 68)
+  });
+  await page.locator('#add-scene').click();
+  await page.locator('#scene-transition-type').selectOption('cross-dissolve');
+  await page.locator('#scene-transition-duration').evaluate((input) => {
+    input.value = '800';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.locator('#media-input').setInputFiles({
+    name: 'moving-incoming.webm',
+    mimeType: 'video/webm',
+    buffer: await createMovingWebmFixture(page, '#0000ff', 10, true)
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Tệp video|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 90_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const output = await fs.readFile(await (await downloadPromise).path());
+  const markers = await inspectMovingTransitionMarkers(page, output, [3.05, 3.35, 3.45, 3.75]);
+  expect(Math.abs(markers[1].outgoing - markers[0].outgoing)).toBeGreaterThan(60);
+  expect(Math.abs(markers[3].incoming - markers[2].incoming)).toBeGreaterThan(60);
+  expect(pageErrors).toEqual([]);
+});
+
+test('keeps a late audio cue aligned with a scene cut in the 30-second WebM', async ({ page }) => {
+  test.setTimeout(180_000);
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await createSingleImageProject(page);
+  await page.locator('#media-input').setInputFiles({
+    name: 'sync-red-scene.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#ff0000')
+  });
+  for (let index = 1; index < 9; index++) {
+    await page.locator('#add-scene').click();
+    await page.locator('#media-input').setInputFiles({
+      name: `sync-red-scene-${index}.png`,
+      mimeType: 'image/png',
+      buffer: await createPngFixture(page, '#ff0000')
+    });
+  }
+  await page.locator('#add-scene').click();
+  await page.locator('#scene-transition-type').selectOption('cut');
+  await page.locator('#media-input').setInputFiles({
+    name: 'sync-blue-scene.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#0000ff')
+  });
+  await page.locator('#audio-input').setInputFiles({
+    name: 'scene-cut-tone.wav',
+    mimeType: 'audio/wav',
+    buffer: createTimedToneWavFixture(27)
+  });
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.locator('#export-main').click();
+  await page.waitForFunction(() => /Đã xuất|Tệp video|Cảnh \d+/.test(
+    document.querySelector('#status-message')?.textContent || ''
+  ), null, { timeout: 90_000 });
+  expect(await page.locator('#status-message').innerText()).toContain('Đã xuất');
+  const output = await fs.readFile(await (await downloadPromise).path());
+  const [videoCut, audioCue] = await Promise.all([
+    findVideoColorTransition(page, output, 27),
+    findAudioToneOnset(page, output, 27)
+  ]);
+  expect(Math.abs(videoCut - audioCue)).toBeLessThan(0.15);
+  expect(pageErrors).toEqual([]);
+});
+
+test('scene transform keyframes can be added at the playhead and persisted', async ({ page }) => {
+  await createSingleImageProject(page);
+  await page.locator('#inspector-tab-media').click();
+  await page.locator('#keyframe-panel summary').click();
+  await expect(page.locator('.scene-keyframe')).toHaveCount(2);
+
+  await page.locator('#play-button').click();
+  await page.waitForTimeout(600);
+  await page.locator('#play-button').click();
+  await page.locator('#keyframe-add').click();
+  await expect(page.locator('.scene-keyframe')).toHaveCount(3);
+  const middleKeyframe = page.locator('.scene-keyframe').nth(1);
+  const position = Number(await middleKeyframe.locator('[data-keyframe-field="position"]').inputValue());
+  expect(position).toBeGreaterThan(0);
+  expect(position).toBeLessThan(1000);
+  await middleKeyframe.locator('[data-keyframe-field="zoom"]').evaluate((input) => {
+    input.value = '200';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+  const savedProject = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('kuon-video-project-v1'))
+  );
+  const savedKeyframes = savedProject.scenes[0].keyframes.points;
+  expect(savedKeyframes).toHaveLength(3);
+  expect(savedKeyframes.find((frame) => frame.position > 0 && frame.position < 1).zoom).toBe(2);
+});
+
 test('project-wide image tracks remain visible across scene boundaries in preview and export', async ({ page }) => {
   test.setTimeout(120_000);
   const pageErrors = [];
@@ -612,6 +927,49 @@ test('project-wide image tracks remain visible across scene boundaries in previe
     expect(pixel[0]).toBeGreaterThan(pixel[2] * 1.05);
   }
   expect(pageErrors).toEqual([]);
+});
+
+test('independent timeline track states hide, lock, mute, solo, and persist', async ({ page }) => {
+  await createSingleImageProject(page);
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'track-state-overlay.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#00ff00')
+  });
+  const imageTrack = page.locator('[data-project-track-clip]').first();
+  await imageTrack.locator('[data-project-track-field="opacity"]').fill('100');
+  await imageTrack.locator('[data-project-track-field="opacity"]').press('Tab');
+
+  const pixelIsGreen = () => page.locator('#preview-canvas').evaluate((canvas) => {
+    const pixel = canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data;
+    return pixel[1] > pixel[0] * 1.3 && pixel[1] > pixel[2] * 1.3;
+  });
+  await expect.poll(pixelIsGreen).toBe(true);
+  await imageTrack.locator('[data-project-track-toggle="hidden"]').click();
+  await expect.poll(pixelIsGreen).toBe(false);
+  await expect.poll(() => page.evaluate(() =>
+    JSON.parse(localStorage.getItem('kuon-video-project-v1')).timelineClips[0].hidden
+  )).toBe(true);
+
+  await imageTrack.locator('[data-project-track-toggle="locked"]').click();
+  await expect(imageTrack.locator('[data-project-track-field="start"]')).toBeDisabled();
+  await expect(imageTrack.locator('[data-project-track-remove]')).toBeDisabled();
+  await imageTrack.locator('[data-project-track-toggle="locked"]').click();
+  await expect(imageTrack.locator('[data-project-track-field="start"]')).toBeEnabled();
+
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'solo-audio.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  const audioTrack = page.locator('[data-project-track-clip]').filter({ hasText: 'solo-audio.wav' });
+  await audioTrack.locator('[data-project-track-toggle="muted"]').click();
+  await audioTrack.locator('[data-project-track-toggle="solo"]').click();
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('kuon-video-project-v1'));
+    const clip = saved.timelineClips.find((item) => item.fileName === 'solo-audio.wav');
+    return [clip.muted, clip.solo];
+  })).toEqual([true, true]);
 });
 
 test('MP4 requires AAC for an independent audio timeline clip', async ({ page }) => {

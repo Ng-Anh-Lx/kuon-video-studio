@@ -50,6 +50,10 @@
       positionX: Math.min(100, Math.max(0, finite(clip.positionX, 50))),
       positionY: Math.min(100, Math.max(0, finite(clip.positionY, 50))),
       scale: Math.min(3, Math.max(0.5, finite(clip.scale, 1))),
+      locked: Boolean(clip.locked),
+      hidden: type !== 'audio' && Boolean(clip.hidden),
+      muted: type !== 'image' && Boolean(clip.muted),
+      solo: type !== 'image' && Boolean(clip.solo),
       localMediaSaved: Boolean(clip.localMediaSaved),
       localMediaKey: String(clip.localMediaKey || ''),
       mediaMissing: Boolean(clip.mediaMissing)
@@ -85,12 +89,21 @@
     return item.trimStart + (offset % sourceDuration);
   }
 
+  function hasSoloAudio(clips, projectDuration = Infinity) {
+    return normalizeList(clips, projectDuration).some((clip) => clip.solo);
+  }
+
+  function isAudioAudible(clip, soloMode = false) {
+    const item = normalizeClip(clip);
+    return (item.type === 'audio' || item.type === 'video') &&
+      item.volume > 0 && !item.muted && (!soloMode || item.solo);
+  }
+
   function requiresAudioOutput(clips, projectDuration = Infinity) {
-    return normalizeList(clips, projectDuration).some((clip) =>
-      (clip.type === 'audio' || clip.type === 'video') &&
-      clip.volume > 0 &&
-      !clip.mediaMissing &&
-      clip.end > clip.start
+    const normalized = normalizeList(clips, projectDuration);
+    const soloMode = normalized.some((clip) => clip.solo);
+    return normalized.some((clip) =>
+      isAudioAudible(clip, soloMode) && !clip.mediaMissing && clip.end > clip.start
     );
   }
 
@@ -102,6 +115,8 @@
     buildTimelineLanes,
     isActiveAt,
     sourceTimeAt,
+    hasSoloAudio,
+    isAudioAudible,
     requiresAudioOutput
   });
 }));

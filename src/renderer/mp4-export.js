@@ -358,16 +358,17 @@
         throw new Error(`FFmpeg dừng với mã lỗi ${exitCode}.${detail ? ` ${detail}` : ''}`);
       }
       await ffmpeg.deleteFile('input.webm');
-      let data = await ffmpeg.readFile('output.mp4');
-      if (!(data instanceof Uint8Array) || !data.length) throw new Error('FFmpeg không tạo được dữ liệu MP4.');
       onProgress?.({ stage: 'validating', progress: null });
       logs.length = 0;
       await ffmpeg.exec(['-hide_banner', '-i', 'output.mp4']);
-      const metadata = validateMp4Metadata(parseMp4Metadata(logs, data), settings);
+      const metadataLogs = logs.slice();
       onProgress?.({ stage: 'integrity', progress: null });
       logs.length = 0;
       const integrityExit = await ffmpeg.exec(integrityArguments('output.mp4'), 60 * 60 * 1000);
       validateIntegrityExit(integrityExit, logs);
+      let data = await ffmpeg.readFile('output.mp4');
+      if (!(data instanceof Uint8Array) || !data.length) throw new Error('FFmpeg không tạo được dữ liệu MP4.');
+      const metadata = validateMp4Metadata(parseMp4Metadata(metadataLogs, data), settings);
       const outputBlob = new Blob([data], { type: 'video/mp4' });
       data = null;
       await Promise.allSettled([ffmpeg.deleteFile('output.mp4')]);

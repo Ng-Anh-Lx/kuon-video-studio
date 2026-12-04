@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const {
-  coverScale, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps,
+  coverScale, preparedImageDimensions, estimateRenderFps, findLowResolutionScenes, isBelowTargetFps,
   estimateOutputBytes, estimateAverageBitrate, isHighExportLoad,
   shouldWarnAboutOutputMemory, safeIntermediateLimitMiB, wouldExceedByteLimit,
   findUnavailableMediaScenes
@@ -23,6 +23,12 @@ test('detects sources that need upscaling after cover-cropping to the output rat
   assert.equal(lowResolution[1].scene.title, 'Zoomed source');
   assert.equal(coverScale(720, 1280, 1080, 1920), 1.5);
   assert.equal(coverScale(3840, 2160, 1080, 1920), 8 / 9);
+});
+
+test('prepares images to output size with a lower edge cap on low-memory devices', () => {
+  assert.deepEqual(preparedImageDimensions(4000, 2000, 1920, 1080, 4), { width: 1280, height: 640 });
+  assert.deepEqual(preparedImageDimensions(4000, 2000, 1920, 1080, 8), { width: 1920, height: 960 });
+  assert.deepEqual(preparedImageDimensions(800, 600, 1920, 1080, 16), { width: 800, height: 600 });
 });
 
 test('estimates rendered frame rate and detects a sustained shortfall', () => {

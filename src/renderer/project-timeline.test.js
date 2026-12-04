@@ -13,6 +13,8 @@ test('normalizes independent clips to project time and supported media settings'
   assert.equal(clip.volume, 0);
   assert.equal(clip.opacity, 1);
   assert.equal(clip.scale, 0.5);
+  assert.equal(clip.hidden, false);
+  assert.equal(clip.locked, false);
 });
 
 test('preserves audio fade and bounded relative volume keyframes', () => {
@@ -71,4 +73,31 @@ test('project timeline requires AAC only for active audible tracks', () => {
   assert.equal(timeline.requiresAudioOutput([
     { type: 'audio', start: 1, end: 4, volume: 1, mediaMissing: true }
   ], 10), false);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 1, muted: true }
+  ], 10), false);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 1 },
+    { type: 'audio', start: 5, end: 8, volume: 1, solo: true }
+  ], 10), true);
+  assert.equal(timeline.requiresAudioOutput([
+    { type: 'audio', start: 1, end: 4, volume: 1 },
+    { type: 'audio', start: 5, end: 8, volume: 1, solo: true, muted: true }
+  ], 10), false);
+});
+
+test('track states normalize by media type and solo gates non-solo audio', () => {
+  const image = timeline.normalizeClip({ type: 'image', hidden: true, muted: true, solo: true });
+  assert.equal(image.hidden, true);
+  assert.equal(image.muted, false);
+  assert.equal(image.solo, false);
+  assert.equal(image.locked, false);
+
+  const clips = [
+    { type: 'video', start: 0, end: 3, volume: 1 },
+    { type: 'audio', start: 0, end: 3, volume: 1, solo: true }
+  ];
+  assert.equal(timeline.hasSoloAudio(clips, 3), true);
+  assert.equal(timeline.isAudioAudible(clips[0], true), false);
+  assert.equal(timeline.isAudioAudible(clips[1], true), true);
 });

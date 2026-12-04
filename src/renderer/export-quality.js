@@ -6,6 +6,21 @@
     root.VideoStudioExportQuality = exportQuality;
   }
 }(globalThis, function () {
+  function preparedImageDimensions(sourceWidth, sourceHeight, outputWidth, outputHeight, deviceMemoryGiB) {
+    if (![sourceWidth, sourceHeight, outputWidth, outputHeight].every((value) =>
+      Number.isFinite(value) && value > 0)) {
+      return { width: 0, height: 0 };
+    }
+    const memory = Number(deviceMemoryGiB);
+    const memoryEdgeLimit = Number.isFinite(memory) && memory > 4 ? 1920 : 1280;
+    const targetEdge = Math.min(memoryEdgeLimit, Math.max(outputWidth, outputHeight));
+    const scale = Math.min(1, targetEdge / Math.max(sourceWidth, sourceHeight));
+    return {
+      width: Math.max(1, Math.round(sourceWidth * scale)),
+      height: Math.max(1, Math.round(sourceHeight * scale))
+    };
+  }
+
   function coverScale(sourceWidth, sourceHeight, outputWidth, outputHeight, mediaScale = 1) {
     if (![sourceWidth, sourceHeight, outputWidth, outputHeight].every((value) => Number.isFinite(value) && value > 0)) {
       return Infinity;
@@ -95,6 +110,7 @@
 
   return Object.freeze({
     coverScale,
+    preparedImageDimensions,
     findLowResolutionScenes,
     estimateRenderFps,
     isBelowTargetFps,
