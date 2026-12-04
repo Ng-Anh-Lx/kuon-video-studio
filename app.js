@@ -2052,9 +2052,17 @@
       renderTimeline();
       updateAudioToolControls();
       saveProject();
-      setStatus(markers.length
-        ? `Đã dựng beat grid khoảng ${analysis.bpm || '?'} BPM${analysis.confidence ? ` (độ tin cậy ${Math.round(analysis.confidence * 100)}%)` : ''}. Đã có ${markers.length} mốc nhịp; có thể chỉnh thủ công.`
-        : 'Không phát hiện nhịp đủ rõ; hãy thử tệp âm thanh khác.');
+      if (!markers.length) {
+        setStatus('Không phát hiện nhịp đủ rõ; hãy thử tệp âm thanh khác.');
+      } else if (!analysis.tempoStable && analysis.tempoRange.length === 2) {
+        const [minimum, maximum] = analysis.tempoRange.map(Math.round);
+        setStatus(`Nhịp thay đổi khoảng ${minimum}–${maximum} BPM; dùng các onset marker thay vì một beat grid cố định. Có ${markers.length} mốc để chỉnh thủ công.`);
+      } else if (analysis.tempoAlternatives.length) {
+        const alternatives = [analysis.bpm, ...analysis.tempoAlternatives].sort((a, b) => a - b);
+        setStatus(`BPM ước lượng ${analysis.bpm}; có thể có nhầm lẫn half-time/double-time (${alternatives.join(' / ')} BPM). Kiểm tra và chỉnh ${markers.length} mốc nhịp nếu cần.`);
+      } else {
+        setStatus(`Đã dựng beat grid khoảng ${analysis.bpm || '?'} BPM${analysis.confidence ? ` (độ tin cậy ${Math.round(analysis.confidence * 100)}%)` : ''}. Đã có ${markers.length} mốc nhịp; có thể chỉnh thủ công.`);
+      }
     } catch (error) {
       setStatus(`Không phân tích được nhạc nền. ${error.message}`, true);
     } finally {

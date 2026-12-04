@@ -31,65 +31,151 @@
     return { onset, mean, frameSeconds: frameSamples / sampleRate };
   }
 
+  function findActiveRange(onset) {
+    let peak = 0;
+    for (const value of onset) peak = Math.max(peak, Number(value) || 0);
+    if (peak <= 0) return { first: 0, last: -1 };
+    const threshold = peak * 0.03;
+    let first = onset.findIndex((value) => value >= threshold);
+    let last = onset.length - 1;
+    while (last >= 0 && onset[last] < threshold) last--;
+    if (first < 0 || last < first) return { first: 0, last: -1 };
+    return { first, last };
+  }
+
+  function scoreTempoPeriod(onset, frameSeconds, bpm) {
+    if (!bpm || onset.length < 2) return 0;
+    const lag = Math.max(1, Math.round(60 / bpm / frameSeconds));
+    if (lag >= onset.length) return 0;
+    let product = 0;
+    let leftEnergy = 0;
+    let rightEnergy = 0;
+    for (let index = lag; index < onset.length; index++) {
+      const left = onset[index];
+      const right = onset[index - lag];
+      product += left * right;
+      leftEnergy += left * left;
+      rightEnergy += right * right;
+    }
+    return leftEnergy && rightEnergy ? product / Math.sqrt(leftEnergy * rightEnergy) : 0;
+  }
+
   function estimateTempo(onset, frameSeconds) {
-    if (onset.length < 8) return { bpm: 0, confidence: 0 };
+    if (onset.length < 8) return { bpm: 0, confidence: 0, alternatives: [] };
+    const activeRange = findActiveRange(onset);
+    if (activeRange.last - activeRange.first < 7) return { bpm: 0, confidence: 0, alternatives: [] };
+    const activeOnset = onset.slice(activeRange.first, activeRange.last + 1);
     const peakIndices = [];
-    for (let index = 1; index < onset.length - 1; index++) {
-      if (onset[index] > 0 && onset[index] >= onset[index - 1] && onset[index] > onset[index + 1]) {
+    for (let index = 1; index < activeOnset.length - 1; index++) {
+      if (activeOnset[index] > 0 &&
+        activeOnset[index] >= activeOnset[index - 1] &&
+        activeOnset[index] > activeOnset[index + 1]) {
         peakIndices.push(index);
       }
     }
-    const intervalBpms = [];
-    for (let left = 0; left < peakIndices.length; left++) {
-      for (let right = left + 1; right < peakIndices.length; right++) {
-        const seconds = (peakIndices[right] - peakIndices[left]) * frameSeconds;
-        if (seconds < 0.25) continue;
-        if (seconds > 1.5) break;
-        intervalBpms.push(60 / seconds);
+    const intervals = [];
+    for (let index = 1; index < peakIndices.length; index++) {
+      const seconds = (peakIndices[index] - peakIndices[index - 1]) * frameSeconds;
+      if (seconds < 0.25 || seconds > 1.5) continue;
+      intervals.push(seconds);
+    }
+    const sortedIntervals = [...intervals].sort((a, b) => a - b);
+    const medianInterval = sortedIntervals.length
+      ? sortedIntervals[Math.floor(sortedIntervals.length / 2)]
+      : 0;
+    const coreIntervals = intervals.filter((seconds) =>
+      Math.abs(seconds - medianInterval) <= Math.max(frameSeconds * 1.5, medianInterval * 0.2));
+    const averageInterval = coreIntervals.length
+      ? coreIntervals.reduce((sum, seconds) => sum + seconds, 0) / coreIntervals.length
+      : 0;
+    let intervalBpm = averageInterval ? 60 / averageInterval : 0;
+    while (intervalBpm > 200) intervalBpm /= 2;
+    while (intervalBpm > 0 && intervalBpm < 45) intervalBpm *= 2;
+    intervalBpm = intervalBpm ? Math.round(intervalBpm) : 0;
+    if (!intervalBpm) {
+      let best = { bpm: 0, score: 0 };
+      for (let bpm = 45; bpm <= 200; bpm++) {
+        const score = scoreTempoPeriod(activeOnset, frameSeconds, bpm);
+        if (score > best.score) best = { bpm, score };
       }
+      intervalBpm = best.bpm;
     }
-    const normalizedIntervals = intervalBpms.map((bpm) => {
-      let normalized = bpm;
-      while (normalized < 70) normalized *= 2;
-      while (normalized > 170) normalized /= 2;
-      return Math.round(normalized);
-    }).filter((bpm) => bpm >= 70 && bpm <= 170);
-    let intervalBpm = 0;
-    if (normalizedIntervals.length) {
-      const histogram = new Map();
-      normalizedIntervals.forEach((bpm) => histogram.set(bpm, (histogram.get(bpm) || 0) + 1));
-      intervalBpm = [...histogram.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    }
-    let best = null;
-    for (let bpm = 60; bpm <= 180; bpm++) {
-      const lag = Math.round(60 / bpm / frameSeconds);
-      if (lag < 1 || lag >= onset.length) continue;
-      let score = 0;
-      let pairs = 0;
-      for (let index = lag; index < onset.length; index++) {
-        score += onset[index] * onset[index - lag];
-        pairs++;
-      }
-      if (!pairs) continue;
-      const normalized = score / pairs;
-      if (!best || normalized > best.score) best = { bpm, score: normalized };
-    }
-    if (!best) return { bpm: intervalBpm, confidence: intervalBpm ? 0.5 : 0 };
-    const peak = Math.max(...onset);
-    const mean = onset.reduce((sum, value) => sum + value, 0) / onset.length;
-    const confidence = peak <= mean ? 0 : Math.min(1, Math.max(0, (best.score - mean * mean) / (peak * peak)));
-    return intervalBpm ? { bpm: intervalBpm, confidence: Math.max(confidence, 0.45) } : { bpm: best.bpm, confidence };
+    if (!intervalBpm) return { bpm: 0, confidence: 0, alternatives: [] };
+    const confidence = intervals.length
+      ? coreIntervals.length / intervals.length
+      : scoreTempoPeriod(activeOnset, frameSeconds, intervalBpm);
+    const alternatives = [intervalBpm / 2, intervalBpm * 2]
+      .filter((candidate) => candidate >= 45 && candidate <= 200)
+      .map((candidate) => Math.round(candidate));
+    return { bpm: intervalBpm, confidence, alternatives };
   }
 
-  function findDownbeat(onset, frameSeconds, bpm, duration) {
+  function estimateTempoAcrossWindows(onset, frameSeconds) {
+    const activeRange = findActiveRange(onset);
+    const activeLength = activeRange.last - activeRange.first + 1;
+    if (activeLength < 8) {
+      return { bpm: 0, confidence: 0, downbeat: 0, stable: false, range: [], alternatives: [] };
+    }
+    const windowFrames = Math.max(8, Math.round(8 / frameSeconds));
+    const hopFrames = Math.max(1, Math.round(4 / frameSeconds));
+    const windows = [];
+    if (activeLength <= windowFrames) {
+      windows.push({ start: activeRange.first, end: activeRange.last + 1 });
+    } else {
+      for (let start = activeRange.first; start + 4 / frameSeconds <= activeRange.last + 1; start += hopFrames) {
+        windows.push({ start, end: Math.min(activeRange.last + 1, start + windowFrames) });
+      }
+      const lastStart = Math.max(activeRange.first, activeRange.last + 1 - windowFrames);
+      if (windows.length && lastStart > windows[windows.length - 1].start) {
+        windows.push({ start: lastStart, end: activeRange.last + 1 });
+      }
+    }
+    const minimumWindowFrames = Math.min(Math.round(4 / frameSeconds), activeLength);
+    const estimates = windows
+      .filter((window) => window.end - window.start >= minimumWindowFrames)
+      .map((window) => ({
+        ...window,
+        ...estimateTempo(onset.slice(window.start, window.end), frameSeconds)
+      }))
+      .filter((window) => window.bpm > 0);
+    if (!estimates.length) {
+      return { bpm: 0, confidence: 0, downbeat: 0, stable: false, range: [], alternatives: [] };
+    }
+    const tempos = estimates.map((window) => window.bpm).sort((a, b) => a - b);
+    const low = tempos[0];
+    const high = tempos[tempos.length - 1];
+    const median = tempos[Math.floor(tempos.length / 2)];
+    const stable = high - low <= Math.max(5, median * 0.07);
+    const bpm = stable ? median : 0;
+    const confidence = estimates.reduce((sum, item) => sum + item.confidence, 0) / estimates.length;
+    const alternatives = [...new Set(estimates.flatMap((item) => item.alternatives))];
+    return {
+      bpm,
+      confidence: stable ? confidence : Math.min(0.3, confidence),
+      downbeat: activeRange.first * frameSeconds,
+      stable,
+      range: low === high ? [] : [low, high],
+      alternatives
+    };
+  }
+
+  function findDownbeat(onset, frameSeconds, bpm, duration, activeStart = 0) {
     if (!bpm || onset.length < 2) return 0;
     const beatSeconds = 60 / bpm;
-    const beatFrames = Math.max(1, Math.round(beatSeconds / frameSeconds));
+    const beatFrames = Math.max(1, beatSeconds / frameSeconds);
+    const activeStartFrame = Math.max(0, Math.floor(activeStart / frameSeconds));
     let bestOffset = 0;
     let bestScore = -Infinity;
-    for (let offset = 0; offset < beatFrames; offset++) {
+    const phaseSteps = Math.max(1, Math.ceil(beatFrames * 4));
+    for (let step = 0; step < phaseSteps; step++) {
+      const offset = step * beatFrames / phaseSteps;
       let score = 0;
-      for (let index = offset; index < onset.length; index += beatFrames) {
+      let firstIndex = offset;
+      if (firstIndex < activeStartFrame) {
+        firstIndex += Math.ceil((activeStartFrame - firstIndex) / beatFrames) * beatFrames;
+      }
+      for (let position = firstIndex; position < onset.length; position += beatFrames) {
+        const index = Math.round(position);
         const neighborhood = Math.max(1, Math.round(0.08 / frameSeconds));
         let local = 0;
         for (let sample = Math.max(0, index - neighborhood); sample <= Math.min(onset.length - 1, index + neighborhood); sample++) {
@@ -103,7 +189,7 @@
       }
     }
     let time = bestOffset * frameSeconds;
-    if (time > beatSeconds) time %= beatSeconds;
+    while (time < activeStart) time += beatSeconds;
     return Math.min(duration, Number(time.toFixed(3)));
   }
 
@@ -113,12 +199,14 @@
     }
     const frameSeconds = options.frameSeconds || 0.04;
     const envelope = buildOnsetEnvelope(channels, sampleRate, frameSeconds);
-    const tempo = estimateTempo(envelope.onset, envelope.frameSeconds);
+    const tempo = estimateTempoAcrossWindows(envelope.onset, envelope.frameSeconds);
     const duration = Math.max(...channels.map((channel) => channel?.length || 0)) / sampleRate;
-    const downbeat = findDownbeat(envelope.onset, envelope.frameSeconds, tempo.bpm, duration);
+    const activeRange = findActiveRange(envelope.onset);
+    const activeStart = activeRange.first * envelope.frameSeconds;
+    const downbeat = findDownbeat(envelope.onset, envelope.frameSeconds, tempo.bpm, duration, activeStart);
     const beatSeconds = tempo.bpm > 0 ? 60 / tempo.bpm : 0;
     const beatGrid = [];
-    if (beatSeconds > 0) {
+    if (beatSeconds > 0 && tempo.stable) {
       for (let time = downbeat; time <= duration; time += beatSeconds) {
         beatGrid.push(Number(time.toFixed(3)));
       }
@@ -130,6 +218,9 @@
       confidence: tempo.confidence,
       downbeat,
       beatGrid,
+      tempoStable: tempo.stable,
+      tempoRange: tempo.range,
+      tempoAlternatives: tempo.alternatives,
       onsetMarkers: peaks,
       markers: markers.slice(0, 1000)
     };
