@@ -88,7 +88,8 @@
     clipSpeed: $('#clip-speed'), mediaLayerInput: $('#media-layer-input'),
     mediaLayerList: $('#media-layer-list'), mediaLayerCount: $('#media-layer-count'),
     projectTimelineInput: $('#project-track-input'), projectTimelineList: $('#project-track-list'),
-    projectTimelineCount: $('#project-track-count'),
+    projectTimelineCount: $('#project-track-count'), projectTimelineTarget: $('#project-track-target'),
+    addVisualTimelineTrack: $('#project-track-add-visual'), addAudioTimelineTrack: $('#project-track-add-audio'),
     musicVolumeOutput: $('#music-gain-output'), videoVolume: $('#scene-audio-gain'),
     videoVolumeOutput: $('#scene-audio-gain-output'),
     audioInput: $('#audio-input'), audioName: $('#audio-name'), clearAudio: $('#clear-audio'),
@@ -536,6 +537,7 @@
         ...project,
         subtitles: subtitleTools.normalizeList(project.subtitles),
         beatMarkers: [...(project.beatMarkers || [])],
+        timelineTracks: (project.timelineTracks || []).map((track) => ({ ...track })),
         timelineClips: (project.timelineClips || []).map((clip) => ({ ...clip })),
         scenes: project.scenes.map((scene) => ({
           ...scene,
@@ -594,6 +596,7 @@
       ...state.project,
       subtitles: subtitleTools.normalizeList(state.project.subtitles),
       beatMarkers: [...(state.project.beatMarkers || [])],
+      timelineTracks: (state.project.timelineTracks || []).map((track) => ({ ...track })),
       timelineClips: (state.project.timelineClips || []).map((clip) => ({ ...clip })),
       scenes: state.project.scenes.map((scene) => ({
         ...scene,
@@ -739,6 +742,7 @@
       template_snapshot: record.template_snapshot || null,
       format: record.format,
       scenes: record.scenes || [],
+      timeline_tracks: Array.isArray(record.timeline_tracks) ? record.timeline_tracks : [],
       timeline_clips: Array.isArray(record.timeline_clips) ? record.timeline_clips : [],
       beat_markers: Array.isArray(record.beat_markers) ? record.beat_markers : [],
       subtitles: Array.isArray(record.subtitles) ? record.subtitles : [],
@@ -917,7 +921,10 @@
           colorGrade: sceneEffects.normalizeColorGrade(scene.colorGrade)
         };
       });
-      const timelineClips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration()).map((clip) => ({
+      const timelineTracks = projectTimelineTools.normalizeTracks(project.timelineTracks);
+      const timelineClips = projectTimelineTools.normalizeList(
+        project.timelineClips, totalDuration(), timelineTracks
+      ).map((clip) => ({
         ...clip,
         pendingFile: undefined,
         mediaMissing: undefined,
@@ -932,6 +939,7 @@
         template_snapshot: templateSnapshot(project.templateSnapshot),
         format: project.format,
         scenes,
+        timeline_tracks: timelineTracks,
         timeline_clips: timelineClips,
         audio_path: project.audioPath || null,
         audio_size_bytes: Number(project.audioSizeBytes) || 0,
@@ -946,9 +954,10 @@
       let audioSettingsSaved = true;
       let beatMarkersSaved = true;
       let timelineClipsSaved = true;
+      let timelineTracksSaved = true;
       let timelineMediaCleanupWarning = '';
       let saveError = error;
-      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles|beat_markers|timeline_clips/i.test(error.message || '')) {
+      if (error && /template_snapshot|audio_size_bytes|music_volume|video_volume|subtitles|beat_markers|timeline_clips|timeline_tracks/i.test(error.message || '')) {
         const compatibleRecord = { ...record };
         delete compatibleRecord.template_snapshot;
         delete compatibleRecord.audio_size_bytes;
@@ -958,6 +967,7 @@
         delete compatibleRecord.subtitles;
         delete compatibleRecord.beat_markers;
         delete compatibleRecord.timeline_clips;
+        delete compatibleRecord.timeline_tracks;
         const retry = await cloudClient.from('projects').upsert(compatibleRecord);
         saveError = retry.error;
         if (!saveError) {
@@ -965,6 +975,7 @@
           audioSettingsSaved = false;
           beatMarkersSaved = false;
           timelineClipsSaved = false;
+          timelineTracksSaved = false;
         }
       }
       if (saveError) {
@@ -1056,8 +1067,9 @@
         ? 'Dự án đã được lưu trên tài khoản.'
         : `Dự án đã lưu.${audioSettingsSaved ? ' Chạy supabase/projects.sql để lưu kèm khuôn và giới hạn dung lượng.' : ' Cài đặt mixer chưa được đồng bộ; hãy chạy lại supabase/projects.sql.'}`;
       const beatWarning = beatMarkersSaved ? '' : ' Điểm nhấn nhạc chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
-      const timelineWarning = timelineClipsSaved ? '' : ' Track độc lập chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
-      setStatus(`${saveMessage}${beatWarning}${timelineWarning}${timelineMediaCleanupWarning}${revisionWarning ? ` ${revisionWarning}` : ''}`, Boolean(revisionWarning) || Boolean(timelineMediaCleanupWarning) || !beatMarkersSaved || !timelineClipsSaved);
+      const timelineWarning = timelineClipsSaved ? '' : ' Clip timeline chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
+      const tracksWarning = timelineTracksSaved ? '' : ' Track tùy chỉnh chưa được đồng bộ; hãy chạy lại supabase/projects.sql.';
+      setStatus(`${saveMessage}${beatWarning}${timelineWarning}${tracksWarning}${timelineMediaCleanupWarning}${revisionWarning ? ` ${revisionWarning}` : ''}`, Boolean(revisionWarning) || Boolean(timelineMediaCleanupWarning) || !beatMarkersSaved || !timelineClipsSaved || !timelineTracksSaved);
       await loadCloudProjects();
       setTimeout(() => { elements.saveCloud.textContent = 'Lưu dự án'; }, 1200);
     } catch (error) {
@@ -1237,7 +1249,10 @@
       name: data.name,
       templateSnapshot: data.template_snapshot || null,
       format: data.format,
-      timelineClips: projectTimelineTools.normalizeList(data.timeline_clips),
+      timelineTracks: projectTimelineTools.normalizeTracks(data.timeline_tracks),
+      timelineClips: projectTimelineTools.normalizeList(
+        data.timeline_clips, Infinity, data.timeline_tracks
+      ),
       audioSettings: data.audio_settings || {
         musicGain: normalizeVolume(data.music_volume, DEFAULT_MUSIC_VOLUME)
       },
@@ -1331,7 +1346,10 @@
       videoVolume: normalizeVolume(project.videoVolume, DEFAULT_VIDEO_VOLUME),
       subtitles: subtitleTools.normalizeList(project.subtitles),
       beatMarkers: (project.beatMarkers || []).slice(0, 1000),
-      timelineClips: projectTimelineTools.normalizeList(project.timelineClips, totalDuration()).map((clip) => ({
+      timelineTracks: projectTimelineTools.normalizeTracks(project.timelineTracks),
+      timelineClips: projectTimelineTools.normalizeList(
+        project.timelineClips, totalDuration(), project.timelineTracks
+      ).map((clip) => ({
         ...clip,
         localMediaSaved: Boolean(clip.localMediaSaved),
         localMediaKey: clip.localMediaKey || ''
@@ -1652,7 +1670,10 @@
         kicker: 'A MOMENT TO KEEP', mediaMissing: Boolean(scene.fileName)
       });
     });
-    project.timelineClips = projectTimelineTools.normalizeList(saved?.timelineClips, totalDuration());
+    project.timelineTracks = projectTimelineTools.normalizeTracks(saved?.timelineTracks);
+    project.timelineClips = projectTimelineTools.normalizeList(
+      saved?.timelineClips, totalDuration(), project.timelineTracks
+    );
     activeSceneId = project.scenes[0].id;
     elements.library.classList.add('is-hidden');
     elements.editor.classList.remove('is-hidden');
@@ -1781,9 +1802,23 @@
 
   function renderTimelineMediaTracks(total) {
     const lanes = mediaLayerTools.buildTimelineLanes(project.scenes);
-    const projectLanes = projectTimelineTools.buildTimelineLanes(project.timelineClips, total);
-    lanes.visual.push(...projectLanes.visual.map((row) => row.map((clip) => ({ ...clip, projectTimeline: true }))));
-    lanes.audio.push(...projectLanes.audio.map((row) => row.map((clip) => ({ ...clip, projectTimeline: true }))));
+    const projectLanes = projectTimelineTools.buildTimelineLanes(
+      project.timelineClips, total, project.timelineTracks
+    );
+    lanes.visual.push(...projectLanes.visual.map((row) => ({
+      ...row,
+      clips: row.clips.map((clip) => ({
+        ...clip, projectTimeline: true, trackName: row.name,
+        trackHidden: row.hidden, trackLocked: row.locked, trackMuted: row.muted, trackSolo: row.solo
+      }))
+    })));
+    lanes.audio.push(...projectLanes.audio.map((row) => ({
+      ...row,
+      clips: row.clips.map((clip) => ({
+        ...clip, projectTimeline: true, trackName: row.name,
+        trackHidden: row.hidden, trackLocked: row.locked, trackMuted: row.muted, trackSolo: row.solo
+      }))
+    })));
     if (audioUrl || project.audioPath) {
       lanes.audio.unshift([{
         sceneId: activeSceneId || project.scenes[0]?.id || '',
@@ -1807,19 +1842,23 @@
     container.style.height = `${visibleRows.length * rowHeight}px`;
     label.style.height = container.style.height;
     container.innerHTML = visibleRows.map((row, rowIndex) => {
-      const clips = row.map((clip) => {
+      const rowClips = Array.isArray(row) ? row : row.clips;
+      const rowName = Array.isArray(row) ? '' : row.name;
+      const clips = rowClips.map((clip) => {
         const typeLabel = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
         const fileName = clip.fileName || `${typeLabel} lớp`;
         const laneLabel = laneType === 'audio' ? 'Âm thanh' : typeLabel;
-        const sceneLabel = clip.projectTimeline ? 'Track độc lập' : `Cảnh ${clip.sceneIndex + 1}`;
+        const sceneLabel = clip.projectTimeline
+          ? clip.trackName || 'Track toàn dự án'
+          : `Cảnh ${clip.sceneIndex + 1}`;
         const classNames = [
           'timeline-layer-clip',
           `timeline-media-clip-${clip.type}`,
           laneType === 'audio' && clip.type === 'video' ? 'timeline-media-clip-audio-source' : '',
-          clip.projectTimeline && clip.hidden ? 'is-track-hidden' : '',
-          clip.projectTimeline && clip.locked ? 'is-locked' : '',
-          clip.projectTimeline && clip.muted ? 'is-muted' : '',
-          clip.projectTimeline && clip.solo ? 'is-solo' : ''
+          clip.projectTimeline && (clip.hidden || clip.trackHidden) ? 'is-track-hidden' : '',
+          clip.projectTimeline && (clip.locked || clip.trackLocked) ? 'is-locked' : '',
+          clip.projectTimeline && (clip.muted || clip.trackMuted) ? 'is-muted' : '',
+          clip.projectTimeline && (clip.solo || clip.trackSolo) ? 'is-solo' : ''
         ].filter(Boolean).join(' ');
         const left = clip.start * TIMELINE_PIXELS_PER_SECOND;
         const width = Math.max(1, (clip.end - clip.start) * TIMELINE_PIXELS_PER_SECOND);
@@ -1832,8 +1871,9 @@
           <strong>${escapeHtml(fileName)}</strong>
         </button>`;
       }).join('');
-      const empty = rows.length ? '' : `<span class="timeline-empty-lane">${laneType === 'audio' ? 'Thêm lớp âm thanh trong tab Media hoặc nhạc nền trong tab Âm thanh' : 'Thêm lớp trong tab Media'}</span>`;
-      return `<div class="timeline-media-row" data-timeline-media-row="${rowIndex}">${clips}${empty}</div>`;
+      const empty = rowClips.length ? '' : `<span class="timeline-empty-lane">${escapeHtml(rowName || (laneType === 'audio' ? 'Thêm lớp âm thanh trong tab Media hoặc nhạc nền trong tab Âm thanh' : 'Thêm lớp trong tab Media'))}</span>`;
+      const trackId = Array.isArray(row) ? '' : ` data-timeline-track-row="${escapeHtml(row.trackId)}"`;
+      return `<div class="timeline-media-row" data-timeline-media-row="${rowIndex}"${trackId} aria-label="${escapeHtml(rowName || (laneType === 'audio' ? 'Track âm thanh' : 'Track hình/video'))}">${clips}${empty}</div>`;
     }).join('') + '<span class="timeline-playhead" aria-hidden="true"></span>';
   }
 
@@ -2314,7 +2354,24 @@
   }
 
   function hasSoloTimelineAudio() {
-    return projectTimelineTools.hasSoloAudio(project?.timelineClips, totalDuration());
+    return projectTimelineTools.hasSoloAudio(
+      project?.timelineClips, totalDuration(), project?.timelineTracks
+    );
+  }
+
+  function isProjectTimelineClipVisible(clip) {
+    return projectTimelineTools.isClipVisible(clip, project?.timelineTracks);
+  }
+
+  function orderProjectTimelineClips(clips) {
+    const trackOrder = new Map((project?.timelineTracks || []).map((track, index) => [track.id, index]));
+    return (clips || []).map((clip, index) => ({ clip, index }))
+      .sort((left, right) =>
+        (trackOrder.get(left.clip.trackId) ?? Number.MAX_SAFE_INTEGER) -
+          (trackOrder.get(right.clip.trackId) ?? Number.MAX_SAFE_INTEGER) ||
+        left.index - right.index
+      )
+      .map(({ clip }) => clip);
   }
 
   function applyPreviewMusicSettings() {
@@ -2622,7 +2679,7 @@
       const settings = audioMixer.normalizeAudioSettings(project?.audioSettings);
       const projectClip = project?.timelineClips?.find((clip) => clip.id === layer.id);
       const audioAllowed = projectClip
-        ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio())
+        ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio(), project?.timelineTracks)
         : !hasSoloTimelineAudio();
       nodes.gain.gain.value = audioAllowed
         ? mediaLayerTools.normalize(layer).volume * settings.masterGain
@@ -2663,7 +2720,7 @@
       if (layer) {
         const projectClip = project?.timelineClips?.find((clip) => clip.id === item.layerId);
         const audioAllowed = projectClip
-          ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio())
+          ? projectTimelineTools.isAudioAudible(projectClip, hasSoloTimelineAudio(), project?.timelineTracks)
           : !hasSoloTimelineAudio();
         item.gain.gain.value = audioAllowed
           ? mediaLayerTools.normalize(layer).volume * settings.masterGain
@@ -2697,7 +2754,7 @@
         const duration = Math.max(0, clip.end - clip.start);
         const local = absoluteTime - clip.start;
         const gain = local >= 0 && local < duration &&
-          projectTimelineTools.isAudioAudible(clip, soloMode)
+          projectTimelineTools.isAudioAudible(clip, soloMode, project?.timelineTracks)
           ? audioTrackTools.gainAt(clip, local, duration) * master
           : 0;
         item.gain.gain.setTargetAtTime(gain, previewAudioContext.currentTime, 0.025);
@@ -2932,45 +2989,94 @@
   }
 
   function renderProjectTimelineControls() {
-    const clips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration());
-    elements.projectTimelineCount.textContent = `${clips.length}/${projectTimelineTools.MAX_CLIPS} clip`;
+    const tracks = projectTimelineTools.normalizeTracks(project.timelineTracks);
+    const clips = projectTimelineTools.normalizeList(project.timelineClips, totalDuration(), tracks);
+    elements.projectTimelineCount.textContent =
+      `${clips.length}/${projectTimelineTools.MAX_CLIPS} clip · ${tracks.length}/${projectTimelineTools.MAX_TRACKS} track`;
     elements.projectTimelineInput.disabled = exportBusy || clips.length >= projectTimelineTools.MAX_CLIPS;
-    elements.projectTimelineList.innerHTML = clips.map((clip) => {
-      const label = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
-      const stateClasses = [
-        clip.id === selectedTimelineClipId ? 'is-selected' : '',
-        clip.locked ? 'is-locked' : '',
-        clip.hidden ? 'is-track-hidden' : '',
-        clip.muted ? 'is-muted' : '',
-        clip.solo ? 'is-solo' : ''
+    const selectedTarget = elements.projectTimelineTarget.value;
+    elements.projectTimelineTarget.innerHTML = tracks.map((track) =>
+      `<option value="${escapeHtml(track.id)}" ${track.locked ? 'disabled' : ''}>${escapeHtml(track.name)} · ${track.kind === 'audio' ? 'âm thanh' : 'hình/video'}</option>`
+    ).join('');
+    if (tracks.some((track) => track.id === selectedTarget && !track.locked)) {
+      elements.projectTimelineTarget.value = selectedTarget;
+    }
+    elements.addVisualTimelineTrack.disabled = exportBusy || tracks.length >= projectTimelineTools.MAX_TRACKS;
+    elements.addAudioTimelineTrack.disabled = exportBusy || tracks.length >= projectTimelineTools.MAX_TRACKS;
+    elements.projectTimelineList.innerHTML = tracks.map((track) => {
+      const trackClips = clips.filter((clip) => clip.trackId === track.id);
+      const trackLocked = track.locked || exportBusy;
+      const hasVideo = trackClips.some((clip) => clip.type === 'video');
+      const canSolo = track.kind === 'audio' || hasVideo;
+      const hasReplacement = tracks.some((item) =>
+        item.id !== track.id && item.kind === track.kind && !item.locked
+      );
+      const canDelete = hasReplacement &&
+        !track.locked && !trackClips.some((clip) => clip.locked) && !exportBusy;
+      const trackClasses = [
+        track.locked ? 'is-locked' : '',
+        track.hidden ? 'is-track-hidden' : '',
+        track.muted ? 'is-muted' : '',
+        track.solo ? 'is-solo' : ''
       ].filter(Boolean).join(' ');
-      const disabled = clip.locked || exportBusy;
-      return `<article class="project-track-clip ${stateClasses}" data-project-track-clip="${escapeHtml(clip.id)}">
-        <div class="project-track-clip-heading">
-          <strong>${escapeHtml(clip.fileName || 'Clip độc lập')}</strong><span>${label}</span>
-          <div class="project-track-clip-actions">
-            <button class="text-button compact" type="button" data-project-track-toggle="locked" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.locked}" ${exportBusy ? 'disabled' : ''}>${clip.locked ? 'Mở khóa' : 'Khóa'}</button>
-            ${clip.type !== 'audio' ? `<button class="text-button compact" type="button" data-project-track-toggle="hidden" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.hidden}" ${disabled ? 'disabled' : ''}>${clip.hidden ? 'Hiện' : 'Ẩn'}</button>` : ''}
-            ${clip.type !== 'image' ? `<button class="text-button compact" type="button" data-project-track-toggle="muted" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.muted}" ${disabled ? 'disabled' : ''}>${clip.muted ? 'Bật tiếng' : 'Tắt tiếng'}</button><button class="text-button compact" type="button" data-project-track-toggle="solo" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.solo}" title="Solo clip này và tắt các nguồn âm thanh khác trong dự án" ${disabled ? 'disabled' : ''}>${clip.solo ? 'Bỏ solo' : 'Solo'}</button>` : ''}
-            <button class="text-button compact" type="button" data-project-track-remove="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>Xóa</button>
+      const clipCards = trackClips.map((clip) => {
+        const label = clip.type === 'audio' ? 'Âm thanh' : clip.type === 'image' ? 'Ảnh' : 'Video';
+        const stateClasses = [
+          clip.id === selectedTimelineClipId ? 'is-selected' : '',
+          clip.locked || track.locked ? 'is-locked' : '',
+          clip.hidden || track.hidden ? 'is-track-hidden' : '',
+          clip.muted || track.muted ? 'is-muted' : '',
+          clip.solo || track.solo ? 'is-solo' : ''
+        ].filter(Boolean).join(' ');
+        const disabled = clip.locked || trackLocked;
+        const trackOptions = tracks.filter((item) =>
+          item.kind === (clip.type === 'audio' ? 'audio' : 'visual')
+        );
+        return `<article class="project-track-clip ${stateClasses}" data-project-track-clip="${escapeHtml(clip.id)}">
+          <div class="project-track-clip-heading">
+            <strong>${escapeHtml(clip.fileName || 'Clip độc lập')}</strong><span>${label}</span>
+            <div class="project-track-clip-actions">
+              <button class="text-button compact" type="button" data-project-track-toggle="locked" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.locked}" ${trackLocked ? 'disabled' : ''}>${clip.locked ? 'Mở khóa clip' : 'Khóa clip'}</button>
+              ${clip.type !== 'audio' ? `<button class="text-button compact" type="button" data-project-track-toggle="hidden" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.hidden}" ${disabled ? 'disabled' : ''}>${clip.hidden ? 'Hiện clip' : 'Ẩn clip'}</button>` : ''}
+              ${clip.type !== 'image' ? `<button class="text-button compact" type="button" data-project-track-toggle="muted" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.muted}" ${disabled ? 'disabled' : ''}>${clip.muted ? 'Bật tiếng clip' : 'Tắt tiếng clip'}</button><button class="text-button compact" type="button" data-project-track-toggle="solo" data-project-track-id="${escapeHtml(clip.id)}" aria-pressed="${clip.solo}" title="Solo clip này và tắt các nguồn âm thanh khác trong dự án" ${disabled ? 'disabled' : ''}>${clip.solo ? 'Bỏ solo clip' : 'Solo clip'}</button>` : ''}
+              <button class="text-button compact" type="button" data-project-track-remove="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>Xóa</button>
+            </div>
+          </div>
+          <div class="project-track-clip-fields">
+            <label>Track<select data-project-track-field="trackId" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>${trackOptions.map((option) => `<option value="${escapeHtml(option.id)}" ${option.id === track.id ? 'selected' : ''} ${option.locked ? 'disabled' : ''}>${escapeHtml(option.name)}</option>`).join('')}</select></label>
+            <label>Bắt đầu (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.start.toFixed(1)}" data-project-track-field="start" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
+            <label>Kết thúc (giây)<input type="number" min="0.1" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.end.toFixed(1)}" data-project-track-field="end" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
+            ${clip.type !== 'image' ? `<label>Âm lượng<input type="number" min="0" max="200" step="5" value="${Math.round(clip.volume * 100)}" data-project-track-field="volume" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
+            ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
+            ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
+          </div>
+          ${renderTrackAudioTools(clip, 'project', clip.id, Math.max(0.1, clip.end - clip.start))}
+        </article>`;
+      }).join('');
+      return `<section class="project-track-group ${trackClasses}" data-project-timeline-track="${escapeHtml(track.id)}">
+        <div class="project-track-group-heading">
+          <input class="project-track-name" type="text" maxlength="60" value="${escapeHtml(track.name)}" aria-label="Tên track" data-project-timeline-track-field="name" data-project-timeline-track-id="${escapeHtml(track.id)}" ${trackLocked ? 'disabled' : ''}>
+          <span>${track.kind === 'audio' ? 'Âm thanh' : 'Hình / video'} · ${trackClips.length} clip</span>
+          <div class="project-track-group-controls">
+            <button class="text-button compact" type="button" data-project-track-control="locked" data-project-timeline-track-id="${escapeHtml(track.id)}" aria-pressed="${track.locked}" ${exportBusy ? 'disabled' : ''}>${track.locked ? 'Mở khóa track' : 'Khóa track'}</button>
+            ${track.kind === 'visual' ? `<button class="text-button compact" type="button" data-project-track-control="hidden" data-project-timeline-track-id="${escapeHtml(track.id)}" aria-pressed="${track.hidden}" ${trackLocked ? 'disabled' : ''}>${track.hidden ? 'Hiện track' : 'Ẩn track'}</button>` : ''}
+            ${track.kind === 'audio' || hasVideo ? `<button class="text-button compact" type="button" data-project-track-control="muted" data-project-timeline-track-id="${escapeHtml(track.id)}" aria-pressed="${track.muted}" ${trackLocked ? 'disabled' : ''}>${track.muted ? 'Bật tiếng track' : 'Tắt tiếng track'}</button>` : ''}
+            ${canSolo ? `<button class="text-button compact" type="button" data-project-track-control="solo" data-project-timeline-track-id="${escapeHtml(track.id)}" aria-pressed="${track.solo}" ${trackLocked ? 'disabled' : ''}>${track.solo ? 'Bỏ solo track' : 'Solo track'}</button>` : ''}
+            <button class="text-button compact" type="button" data-project-track-delete="${escapeHtml(track.id)}" ${canDelete ? '' : 'disabled'} title="${canDelete ? 'Xóa track và chuyển clip sang track mặc định cùng loại' : 'Cần giữ lại một track mỗi loại và mở khóa clip trước khi xóa'}">Xóa track</button>
           </div>
         </div>
-        <div class="project-track-clip-fields">
-          <label>Bắt đầu (giây)<input type="number" min="0" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.start.toFixed(1)}" data-project-track-field="start" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
-          <label>Kết thúc (giây)<input type="number" min="0.1" max="${totalDuration().toFixed(1)}" step="0.1" value="${clip.end.toFixed(1)}" data-project-track-field="end" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>
-          ${clip.type !== 'image' ? `<label>Âm lượng<input type="number" min="0" max="200" step="5" value="${Math.round(clip.volume * 100)}" data-project-track-field="volume" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
-          ${clip.type !== 'audio' ? `<label>Độ mờ<input type="number" min="0" max="100" step="5" value="${Math.round(clip.opacity * 100)}" data-project-track-field="opacity" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}></label>` : ''}
-          ${clip.type === 'video' ? `<label>Tốc độ<select data-project-track-field="speed" data-project-track-id="${escapeHtml(clip.id)}" ${disabled ? 'disabled' : ''}>${[.25, .5, .75, 1, 1.25, 1.5, 2, 4].map((speed) => `<option value="${speed}" ${clip.speed === speed ? 'selected' : ''}>${String(speed).replace('.', ',')}×</option>`).join('')}</select></label>` : ''}
-        </div>
-        ${renderTrackAudioTools(clip, 'project', clip.id, Math.max(0.1, clip.end - clip.start))}
-      </article>`;
+        <div class="project-track-group-clips">${clipCards || '<span class="hint">Chưa có clip trong track này.</span>'}</div>
+      </section>`;
     }).join('');
-    clips.filter((clip) => clip.locked).forEach((clip) => {
-      const card = elements.projectTimelineList.querySelector(
-        `[data-project-track-clip="${CSS.escape(clip.id)}"]`
-      );
-      card?.querySelectorAll('input, select, [data-audio-keyframe-add], [data-audio-keyframe-remove]')
-        .forEach((control) => { control.disabled = true; });
+    tracks.filter((track) => track.locked).forEach((track) => {
+      elements.projectTimelineList.querySelectorAll(
+        `[data-project-track-clip]`
+      ).forEach((card) => {
+        const clip = clips.find((item) => item.id === card.dataset.projectTrackClip);
+        if (clip?.trackId !== track.id) return;
+        card.querySelectorAll('input, select, [data-audio-keyframe-add], [data-audio-keyframe-remove]')
+          .forEach((control) => { control.disabled = true; });
+      });
     });
     renderTrackWaveforms(elements.projectTimelineList);
   }
@@ -3175,7 +3281,7 @@
     if (!projectAtSelection || !files?.length || exportBusy) return;
     const capacity = projectTimelineTools.MAX_CLIPS - (project.timelineClips?.length || 0);
     if (capacity <= 0) {
-      setStatus(`Timeline hỗ trợ tối đa ${projectTimelineTools.MAX_CLIPS} clip độc lập.`, true);
+      setStatus(`Timeline hỗ trợ tối đa ${projectTimelineTools.MAX_CLIPS} clip.`, true);
       return;
     }
     let added = 0;
@@ -3184,6 +3290,17 @@
       const kind = file.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg)$/i.test(file.name)
         ? 'audio'
         : file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(file.name) ? 'image' : 'video';
+      const trackKind = kind === 'audio' ? 'audio' : 'visual';
+      const requestedTrack = project.timelineTracks.find((track) =>
+        track.id === elements.projectTimelineTarget.value && track.kind === trackKind && !track.locked
+      );
+      const targetTrack = requestedTrack || project.timelineTracks.find((track) =>
+        track.kind === trackKind && !track.locked
+      );
+      if (!targetTrack) {
+        errors.push(`${file.name}: không có track ${trackKind === 'audio' ? 'âm thanh' : 'hình/video'} đang mở khóa.`);
+        continue;
+      }
       const id = uid();
       const localMediaKey = `timeline:${id}`;
       let stored = false;
@@ -3204,7 +3321,7 @@
         if (!(end > start)) throw new Error('Không còn khoảng thời gian trống trong dự án.');
         url = URL.createObjectURL(file);
         const clip = projectTimelineTools.normalizeClip({
-          id, type: kind, fileName: file.name, mediaSizeBytes: file.size,
+          id, type: kind, trackId: targetTrack.id, fileName: file.name, mediaSizeBytes: file.size,
           videoDuration: dimensions.duration || 0, trimStart: 0, trimEnd: dimensions.duration || 0,
           start, end, opacity: 0.5, volume: 1, speed: 1,
           localMediaSaved: true, localMediaKey
@@ -3231,7 +3348,7 @@
     if (files.length > capacity) errors.push(`Chỉ có thể thêm ${capacity} clip độc lập vào dự án.`);
     setStatus(errors.length
       ? `${added ? `Đã thêm ${added} clip. ` : ''}${errors.join(' ')}`
-      : `Đã thêm ${added} clip vào track độc lập. Media được lưu trên thiết bị.`,
+      : `Đã thêm ${added} clip vào track toàn dự án. Media được lưu trên thiết bị.`,
     errors.length > 0);
   }
 
@@ -3240,18 +3357,31 @@
     if (!input || exportBusy) return;
     const clip = project?.timelineClips?.find((item) => item.id === input.dataset.projectTrackId);
     if (!clip) return;
-    if (clip.locked) {
+    const currentTrack = project.timelineTracks.find((track) => track.id === clip.trackId);
+    if (clip.locked || currentTrack?.locked) {
       renderProjectTimelineControls();
       return;
     }
     const property = input.dataset.projectTrackField;
-    const raw = Number(input.value);
-    if (!Number.isFinite(raw)) {
-      setStatus('Thời gian và thông số track phải là số hợp lệ.', true);
-      renderProjectTimelineControls();
-      return;
+    let value;
+    if (property === 'trackId') {
+      const targetTrack = project.timelineTracks.find((track) => track.id === input.value);
+      const expectedKind = clip.type === 'audio' ? 'audio' : 'visual';
+      if (!targetTrack || targetTrack.kind !== expectedKind || targetTrack.locked) {
+        setStatus('Clip phải được gán vào track cùng loại đang mở khóa.', true);
+        renderProjectTimelineControls();
+        return;
+      }
+      value = targetTrack.id;
+    } else {
+      const raw = Number(input.value);
+      if (!Number.isFinite(raw)) {
+        setStatus('Thời gian và thông số track phải là số hợp lệ.', true);
+        renderProjectTimelineControls();
+        return;
+      }
+      value = property === 'volume' || property === 'opacity' ? raw / 100 : raw;
     }
-    const value = property === 'volume' || property === 'opacity' ? raw / 100 : raw;
     const candidate = { ...clip, [property]: value };
     if (property === 'start' || property === 'end') {
       candidate.start = Math.max(0, Math.min(totalDuration(), Number(candidate.start)));
@@ -3274,7 +3404,8 @@
 
   function removeProjectTimelineClip(clipId) {
     const clip = project?.timelineClips?.find((item) => item.id === clipId);
-    if (!clip || clip.locked || exportBusy) return;
+    const track = project?.timelineTracks?.find((item) => item.id === clip?.trackId);
+    if (!clip || clip.locked || track?.locked || exportBusy) return;
     recordUndo();
     project.timelineClips = project.timelineClips.filter((item) => item.id !== clipId);
     layerMediaUrls.delete(clipId);
@@ -3291,7 +3422,8 @@
     const clip = project?.timelineClips?.find((item) => item.id === button.dataset.projectTrackId);
     if (!clip) return true;
     const property = button.dataset.projectTrackToggle;
-    if (property !== 'locked' && clip.locked) return true;
+    const track = project.timelineTracks.find((item) => item.id === clip.trackId);
+    if ((property !== 'locked' && clip.locked) || track?.locked) return true;
     if (!['locked', 'hidden', 'muted', 'solo'].includes(property)) return true;
     recordUndo(`timeline-clip:${clip.id}:${property}`);
     clip[property] = !clip[property];
@@ -3302,6 +3434,90 @@
     const state = clip[property] ? 'đã bật' : 'đã tắt';
     setStatus(`${property === 'locked' ? 'Trạng thái khóa' : property === 'hidden' ? 'Ẩn hình' : property === 'muted' ? 'Tắt tiếng' : 'Solo'} ${state} cho "${clip.fileName}".`);
     return true;
+  }
+
+  function addProjectTimelineTrack(kind) {
+    if (!project || exportBusy) return;
+    const tracks = projectTimelineTools.normalizeTracks(project.timelineTracks);
+    if (tracks.length >= projectTimelineTools.MAX_TRACKS) {
+      setStatus(`Mỗi dự án hỗ trợ tối đa ${projectTimelineTools.MAX_TRACKS} track.`, true);
+      return;
+    }
+    const label = kind === 'audio' ? 'Âm thanh' : 'Video';
+    const count = tracks.filter((track) => track.kind === kind).length + 1;
+    const track = {
+      id: uid(), name: `${label} ${count}`, kind,
+      locked: false, hidden: false, muted: false, solo: false
+    };
+    recordUndo('timeline-track:add');
+    project.timelineTracks = [...tracks, track];
+    renderAll();
+    elements.projectTimelineTarget.value = track.id;
+    saveProject();
+    setStatus(`Đã thêm track "${track.name}".`);
+  }
+
+  function updateProjectTimelineTrack(event) {
+    const input = event.target.closest('[data-project-timeline-track-field="name"]');
+    if (!input || exportBusy) return;
+    const track = project?.timelineTracks?.find((item) => item.id === input.dataset.projectTimelineTrackId);
+    if (!track || track.locked) {
+      renderProjectTimelineControls();
+      return;
+    }
+    const name = input.value.trim().slice(0, 60);
+    if (!name) {
+      setStatus('Tên track không được để trống.', true);
+      renderProjectTimelineControls();
+      return;
+    }
+    recordUndo(`timeline-track:${track.id}:name`);
+    track.name = name;
+    renderTimeline();
+    renderProjectTimelineControls();
+    saveProject();
+  }
+
+  function toggleProjectTimelineTrack(event) {
+    const button = event.target.closest('[data-project-track-control]');
+    if (!button || exportBusy) return false;
+    const track = project?.timelineTracks?.find((item) => item.id === button.dataset.projectTimelineTrackId);
+    if (!track) return true;
+    const property = button.dataset.projectTrackControl;
+    if (property !== 'locked' && track.locked) return true;
+    if (!['locked', 'hidden', 'muted', 'solo'].includes(property)) return true;
+    recordUndo(`timeline-track:${track.id}:${property}`);
+    track[property] = !track[property];
+    renderTimeline();
+    renderProjectTimelineControls();
+    renderPreviewFrame();
+    saveProject();
+    setStatus(`Đã ${track[property] ? 'bật' : 'tắt'} ${property} cho track "${track.name}".`);
+    return true;
+  }
+
+  function removeProjectTimelineTrack(trackId) {
+    const track = project?.timelineTracks?.find((item) => item.id === trackId);
+    if (!track || track.locked || exportBusy) return;
+    const clips = project.timelineClips.filter((clip) => clip.trackId === track.id);
+    if (clips.some((clip) => clip.locked)) {
+      setStatus('Hãy mở khóa các clip trong track trước khi xóa track.', true);
+      return;
+    }
+    const replacement = project.timelineTracks.find((item) =>
+      item.id !== track.id && item.kind === track.kind && !item.locked
+    );
+    if (!replacement) {
+      setStatus('Cần giữ lại ít nhất một track cho mỗi loại media.', true);
+      return;
+    }
+    recordUndo('timeline-track:remove');
+    clips.forEach((clip) => { clip.trackId = replacement.id; });
+    project.timelineTracks = project.timelineTracks.filter((item) => item.id !== track.id);
+    renderAll();
+    elements.projectTimelineTarget.value = replacement.id;
+    saveProject();
+    setStatus(`Đã xóa track "${track.name}" và chuyển ${clips.length} clip sang "${replacement.name}".`);
   }
 
   async function addMediaLayers(files) {
@@ -3750,7 +3966,7 @@
       const element = item.video || item.audio;
       if (!clip || !element) continue;
       const active = projectTimelineTools.isActiveAt(clip, projectTime);
-      const clipAudioEnabled = projectTimelineTools.isAudioAudible(clip, soloMode);
+      const clipAudioEnabled = projectTimelineTools.isAudioAudible(clip, soloMode, project?.timelineTracks);
       if (element instanceof HTMLVideoElement) {
         element.playbackRate = clip.speed;
         element.muted = !audioEnabled || !clipAudioEnabled;
@@ -3802,7 +4018,9 @@
       return layer.type === 'image' ? { layer, image: element } : layer.type === 'video' ? { layer, video: element } : null;
     }).filter(Boolean);
     const projectStart = timelineStartForScene(scene.id);
-    const projectLayers = (project.timelineClips || []).map((clip) => {
+    const projectLayers = orderProjectTimelineClips(project.timelineClips).filter((clip) =>
+      clip.type === 'audio' || clip.type === 'video' || isProjectTimelineClipVisible(clip)
+    ).map((clip) => {
       const element = previewLayerElements.get(clip.id);
       if (!element || clip.end <= projectStart || clip.start >= projectStart + Number(scene.duration)) return null;
       const layer = {
@@ -3813,7 +4031,11 @@
       if (clip.type === 'image') {
         return { layer, image: element, timelineClip: clip };
       }
-      return clip.type === 'video' ? { layer, video: element, timelineClip: clip } : { layer, audio: element, timelineClip: clip };
+      return clip.type === 'video'
+        ? isProjectTimelineClipVisible(clip)
+          ? { layer, video: element, timelineClip: clip }
+          : { layer, audio: element, timelineClip: clip }
+        : { layer, audio: element, timelineClip: clip };
     }).filter(Boolean);
     const allPreparedLayers = [...preparedLayers, ...projectLayers];
     const prepared = {
@@ -3917,7 +4139,9 @@
         layer.type === 'video' ? { layer, video: element } : null;
     }).filter(Boolean);
     const sceneStart = timelineStartForScene(scene.id);
-    const projectLayers = (project?.timelineClips || []).map((clip) => {
+    const projectLayers = orderProjectTimelineClips(project?.timelineClips).filter((clip) =>
+      clip.type === 'audio' || clip.type === 'video' || isProjectTimelineClipVisible(clip)
+    ).map((clip) => {
       const element = previewLayerElements.get(clip.id);
       if (!element || clip.end <= sceneStart || clip.start >= sceneStart + scene.duration) return null;
       const layer = {
@@ -3928,7 +4152,9 @@
       return {
         layer,
         ...(clip.type === 'image' ? { image: element } :
-          clip.type === 'video' ? { video: element } : { audio: element }),
+          clip.type === 'video'
+            ? isProjectTimelineClipVisible(clip) ? { video: element } : { audio: element }
+            : { audio: element }),
         timelineClip: clip
       };
     }).filter(Boolean);
@@ -4933,7 +5159,8 @@
     }
 
     const projectStart = timelineStartForScene(scene.id);
-    const projectLayers = (project.timelineClips || [])
+    const projectLayers = orderProjectTimelineClips(project.timelineClips)
+      .filter((clip) => clip.type === 'audio' || clip.type === 'video' || isProjectTimelineClipVisible(clip))
       .filter((clip) => layerMediaUrls.has(clip.id) && !clip.mediaMissing &&
         clip.end > projectStart && clip.start < projectStart + Number(scene.duration))
       .map((clip) => ({
@@ -5014,7 +5241,7 @@
         let audioAnalyser = null;
         const soloMode = hasSoloTimelineAudio();
         const layerAudioEnabled = timelineClip
-          ? projectTimelineTools.isAudioAudible(timelineClip, soloMode)
+          ? projectTimelineTools.isAudioAudible(timelineClip, soloMode, project?.timelineTracks)
           : !soloMode;
         if (audioContext && audioDestination && layerAudioEnabled && layer.volume > 0) {
           try {
@@ -5036,8 +5263,10 @@
           }
         }
         media.layers.push(layer.type === 'audio'
-        ? { layer, audio: element, releaseAudio, timelineClip, audioGain, audioAnalyser }
-        : { layer, video: element, releaseAudio, timelineClip, audioGain, audioAnalyser });
+          ? { layer, audio: element, releaseAudio, timelineClip, audioGain, audioAnalyser }
+          : timelineClip && !isProjectTimelineClipVisible(timelineClip)
+            ? { layer, audio: element, releaseAudio, timelineClip, audioGain, audioAnalyser }
+            : { layer, video: element, releaseAudio, timelineClip, audioGain, audioAnalyser });
       } catch (error) {
         if (element) { element.pause(); element.removeAttribute('src'); element.load(); }
         if (signal?.aborted) {
@@ -5290,7 +5519,9 @@
     const highResolution = elements.exportResolution.value === '1080';
     const fps = Number(elements.exportFps.value);
     const bitrate = Number(elements.exportBitrate.value);
-    const soloTimelineAudio = projectTimelineTools.hasSoloAudio(project.timelineClips, totalDuration());
+    const soloTimelineAudio = projectTimelineTools.hasSoloAudio(
+      project.timelineClips, totalDuration(), project.timelineTracks
+    );
     const mp4Options = {
       mode: elements.exportMp4Mode.value,
       rateControl: elements.exportRateControl.value,
@@ -5299,13 +5530,13 @@
       bitrate,
       fps,
       requireAudio: soloTimelineAudio
-        ? projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration())
+        ? projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration(), project.timelineTracks)
         : Boolean(audioUrl) || project.scenes.some((scene) =>
           (mediaUrls.has(scene.id) && !scene.mediaMissing && /\.(mp4|webm|mov)$/i.test(scene.fileName)) ||
           (scene.mediaLayers || []).some((layer) =>
             ['audio', 'video'].includes(layer.type) &&
             layerMediaUrls.has(layer.id) && !layer.mediaMissing)) ||
-          projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration()),
+          projectTimelineTools.requiresAudioOutput(project.timelineClips, totalDuration(), project.timelineTracks),
       expectedDuration: totalDuration()
     };
     const canvas = document.createElement('canvas');
@@ -5462,7 +5693,7 @@
         for (const layer of preparedMedia?.layers || []) {
           const element = layer.video || layer.audio;
           const layerAudioEnabled = layer.timelineClip
-            ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio)
+            ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio, project.timelineTracks)
             : !soloTimelineAudio;
           if (!element || layer.releaseAudio || layer.layer.volume <= 0 || !layerAudioEnabled) continue;
           try {
@@ -5706,7 +5937,7 @@
                   layer.layer, elapsedAll, scene.duration, absoluteElapsed, element.duration
                 ).elapsed;
               const layerAudioEnabled = layer.timelineClip
-                ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio)
+                ? projectTimelineTools.isAudioAudible(layer.timelineClip, soloTimelineAudio, project.timelineTracks)
                 : !soloTimelineAudio;
               const gain = active && layerAudioEnabled
                 ? audioTrackTools.gainAt(layer.layer, trackTime, trackDuration)
@@ -6609,13 +6840,22 @@
   elements.mediaInput.addEventListener('change', () => setSceneMedia(elements.mediaInput.files?.[0]));
   elements.mediaLayerInput.addEventListener('change', () => addMediaLayers(elements.mediaLayerInput.files));
   elements.projectTimelineInput.addEventListener('change', () => addProjectTimelineClips(elements.projectTimelineInput.files));
+  elements.addVisualTimelineTrack.addEventListener('click', () => addProjectTimelineTrack('visual'));
+  elements.addAudioTimelineTrack.addEventListener('click', () => addProjectTimelineTrack('audio'));
   elements.projectTimelineList.addEventListener('change', updateProjectTimelineClip);
+  elements.projectTimelineList.addEventListener('change', updateProjectTimelineTrack);
   elements.projectTimelineList.addEventListener('change', updateAudioTrackControl);
   elements.projectTimelineList.addEventListener('click', editAudioTrackKeyframe);
   elements.sourceAudioAutomation.addEventListener('change', updateAudioTrackControl);
   elements.sourceAudioAutomation.addEventListener('click', editAudioTrackKeyframe);
   elements.projectTimelineList.addEventListener('click', (event) => {
+    if (toggleProjectTimelineTrack(event)) return;
     if (toggleProjectTimelineClip(event)) return;
+    const removeTrackButton = event.target.closest('[data-project-track-delete]');
+    if (removeTrackButton) {
+      removeProjectTimelineTrack(removeTrackButton.dataset.projectTrackDelete);
+      return;
+    }
     const removeButton = event.target.closest('[data-project-track-remove]');
     if (removeButton) {
       removeProjectTimelineClip(removeButton.dataset.projectTrackRemove);

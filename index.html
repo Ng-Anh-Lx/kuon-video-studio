@@ -258,10 +258,15 @@
           </div>
         </div>
         <div class="project-track-manager">
-          <div class="project-track-heading"><strong>Track độc lập</strong><span id="project-track-count">0/12 clip</span></div>
+          <div class="project-track-heading"><strong>Track toàn dự án</strong><span id="project-track-count">0/64 clip · 2/16 track</span></div>
+          <div class="project-track-actions">
+            <button class="button button-secondary" id="project-track-add-visual" type="button">＋ Track hình/video</button>
+            <button class="button button-secondary" id="project-track-add-audio" type="button">＋ Track âm thanh</button>
+            <label for="project-track-target">Thêm clip vào<select id="project-track-target" aria-label="Track nhận media mới"></select></label>
+          </div>
           <label class="layer-picker" for="project-track-input">＋ Thêm ảnh, video hoặc âm thanh vào timeline<input id="project-track-input" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"></label>
           <div class="project-track-list" id="project-track-list" aria-live="polite"></div>
-          <p class="hint timeline-hint">Clip ở track độc lập chạy theo thời gian toàn dự án, có thể phủ qua nhiều cảnh. Các lớp hiện có trong từng cảnh vẫn được giữ nguyên.</p>
+          <p class="hint timeline-hint">Tạo track hình/video hoặc âm thanh, đổi tên và gán clip cho từng track. Khóa, ẩn, tắt tiếng và solo ở cấp track; clip cũ được tự đưa vào track mặc định.</p>
         </div>
       </section>
       <section class="subtitle-panel panel" aria-labelledby="subtitle-panel-title">

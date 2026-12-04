@@ -34,22 +34,30 @@ test('preserves audio fade and bounded relative volume keyframes', () => {
   ]);
 });
 
-test('keeps global visual and audio clips on separate lanes across scene boundaries', () => {
+test('places project clips on named visual and audio tracks across scene boundaries', () => {
+  const tracks = [
+    { id: 'visual-main', name: 'Overlay', kind: 'visual' },
+    { id: 'audio-main', name: 'Music', kind: 'audio' }
+  ];
   const lanes = timeline.buildTimelineLanes([
-    { id: 'image', type: 'image', start: 2, end: 6 },
-    { id: 'video', type: 'video', start: 4, end: 9 },
-    { id: 'audio', type: 'audio', start: 5, end: 12 }
-  ], 10);
-  assert.deepEqual(lanes.visual.map(([clip]) => [clip.id, clip.start, clip.end]), [
-    ['image', 2, 6], ['video', 4, 9]
+    { id: 'image', type: 'image', trackId: 'visual-main', start: 2, end: 6 },
+    { id: 'video', type: 'video', trackId: 'visual-main', start: 4, end: 9 },
+    { id: 'audio', type: 'audio', trackId: 'audio-main', start: 5, end: 12 }
+  ], 10, tracks);
+  assert.deepEqual(lanes.visual.map((row) => [row.name, row.clips.map((clip) =>
+    [clip.id, clip.start, clip.end])]), [
+    ['Overlay', [['image', 2, 6], ['video', 4, 9]]]
   ]);
-  assert.deepEqual(lanes.audio.map(([clip]) => [clip.id, clip.start, clip.end]), [
-    ['video', 4, 9], ['audio', 5, 10]
+  assert.deepEqual(lanes.audio.map((row) => [row.name, row.clips.map((clip) =>
+    [clip.id, clip.start, clip.end])]), [
+    ['Music', [['audio', 5, 10]]],
+    ['Overlay · tiếng video', [['video', 4, 9]]]
   ]);
 });
 
-test('caps the number of clips and computes active source playback time', () => {
-  assert.equal(timeline.normalizeList(new Array(20).fill({ type: 'image', start: 0, end: 1 })).length, timeline.MAX_CLIPS);
+test('caps clips and tracks and computes active source playback time', () => {
+  assert.equal(timeline.normalizeList(new Array(80).fill({ type: 'image', start: 0, end: 1 })).length, timeline.MAX_CLIPS);
+  assert.equal(timeline.normalizeTracks(new Array(20).fill({ kind: 'visual' })).length, timeline.MAX_TRACKS);
   const clip = { type: 'video', start: 3, end: 7, videoDuration: 10, trimStart: 2, trimEnd: 6, speed: 2 };
   assert.equal(timeline.isActiveAt(clip, 3), true);
   assert.equal(timeline.isActiveAt(clip, 7), false);
@@ -57,7 +65,25 @@ test('caps the number of clips and computes active source playback time', () => 
   assert.equal(timeline.sourceTimeAt(clip, 6), 4);
 });
 
-test('project timeline requires AAC only for active audible tracks', () => {
+test('project timeline respects assigned track visibility, mute, solo, and audio output', () => {
+  const tracks = [
+    { id: 'visual-main', kind: 'visual', hidden: true },
+    { id: 'audio-main', kind: 'audio', muted: true },
+    { id: 'audio-solo', kind: 'audio', solo: true }
+  ];
+  assert.equal(timeline.isClipVisible({
+    type: 'video', trackId: 'visual-main'
+  }, tracks), false);
+  assert.equal(timeline.isAudioAudible({
+    type: 'audio', trackId: 'audio-main', volume: 1
+  }, false, tracks), false);
+  assert.equal(timeline.isAudioAudible({
+    type: 'audio', trackId: 'audio-solo', volume: 1
+  }, true, tracks), true);
+  assert.equal(timeline.isAudioAudible({
+    type: 'audio', trackId: 'audio-main', volume: 1
+  }, true, tracks), false);
+
   assert.equal(timeline.requiresAudioOutput([
     { type: 'audio', start: 1, end: 4, volume: 1 }
   ], 10), true);

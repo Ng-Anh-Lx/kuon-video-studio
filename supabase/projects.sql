@@ -14,6 +14,7 @@ create table if not exists public.projects (
   music_volume real not null default 1,
   video_volume real not null default 0.8,
   beat_markers jsonb not null default '[]'::jsonb,
+  timeline_tracks jsonb not null default '[]'::jsonb,
   timeline_clips jsonb not null default '[]'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -26,6 +27,7 @@ alter table public.projects add column if not exists audio_settings jsonb not nu
 alter table public.projects add column if not exists music_volume real not null default 1;
 alter table public.projects add column if not exists video_volume real not null default 0.8;
 alter table public.projects add column if not exists beat_markers jsonb not null default '[]'::jsonb;
+alter table public.projects add column if not exists timeline_tracks jsonb not null default '[]'::jsonb;
 alter table public.projects add column if not exists timeline_clips jsonb not null default '[]'::jsonb;
 
 alter table public.projects drop constraint if exists projects_beat_markers_valid;
@@ -36,7 +38,12 @@ alter table public.projects
 alter table public.projects drop constraint if exists projects_timeline_clips_valid;
 alter table public.projects
   add constraint projects_timeline_clips_valid
-  check (jsonb_typeof(timeline_clips) = 'array' and jsonb_array_length(timeline_clips) <= 12);
+  check (jsonb_typeof(timeline_clips) = 'array' and jsonb_array_length(timeline_clips) <= 64);
+
+alter table public.projects drop constraint if exists projects_timeline_tracks_valid;
+alter table public.projects
+  add constraint projects_timeline_tracks_valid
+  check (jsonb_typeof(timeline_tracks) = 'array' and jsonb_array_length(timeline_tracks) <= 16);
 
 create table if not exists public.project_revisions (
   id uuid primary key default gen_random_uuid(),

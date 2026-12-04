@@ -144,6 +144,63 @@
   font-size: .75rem;
 }
 .project-track-list { display: grid; gap: 8px; }
+.project-track-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.project-track-actions label {
+  display: grid;
+  gap: 4px;
+  color: #c8d0db;
+  font-size: .75rem;
+}
+.project-track-actions select,
+.project-track-name {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid rgba(255,255,255,.12);
+  border-radius: 8px;
+  background: #171922;
+  color: #f7f8fb;
+}
+.project-track-group {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 12px;
+  background: rgba(255,255,255,.018);
+}
+.project-track-group.is-locked { border-style: dashed; }
+.project-track-group.is-track-hidden,
+.project-track-group.is-muted { opacity: .7; }
+.project-track-group-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.project-track-group-heading .project-track-name {
+  flex: 1 1 140px;
+  min-width: 120px;
+  font-weight: 700;
+}
+.project-track-group-heading > span {
+  color: #a7b0be;
+  font-size: .75rem;
+}
+.project-track-group-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.project-track-group-controls button[aria-pressed="true"] {
+  color: #9de8d0;
+  border-color: rgba(157,232,208,.5);
+}
+.project-track-group-clips { display: grid; gap: 8px; }
 .project-track-clip {
   display: grid;
   gap: 10px;

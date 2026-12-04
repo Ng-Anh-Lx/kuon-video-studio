@@ -986,6 +986,58 @@ test('independent timeline track states hide, lock, mute, solo, and persist', as
   })).toEqual([true, true]);
 });
 
+test('custom timeline tracks can own, rename, lock, hide, and persist clips', async ({ page }) => {
+  await createSingleImageProject(page);
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'custom-track-overlay.png',
+    mimeType: 'image/png',
+    buffer: await createPngFixture(page, '#00ff00')
+  });
+  await page.locator('#project-track-add-visual').click();
+
+  const secondTrack = page.locator('[data-project-timeline-track]').last();
+  const trackName = secondTrack.locator('[data-project-timeline-track-field="name"]');
+  await trackName.fill('Effects');
+  await trackName.press('Tab');
+  const customTrackId = await secondTrack.getAttribute('data-project-timeline-track');
+  const clip = page.locator('[data-project-track-clip]').filter({ hasText: 'custom-track-overlay.png' });
+  await clip.locator('[data-project-track-field="trackId"]').selectOption(customTrackId);
+
+  const pixelIsGreen = () => page.locator('#preview-canvas').evaluate((canvas) => {
+    const pixel = canvas.getContext('2d').getImageData(20, Math.floor(canvas.height / 2), 1, 1).data;
+    return pixel[1] > pixel[0] * 1.3 && pixel[1] > pixel[2] * 1.3;
+  });
+  await clip.locator('[data-project-track-field="opacity"]').fill('100');
+  await clip.locator('[data-project-track-field="opacity"]').press('Tab');
+  await expect.poll(pixelIsGreen).toBe(true);
+
+  await secondTrack.locator('[data-project-track-control="hidden"]').click();
+  await expect.poll(pixelIsGreen).toBe(false);
+  await secondTrack.locator('[data-project-track-control="locked"]').click();
+  await expect(clip.locator('[data-project-track-field="start"]')).toBeDisabled();
+  await secondTrack.locator('[data-project-track-control="locked"]').click();
+
+  await page.locator('#project-track-input').setInputFiles({
+    name: 'custom-track-audio.wav',
+    mimeType: 'audio/wav',
+    buffer: createWavFixture()
+  });
+  const audioClip = page.locator('[data-project-track-clip]').filter({ hasText: 'custom-track-audio.wav' });
+  const audioTrackId = await audioClip.locator('[data-project-track-field="trackId"]').inputValue();
+  const audioTrack = page.locator(`[data-project-timeline-track="${audioTrackId}"]`);
+  await audioTrack.locator('[data-project-track-control="muted"]').click();
+  await audioTrack.locator('[data-project-track-control="solo"]').click();
+
+  await expect.poll(() => page.evaluate(() => {
+    const saved = JSON.parse(localStorage.getItem('kuon-video-project-v1'));
+    const savedClip = saved.timelineClips.find((item) => item.fileName === 'custom-track-overlay.png');
+    const savedTrack = saved.timelineTracks.find((item) => item.id === savedClip.trackId);
+    const savedAudioClip = saved.timelineClips.find((item) => item.fileName === 'custom-track-audio.wav');
+    const savedAudioTrack = saved.timelineTracks.find((item) => item.id === savedAudioClip.trackId);
+    return [savedTrack.name, savedTrack.hidden, savedClip.trackId, savedAudioTrack.muted, savedAudioTrack.solo];
+  })).toEqual(['Effects', true, customTrackId, true, true]);
+});
+
 test('MP4 requires AAC for an independent audio timeline clip', async ({ page }) => {
   test.setTimeout(240_000);
   const pageErrors = [];
