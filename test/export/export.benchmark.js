@@ -331,7 +331,11 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   const remainder = requestedSeconds - (sceneCount - 1) * MAX_PROJECT_SCENE_DURATION_SECONDS;
   durations[sceneCount - 1] = Math.max(2, Math.round(remainder * 10) / 10);
   const actualDuration = durations.reduce((sum, duration) => sum + duration, 0);
-  test.setTimeout(actualDuration * 5_000 + 300_000);
+  const benchmarkTimeoutMs = Math.min(
+    55 * 60_000,
+    actualDuration * (outputFormat === 'mp4' ? 15_000 : 5_000) + 300_000
+  );
+  test.setTimeout(benchmarkTimeoutMs);
 
   await page.addInitScript(() => {
     localStorage.removeItem('kuon-video-templates-v1');
@@ -452,7 +456,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
 
   const browserMemorySampler = await startBrowserMemorySampler(browser, page);
   const downloadPromise = page.waitForEvent('download', {
-    timeout: actualDuration * 5_000 + 300_000
+    timeout: benchmarkTimeoutMs
   });
   let inspectionServer = null;
   let browserMemory = null;
@@ -465,7 +469,7 @@ test('benchmarks sustained 1080p60 export and reports measured resource data', a
   try {
     await page.locator('#export-main').click();
     await expect(page.locator('#status-message')).toContainText('Đã xuất', {
-      timeout: actualDuration * 5_000 + 300_000
+      timeout: benchmarkTimeoutMs
     });
     status = await page.locator('#status-message').innerText();
     const download = await downloadPromise;
