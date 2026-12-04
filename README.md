@@ -95,7 +95,7 @@ Khi chạy local, dùng `vercel dev` để bật cả website lẫn `/api/ai`. M
 
 ## Kiểm thử
 
-Suite Chromium đo độ lệch marker âm thanh/hình ảnh cho 30/60 FPS ở tốc độ 0,5×/1×/2×, với một video layer bổ sung và ngưỡng sai lệch A/V dưới 0,5 giây.
+Suite Chromium đo độ lệch marker âm thanh/hình ảnh với nguồn WebM tổng hợp 30/60 FPS, ở tốc độ 0,5×/1×/2× và có thêm một video layer. Các ngưỡng 80 ms ở 1× và 120 ms khi đổi tốc độ chỉ được ghi trong log như mục tiêu khảo sát, chưa phải gate CI hay tiêu chuẩn chính thức; kết quả còn dao động và fixture chưa bao phủ nhiều codec hoặc video nguồn thực tế.
 
 GitHub Actions chạy `npm test` và `npm run test:export` khi có pull request vào `main` hoặc push lên `main`; xem trạng thái ở tab Checks. Nếu E2E thất bại, workflow lưu screenshot, video và trace Playwright làm artifact. Một lần chạy xanh chứng minh test đã chạy và đạt trên runner Ubuntu/Chrome đó, không chứng minh tính ổn định qua nhiều lần chạy hay nhiều hệ điều hành. Workflow benchmark chỉ chạy thủ công từ Actions, nhận timeline 96, 300 hoặc 360 giây và lưu JSON kết quả thành artifact. Benchmark trên runner dùng chung của GitHub không thay thế phép đo trên máy thật hoặc thiết bị RAM thấp.
 

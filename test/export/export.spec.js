@@ -58,15 +58,15 @@ function createWavFixture() {
   return buffer;
 }
 
-async function createAvSyncWebmFixture(page) {
-  const base64 = await page.evaluate(async () => {
+async function createAvSyncWebmFixture(page, sourceFps = 30) {
+  const base64 = await page.evaluate(async (captureFps) => {
     const canvas = document.createElement('canvas');
     canvas.width = 64;
     canvas.height = 48;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Canvas 2D context is unavailable');
 
-    const videoStream = canvas.captureStream(30);
+    const videoStream = canvas.captureStream(captureFps);
     const audioContext = new AudioContext();
     await audioContext.resume();
     const destination = audioContext.createMediaStreamDestination();
@@ -96,7 +96,7 @@ async function createAvSyncWebmFixture(page) {
 
     try {
       recorder.start();
-      const visualMarkerStartAt = performance.now() + 2_320;
+      const visualMarkerStartAt = performance.now() + 2_450;
       const audioMarkerStartAt = audioContext.currentTime + 2.45;
       gain.gain.setValueAtTime(0.25, audioMarkerStartAt);
       gain.gain.setValueAtTime(0, audioMarkerStartAt + 0.8);
@@ -125,7 +125,7 @@ async function createAvSyncWebmFixture(page) {
       oscillator.stop();
       await audioContext.close();
     }
-  });
+  }, sourceFps);
   return Buffer.from(base64, 'base64');
 }
 
@@ -151,20 +151,34 @@ async function measureAvMarkerSync(page, bytes, expectedTimes) {
       const samples = audioBuffer.getChannelData(0);
       const windowSize = Math.floor(audioBuffer.sampleRate * 0.02);
       const levels = [];
+      const toneCoefficient = 2 * Math.cos(2 * Math.PI * 880 / audioBuffer.sampleRate);
       for (let offset = 0; offset + windowSize < samples.length; offset += Math.floor(windowSize / 2)) {
         let energy = 0;
-        for (let index = offset; index < offset + windowSize; index++) energy += samples[index] ** 2;
-        levels.push({ time: offset / audioBuffer.sampleRate, rms: Math.sqrt(energy / windowSize) });
+        let q1 = 0;
+        let q2 = 0;
+        for (let index = offset; index < offset + windowSize; index++) {
+          const sample = samples[index];
+          energy += sample ** 2;
+          const q0 = sample + toneCoefficient * q1 - q2;
+          q2 = q1;
+          q1 = q0;
+        }
+        const tonePower = Math.max(0, q1 ** 2 + q2 ** 2 - toneCoefficient * q1 * q2);
+        levels.push({
+          time: offset / audioBuffer.sampleRate,
+          rms: Math.sqrt(energy / windowSize),
+          tone: 2 * Math.sqrt(tonePower) / windowSize
+        });
       }
-      const peak = Math.max(...levels.map((level) => level.rms));
-      const threshold = Math.max(0.008, peak * 0.25);
+      const peakTone = Math.max(...levels.map((level) => level.tone));
+      const threshold = Math.max(0.005, peakTone * 0.5);
 
       const markers = expected.map((expectedTime) => ({
         expectedTime,
         audioMarkerTime: levels.find((level) =>
           level.time >= Math.max(0, expectedTime - 0.5) &&
           level.time <= expectedTime + 0.8 &&
-          level.rms > threshold
+          level.tone > threshold
         )?.time ?? null,
         videoMarkerTime: null
       }));
@@ -815,12 +829,12 @@ for (const fps of ['30', '60']) {
       };
       await setSceneDuration();
 
-      const sourceVideo = await createAvSyncWebmFixture(page);
+      const sourceVideo = await createAvSyncWebmFixture(page, Number(fps));
       expect(sourceVideo.subarray(0, 4).toString('hex')).toBe('1a45dfa3');
-      if (fps === '30' && speed === 1) {
+      if (speed === 1) {
         const sourceSync = await measureAvMarkerSync(page, sourceVideo, [2.45]);
         expect(Math.abs(sourceSync.markers[0].audioMarkerTime - sourceSync.markers[0].videoMarkerTime))
-          .toBeLessThan(0.15);
+          .toBeLessThan(0.08);
       }
       for (let sceneIndex = 0; sceneIndex < 2; sceneIndex++) {
         if (sceneIndex > 0) {
@@ -837,18 +851,21 @@ for (const fps of ['30', '60']) {
         await page.locator('#inspector-tab-media').click();
         await expect(page.locator('#clip-speed')).toBeVisible();
         await page.locator('#clip-speed').selectOption(String(speed));
-
-        for (let layerIndex = 0; layerIndex < 1; layerIndex++) {
-          await page.locator('#media-layer-input').setInputFiles({
-            name: `av-sync-layer-${sceneIndex}-${layerIndex}.webm`,
-            mimeType: 'video/webm',
-            buffer: sourceVideo
-          });
-        }
+        await page.locator('#media-layer-input').setInputFiles({
+          name: `av-sync-layer-${sceneIndex}.webm`,
+          mimeType: 'video/webm',
+          buffer: sourceVideo
+        });
         await expect(page.locator('[data-media-layer]')).toHaveCount(1);
-        const layerSpeeds = page.locator('[data-layer-property="speed"]');
-        await expect(layerSpeeds).toHaveCount(1);
-        await layerSpeeds.nth(0).selectOption(String(speed));
+        const layerSpeed = page.locator('[data-layer-property="speed"]');
+        await expect(layerSpeed).toHaveCount(1);
+        await layerSpeed.selectOption(String(speed));
+        const layerVolume = page.locator('[data-layer-property="volume"]');
+        await expect(layerVolume).toHaveCount(1);
+        await layerVolume.evaluate((input) => {
+          input.value = '0';
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        });
       }
 
       const downloadPromise = page.waitForEvent('download', { timeout: 150_000 });
@@ -868,18 +885,23 @@ for (const fps of ['30', '60']) {
       const result = await measureAvMarkerSync(page, output, expectedTimes);
       expect(result.duration).toBeGreaterThanOrEqual(12);
       expect(result.markers).toHaveLength(2);
-      const maxMeasuredDriftSeconds = 0.5 + 1 / Number(fps);
+      const candidateDriftSeconds = speed === 1 ? 0.08 : 0.12;
+      const maxAvDriftSeconds = Math.max(...result.markers.map((marker) =>
+        Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)
+      ));
+      console.log(
+        `AV_SYNC_RESULT ${fps}fps ${speed}x maxDrift=${maxAvDriftSeconds.toFixed(3)}s ` +
+        `candidate=${maxAvDriftSeconds < candidateDriftSeconds ? 'met' : 'not-met'} ` +
+        `${JSON.stringify(result.markers)}`
+      );
       for (const marker of result.markers) {
         expect(marker.audioMarkerTime, `audio marker near ${marker.expectedTime}s`).not.toBeNull();
         expect(marker.videoMarkerTime, `video marker near ${marker.expectedTime}s`).not.toBeNull();
         expect(Math.abs(marker.audioMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
         expect(Math.abs(marker.videoMarkerTime - marker.expectedTime)).toBeLessThan(0.5);
-        expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)).toBeLessThan(maxMeasuredDriftSeconds);
+        expect(Math.abs(marker.audioMarkerTime - marker.videoMarkerTime))
+          .toBeLessThan(0.5 + 1 / Number(fps));
       }
-      const maxAvDriftSeconds = Math.max(...result.markers.map((marker) =>
-        Math.abs(marker.audioMarkerTime - marker.videoMarkerTime)
-      ));
-      console.log(`AV_SYNC_RESULT ${fps}fps ${speed}x maxDrift=${maxAvDriftSeconds.toFixed(3)}s ${JSON.stringify(result.markers)}`);
       expect(pageErrors).toEqual([]);
     });
   }

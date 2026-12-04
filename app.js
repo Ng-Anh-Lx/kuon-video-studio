@@ -2654,7 +2654,9 @@
     }
   }
 
-  function syncTimelineMediaLayer(element, layer, sceneStart, sceneDuration, absoluteElapsed, forceMuted = false) {
+  function syncTimelineMediaLayer(
+    element, layer, sceneStart, sceneDuration, absoluteElapsed, forceMuted = false, driftTolerance = 0.25
+  ) {
     if (!(element instanceof HTMLMediaElement) || !element.duration) return false;
     const state = mediaLayerTools.timelineStateAt(
       layer, sceneStart, sceneDuration, absoluteElapsed, element.duration
@@ -2667,7 +2669,7 @@
 
     element.muted = forceMuted || Number(layer.volume) <= 0;
     const desired = state.contentTime;
-    if (Math.abs(element.currentTime - desired) > 0.25) {
+    if (Math.abs(element.currentTime - desired) > driftTolerance) {
       try { element.currentTime = Math.max(0, desired); } catch (_) {}
     }
     if (element.paused) element.play().catch(() => {});
@@ -4429,11 +4431,11 @@
           video.playsInline = true;
           video.loop = false;
           video.muted = true;
-          video.playbackRate = Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1));
           await waitForMediaEvent(video, 'loadedmetadata', 20_000, 'Thời gian chờ metadata video đã hết.', signal, () => {
             video.src = url;
             video.load();
           });
+          video.playbackRate = Math.min(4, Math.max(0.25, Number(scene.playbackSpeed) || 1));
           if (!video.videoWidth || !video.videoHeight || !Number.isFinite(video.duration) || video.duration <= 0) {
             throw new Error('Video thiếu metadata hợp lệ.');
           }
@@ -4644,24 +4646,28 @@
         try {
           const prepared = await prepareSceneMedia(scene, index, null, null, signal);
           preparedMedia = prepared.media;
-          if (preparedMedia?.video) {
-            await withAbort(preparedMedia.video.play(), signal);
-            if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+          const preflightVideos = [
+            preparedMedia?.video,
+            ...(preparedMedia?.layers || []).map((layer) => layer.video)
+          ].filter(Boolean);
+          for (const video of preflightVideos) {
+            await withAbort(video.play(), signal);
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
               await waitForMediaEvent(
-                preparedMedia.video,
+                video,
                 'loadeddata',
                 10_000,
-                'Thời gian chờ giải mã khung hình đầu tiên của video đã hết.',
+                'Thời gian chờ giải mã khung hình đầu tiên của video/lớp đã hết.',
                 signal,
                 () => {}
               );
             }
-            if (preparedMedia.video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-              throw new Error('Video không giải mã được khung hình đầu tiên.');
+            if (video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+              throw new Error('Video nguồn hoặc lớp video không giải mã được khung hình đầu tiên.');
             }
           }
           drawScene(ctx, scene, width, height, 0, preparedMedia, transitionSurface);
-          if (preparedMedia?.video) preparedMedia.video.pause();
+          preflightVideos.forEach((video) => video.pause());
           if (index === 0) {
             firstSceneMedia = preparedMedia;
             preparedMedia = null;
@@ -5185,8 +5191,38 @@
           const layerTime = timelineClip
             ? projectTimelineTools.sourceTimeAt(timelineClip, Math.max(elapsedAll, timelineClip.start))
             : trim?.start || 0;
-          element.currentTime = layerTime;
-          if (layer.video) element.playbackRate = layer.layer.speed;
+          if (layer.video) {
+            if (element.seeking) {
+              await Promise.race([
+                waitForMediaEvent(
+                  element, 'seeked', 10_000, 'Thời gian chờ tua lớp video đến điểm bắt đầu đã hết.',
+                  controller.signal, () => {}
+                ),
+                recorderCompletion
+              ]);
+            }
+            if (Math.abs(element.currentTime - layerTime) > 0.01) {
+              await Promise.race([
+                waitForMediaEvent(
+                  element, 'seeked', 10_000, 'Thời gian chờ tua lớp video đến điểm bắt đầu đã hết.',
+                  controller.signal, () => { element.currentTime = layerTime; }
+                ),
+                recorderCompletion
+              ]);
+            }
+            if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+              await Promise.race([
+                waitForMediaEvent(
+                  element, 'loadeddata', 10_000, 'Lớp video chưa giải mã được khung hình đầu tiên.',
+                  controller.signal, () => {}
+                ),
+                recorderCompletion
+              ]);
+            }
+            element.playbackRate = layer.layer.speed;
+          } else {
+            element.currentTime = layerTime;
+          }
           if (timelineClip && !projectTimelineTools.isActiveAt(timelineClip, elapsedAll)) {
             element.pause();
             continue;
@@ -5216,7 +5252,8 @@
               elapsedAll,
               scene.duration,
               absoluteElapsed,
-              false
+              false,
+              element instanceof HTMLVideoElement ? 0.12 * layer.layer.speed : 0.25
             );
             if (layer.audioGain && audioContext) {
               const trackDuration = layer.timelineClip
