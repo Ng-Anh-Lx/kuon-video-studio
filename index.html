@@ -97,6 +97,49 @@
         <span class="birthday-spark birthday-spark-a" aria-hidden="true"></span>
         <span class="birthday-spark birthday-spark-b" aria-hidden="true"></span>
       </div>
+      <section class="birthday-builder" aria-labelledby="birthday-builder-title">
+        <div class="birthday-builder-intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span> GỬI LỜI CHÚC RIÊNG</div>
+          <h2 id="birthday-builder-title">Tạo liên kết sinh nhật</h2>
+          <p>Chọn cách xưng hô, tạo trang dành riêng cho người ấy rồi gửi liên kết.</p>
+        </div>
+        <form class="birthday-builder-form" id="birthday-builder-form">
+          <div class="birthday-field">
+            <label for="birthday-recipient-select">Người nhận</label>
+            <select id="birthday-recipient-select" name="recipient">
+              <option value="bạn">Bạn</option>
+              <option value="ông">Ông</option>
+              <option value="bà">Bà</option>
+              <option value="bố">Bố</option>
+              <option value="mẹ">Mẹ</option>
+              <option value="em gái">Em gái</option>
+              <option value="em trai">Em trai</option>
+              <option value="anh trai">Anh trai</option>
+              <option value="chị gái">Chị gái</option>
+              <option value="người yêu">Người yêu</option>
+              <option value="custom">Tên riêng…</option>
+            </select>
+          </div>
+          <div class="birthday-field birthday-custom-field" id="birthday-custom-field" hidden>
+            <label for="birthday-recipient-custom">Tên riêng</label>
+            <input id="birthday-recipient-custom" name="customRecipient" type="text" autocomplete="off" maxlength="80" placeholder="Ví dụ: Chị Lan">
+          </div>
+          <div class="birthday-field birthday-base-field">
+            <label for="birthday-base-url">Base URL trang web sau khi đăng <span>(không bắt buộc)</span></label>
+            <input id="birthday-base-url" name="baseUrl" type="text" inputmode="url" autocomplete="url" placeholder="https://ten-mien-cua-ban.vercel.app" aria-describedby="birthday-base-notice">
+            <p class="birthday-base-notice" id="birthday-base-notice"></p>
+          </div>
+          <button class="birthday-create" type="submit">Tạo link mới <span aria-hidden="true">↗</span></button>
+        </form>
+        <div class="birthday-generated" id="birthday-generated" hidden>
+          <div class="birthday-generated-copy">
+            <span class="birthday-generated-label">Liên kết của bạn</span>
+            <a class="birthday-generated-url" id="birthday-generated-url" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <button class="birthday-generated-copy-button" id="birthday-generated-copy" type="button">Sao chép link</button>
+        </div>
+        <p class="birthday-builder-status" id="birthday-builder-status" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
       <div class="birthday-grid" id="birthday-grid" aria-label="Các mẫu web sinh nhật"></div>
       <p class="birthday-feedback" id="birthday-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     </section>

@@ -51,6 +51,11 @@
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
     birthdayDirectory: $('#birthday-directory'), birthdayGrid: $('#birthday-grid'),
     birthdayNav: $('#birthday-nav'), birthdayBack: $('#birthday-back'), birthdayFeedback: $('#birthday-feedback'),
+    birthdayBuilderForm: $('#birthday-builder-form'), birthdayRecipientSelect: $('#birthday-recipient-select'),
+    birthdayRecipientCustom: $('#birthday-recipient-custom'), birthdayCustomField: $('#birthday-custom-field'),
+    birthdayBaseUrl: $('#birthday-base-url'), birthdayBaseNotice: $('#birthday-base-notice'),
+    birthdayGenerated: $('#birthday-generated'), birthdayGeneratedUrl: $('#birthday-generated-url'),
+    birthdayGeneratedCopy: $('#birthday-generated-copy'), birthdayBuilderStatus: $('#birthday-builder-status'),
     footer: $('.footer'),
     back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
     sceneCount: $('#scene-count'), addScene: $('#add-scene'), deleteScene: $('#delete-scene'),
@@ -1728,19 +1733,47 @@
     elements.library.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function isLocalHttpHostname(hostname) {
+    const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
+    if (host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return true;
+    const octets = host.split('.').map(Number);
+    if (octets.length !== 4 || octets.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return false;
+    return octets[0] === 0 || octets[0] === 10 || octets[0] === 127
+      || (octets[0] === 169 && octets[1] === 254)
+      || (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31)
+      || (octets[0] === 192 && octets[1] === 168);
+  }
+
+  function isPublicBirthdayBaseUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+    try {
+      const url = new URL(rawUrl.trim());
+      return ['http:', 'https:'].includes(url.protocol)
+        && !url.username && !url.password
+        && !url.search && !url.hash
+        && !isLocalHttpHostname(url.hostname)
+        && !/\/birthday\/index\.html\/?$/i.test(url.pathname);
+    } catch {
+      return false;
+    }
+  }
+
   function isValidBirthdayShareUrl(rawUrl) {
     if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
     try {
       const url = new URL(rawUrl, window.location.href);
+      if (url.username || url.password) return false;
       if (window.location.protocol === 'file:') {
-        if (url.protocol !== 'file:' || url.username || url.password) return false;
+        if (url.protocol !== 'file:' || url.hostname) return false;
         const siblingBirthdayUrl = new URL('birthday/index.html', window.location.href);
         if (url.pathname !== siblingBirthdayUrl.pathname) return false;
       } else {
-        if (!['http:', 'https:'].includes(url.protocol) || url.origin !== window.location.origin) return false;
-        if (!/\/birthday\/index\.html$/.test(url.pathname)) return false;
+        if (!['http:', 'https:'].includes(url.protocol) || !/\/birthday\/index\.html$/.test(url.pathname)) return false;
+        if (isLocalHttpHostname(url.hostname)
+          && (!isLocalHttpHostname(new URL(window.location.href).hostname) || url.origin !== window.location.origin)) return false;
       }
-      return url.searchParams.has('to') && url.searchParams.get('view') === '1';
+      return Boolean(url.searchParams.get('to')?.trim()) && url.searchParams.get('view') === '1';
     } catch {
       return false;
     }
@@ -1787,6 +1820,101 @@
     `).join('');
   }
 
+  function isLocalBirthdayOrigin() {
+    return window.location.protocol === 'file:' || isLocalHttpHostname(window.location.hostname);
+  }
+
+  function updateBirthdayBaseNotice() {
+    const hasBaseUrl = Boolean(elements.birthdayBaseUrl.value.trim());
+    const isLocal = isLocalBirthdayOrigin();
+    elements.birthdayBaseNotice.classList.toggle('is-warning', isLocal && !hasBaseUrl);
+    if (isLocal && !hasBaseUrl) {
+      elements.birthdayBaseNotice.textContent =
+        'Bạn đang mở trang trên máy này; link mặc định chỉ sử dụng được tại đây. Nhập Base URL công khai để chia sẻ.';
+    } else if (hasBaseUrl) {
+      elements.birthdayBaseNotice.textContent =
+        'Link sẽ trỏ đến /birthday/index.html bên dưới địa chỉ triển khai này.';
+    } else {
+      elements.birthdayBaseNotice.textContent =
+        'Để trống để dùng địa chỉ trang đang triển khai; nếu dùng GitHub Pages, nhập cả đường dẫn kho.';
+    }
+  }
+
+  function setBirthdayBuilderStatus(message, isError = false) {
+    elements.birthdayBuilderStatus.textContent = message;
+    elements.birthdayBuilderStatus.classList.toggle('is-error', isError);
+  }
+
+  function getBirthdayShareUrl(name, baseUrl) {
+    let url;
+    if (baseUrl) {
+      if (!isPublicBirthdayBaseUrl(baseUrl)) return null;
+      const base = new URL(baseUrl.trim());
+      const basePath = base.pathname.replace(/\/+$/, '');
+      url = new URL(`${basePath}/birthday/index.html`, base.origin);
+    } else {
+      url = new URL('birthday/index.html', new URL('.', window.location.href));
+    }
+    url.searchParams.set('to', name);
+    url.searchParams.set('view', '1');
+    return url;
+  }
+
+  function createBirthdayShareLink(event) {
+    event.preventDefault();
+    const isCustom = elements.birthdayRecipientSelect.value === 'custom';
+    const name = isCustom
+      ? elements.birthdayRecipientCustom.value.trim()
+      : elements.birthdayRecipientSelect.value;
+    if (!name) {
+      setBirthdayBuilderStatus('Hãy nhập tên hoặc cách xưng hô riêng.', true);
+      elements.birthdayRecipientCustom.focus();
+      return;
+    }
+
+    const baseUrl = elements.birthdayBaseUrl.value.trim();
+    const url = getBirthdayShareUrl(name, baseUrl);
+    if (!url) {
+      setBirthdayBuilderStatus(
+        'Base URL chưa hợp lệ. Hãy nhập địa chỉ HTTP(S) công khai, không kèm thông tin đăng nhập, tham số hoặc trang sinh nhật.',
+        true
+      );
+      elements.birthdayBaseUrl.setAttribute('aria-invalid', 'true');
+      elements.birthdayBaseUrl.focus();
+      return;
+    }
+
+    elements.birthdayBaseUrl.removeAttribute('aria-invalid');
+    elements.birthdayGeneratedUrl.href = url.href;
+    elements.birthdayGeneratedUrl.textContent = url.href;
+    elements.birthdayGenerated.hidden = false;
+
+    try {
+      let entries = [];
+      try {
+        const stored = JSON.parse(localStorage.getItem(BIRTHDAY_LINKS_KEY) || '[]');
+        if (Array.isArray(stored)) entries = stored;
+      } catch {
+        entries = [];
+      }
+      entries.unshift({
+        name,
+        description: `Lời chúc sinh nhật dành cho ${name}`,
+        url: url.href
+      });
+      localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(entries.slice(0, 100)));
+      renderBirthdayLinks();
+      setBirthdayBuilderStatus(isLocalBirthdayOrigin() && !baseUrl
+        ? 'Đã tạo và lưu link cục bộ; liên kết chỉ mở được trên máy này.'
+        : 'Đã tạo và lưu link mới. Trang sinh nhật sẽ mở trong thẻ mới.');
+    } catch (error) {
+      setBirthdayBuilderStatus(
+        `Đã tạo link nhưng không thể lưu: ${error instanceof Error ? error.message : String(error)}`,
+        true
+      );
+    }
+  }
+
   function showBirthdayDirectory() {
     birthdayReturnView = elements.editor.classList.contains('is-hidden') ? 'library' : 'editor';
     renderBirthdayLinks();
@@ -1819,7 +1947,7 @@
     }
   }
 
-  async function copyBirthdayLink(url, button) {
+  async function copyBirthdayLink(url, button, status = elements.birthdayFeedback) {
     let copied = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -1840,8 +1968,8 @@
         }
       }
     } catch (error) {
-      elements.birthdayFeedback.classList.add('is-error');
-      elements.birthdayFeedback.textContent =
+      status.classList.add('is-error');
+      status.textContent =
         `Không thể sao chép liên kết: ${error instanceof Error ? error.message : String(error)}`;
       return;
     }
@@ -1849,12 +1977,12 @@
     if (copied) {
       const original = button.textContent;
       button.textContent = 'Đã sao chép';
-      elements.birthdayFeedback.classList.remove('is-error');
-      elements.birthdayFeedback.textContent = 'Đã sao chép liên kết vào bộ nhớ tạm.';
+      status.classList.remove('is-error');
+      status.textContent = 'Đã sao chép liên kết vào bộ nhớ tạm.';
       window.setTimeout(() => { button.textContent = original; }, 1800);
     } else {
-      elements.birthdayFeedback.textContent = 'Không thể sao chép liên kết. Hãy sao chép địa chỉ trong thẻ thủ công.';
-      elements.birthdayFeedback.classList.add('is-error');
+      status.textContent = 'Không thể sao chép liên kết. Hãy sao chép địa chỉ trong thẻ thủ công.';
+      status.classList.add('is-error');
     }
   }
 
@@ -6811,6 +6939,24 @@
   elements.back.addEventListener('click', goBack);
   elements.birthdayNav.addEventListener('click', showBirthdayDirectory);
   elements.birthdayBack.addEventListener('click', hideBirthdayDirectory);
+  elements.birthdayRecipientSelect.addEventListener('change', () => {
+    const isCustom = elements.birthdayRecipientSelect.value === 'custom';
+    elements.birthdayCustomField.hidden = !isCustom;
+    if (isCustom) elements.birthdayRecipientCustom.focus();
+  });
+  elements.birthdayBaseUrl.addEventListener('input', () => {
+    elements.birthdayBaseUrl.removeAttribute('aria-invalid');
+    updateBirthdayBaseNotice();
+  });
+  elements.birthdayBuilderForm.addEventListener('submit', createBirthdayShareLink);
+  elements.birthdayGeneratedCopy.addEventListener('click', () => {
+    copyBirthdayLink(
+      elements.birthdayGeneratedUrl.href,
+      elements.birthdayGeneratedCopy,
+      elements.birthdayBuilderStatus
+    );
+  });
+  updateBirthdayBaseNotice();
   elements.birthdayGrid.addEventListener('click', (event) => {
     const button = event.target.closest('[data-birthday-url]');
     if (button) copyBirthdayLink(button.dataset.birthdayUrl, button);

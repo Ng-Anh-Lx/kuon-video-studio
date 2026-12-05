@@ -5,12 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17142a">
   <title></title>
-  <script>
-    if (new URLSearchParams(location.search).has('to')
-      || new URLSearchParams(location.search).get('view') === '1') {
-      document.documentElement.classList.add('recipient-view');
-    }
-  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&subset=vietnamese&display=swap" rel="stylesheet">
@@ -34,59 +28,6 @@
     button { font: inherit; }
     button, a { -webkit-tap-highlight-color: transparent; }
     :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
-    html.recipient-view .creator-section { display:none !important; }
-    .creator-section {
-      position: fixed; z-index: 14; right: 12px; bottom: 12px;
-      color: #704d62; font-family: var(--sans);
-    }
-    .creator-launcher {
-      min-height:40px; border:1px solid rgba(168,92,120,.28); border-radius:4px;
-      background:rgba(255,252,247,.94); color:var(--ink);
-      box-shadow:0 8px 22px rgba(116,78,112,.12); padding:9px 12px;
-      cursor:pointer; font:700 11px/1.2 var(--sans); letter-spacing:.04em;
-    }
-    .creator-launcher:hover { background:#fffaf2; border-color:var(--wine); }
-    .creator-dialog {
-      width:min(420px, calc(100vw - 24px)); max-height:min(560px, calc(100svh - 24px));
-      margin:auto; padding:0; overflow:hidden; color:#704d62;
-      border:1px solid rgba(168,92,120,.24); border-radius:8px;
-      background:#fffaf2; box-shadow:0 24px 70px rgba(42,31,54,.32); font-family:var(--sans);
-    }
-    .creator-dialog::backdrop { background:rgba(9,11,29,.48); backdrop-filter:blur(3px); }
-    .creator-dialog[open] { display:grid; grid-template-rows:auto minmax(0,1fr); }
-    .creator-dialog-header {
-      display:flex; align-items:center; justify-content:space-between; gap:12px;
-      padding:14px 14px 12px; border-bottom:1px solid rgba(168,92,120,.14);
-    }
-    .creator-dialog-header h2 { margin:0; font-size:15px; line-height:1.2; }
-    .creator-close {
-      width:36px; height:36px; flex:0 0 36px; border:1px solid rgba(168,92,120,.22);
-      border-radius:50%; background:transparent; color:var(--ink); cursor:pointer;
-      font:600 18px/1 var(--sans);
-    }
-    .creator-dialog-content { overflow:auto; padding:12px; }
-    .creator-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; }
-    .creator-body select, .creator-body input {
-      min-width:0; width:100%; min-height:32px; border:1px solid rgba(168,92,120,.24);
-      border-radius:3px; background:rgba(255,255,255,.9); color:var(--ink); padding:5px 7px;
-      font:inherit; font-size:11px;
-    }
-    .creator-body input[hidden] { display:none; }
-    .creator-body button {
-      min-height:38px; border:0; border-radius:4px; background:var(--ink); color:white;
-      padding:8px 12px; cursor:pointer; font:inherit; font-size:12px;
-    }
-    .creator-result { display:none; padding:12px 0 0; }
-    .creator-result.is-visible { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
-    .creator-url {
-      min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-      border:1px solid rgba(168,92,120,.16); background:rgba(255,255,255,.72);
-      padding:7px; font-size:10px;
-    }
-    .creator-copy { min-height:38px; border:1px solid var(--wine); background:transparent; color:var(--ink);
-      border-radius:4px; padding:8px 9px; cursor:pointer; font:inherit; font-size:12px; }
-    .creator-status { grid-column:1/-1; min-height:16px; margin:0; font-size:10px; color:#704d62; }
-    .creator-status.is-error { color:#9b2f45; }
     .scene {
       position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh;
       overflow: hidden; opacity: 0; pointer-events: none;
@@ -233,13 +174,6 @@
     }
 
     @media (max-width: 760px) {
-      .creator-section { right:10px; bottom:10px; }
-      .creator-launcher { min-height:38px; }
-      .creator-dialog { width:calc(100vw - 16px); max-height:calc(100svh - 16px); }
-      .creator-dialog-header { padding:10px 12px; }
-      .creator-dialog-content { padding:10px 12px 12px; }
-      .creator-body { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-      .creator-body button { grid-column:1/-1; }
       .scene-one-shell { height:100vh; }
       .one-top { top:3.5%; left:5%; right:5%; font-size:8px; letter-spacing:.1em; }
       .one-top em { font-size:12px; }
@@ -279,27 +213,6 @@
 </head>
 <body data-scene="one">
   <main>
-    <section id="creator-section" class="creator-section" aria-label="Tạo liên kết sinh nhật">
-      <button id="creator-launcher" class="creator-launcher" type="button" aria-haspopup="dialog" aria-controls="creator-dialog">Tạo link mới</button>
-      <dialog id="creator-dialog" class="creator-dialog" aria-labelledby="creator-title">
-        <header class="creator-dialog-header">
-          <h2 id="creator-title">Tạo link mới</h2>
-          <button id="creator-close" class="creator-close" type="button" aria-label="Đóng">×</button>
-        </header>
-        <div class="creator-dialog-content">
-          <form id="creator-form" class="creator-body">
-            <select id="share-recipient-select" aria-label="Chọn mối quan hệ"></select>
-            <input id="share-recipient-custom" type="text" autocomplete="off" placeholder="Tên riêng" hidden>
-            <button type="submit">Tạo link</button>
-          </form>
-          <div id="creator-result" class="creator-result">
-            <span id="creator-url" class="creator-url"></span>
-            <button id="creator-copy" class="creator-copy" type="button">Sao chép link</button>
-            <p id="creator-status" class="creator-status" role="status" aria-live="polite"></p>
-          </div>
-        </div>
-      </dialog>
-    </section>
     <section id="scene-one" class="scene is-active" aria-labelledby="scene-one-title">
       <div class="scene-one-shell">
         <header class="one-top" aria-label="Mở đầu">
@@ -471,128 +384,6 @@
         recipient = birthdayContent.defaultRecipient;
       }
     }
-
-    const recipientView = document.documentElement.classList.contains('recipient-view');
-    const creatorSection = document.querySelector('#creator-section');
-    const creatorLauncher = document.querySelector('#creator-launcher');
-    const creatorDialog = document.querySelector('#creator-dialog');
-    const creatorClose = document.querySelector('#creator-close');
-    if (recipientView) {
-      creatorSection.hidden = true;
-      if (creatorDialog.open) creatorDialog.close();
-    }
-
-    creatorLauncher.addEventListener('click', () => {
-      if (typeof creatorDialog.showModal === 'function') {
-        creatorDialog.showModal();
-      } else {
-        creatorDialog.setAttribute('open', '');
-      }
-    });
-    creatorClose.addEventListener('click', () => creatorDialog.close());
-    creatorDialog.addEventListener('click', (event) => {
-      if (event.target === creatorDialog) creatorDialog.close();
-    });
-    creatorDialog.addEventListener('close', () => {
-      creatorLauncher.focus();
-    });
-
-    const shareRecipientSelect = document.querySelector('#share-recipient-select');
-    const shareRecipientCustom = document.querySelector('#share-recipient-custom');
-    birthdayContent.recipients.forEach(([value, label]) => {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = label;
-      shareRecipientSelect.appendChild(option);
-    });
-    const shareCustomOption = document.createElement('option');
-    shareCustomOption.value = birthdayContent.customValue;
-    shareCustomOption.textContent = birthdayContent.copy.customChoice;
-    shareRecipientSelect.appendChild(shareCustomOption);
-
-    shareRecipientSelect.addEventListener('change', () => {
-      const isCustom = shareRecipientSelect.value === birthdayContent.customValue;
-      shareRecipientCustom.hidden = !isCustom;
-      if (isCustom) shareRecipientCustom.focus();
-    });
-
-    const creatorForm = document.querySelector('#creator-form');
-    const creatorResult = document.querySelector('#creator-result');
-    const creatorUrl = document.querySelector('#creator-url');
-    const creatorCopy = document.querySelector('#creator-copy');
-    const creatorStatus = document.querySelector('#creator-status');
-    let generatedUrl = '';
-
-    function setCreatorStatus(message, isError = false) {
-      creatorStatus.textContent = message;
-      creatorStatus.classList.toggle('is-error', isError);
-    }
-
-    async function copyGeneratedUrl() {
-      if (!generatedUrl) return;
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(generatedUrl);
-        } else {
-          const input = document.createElement('textarea');
-          input.value = generatedUrl;
-          input.setAttribute('readonly', '');
-          input.style.position = 'fixed';
-          input.style.opacity = '0';
-          document.body.appendChild(input);
-          try {
-            input.select();
-            if (!document.execCommand('copy')) throw new Error('Trình duyệt không hỗ trợ sao chép');
-          } finally {
-            input.remove();
-          }
-        }
-        creatorCopy.textContent = 'Đã sao chép';
-        setCreatorStatus('Đã sao chép liên kết vào bộ nhớ tạm.');
-        window.setTimeout(() => { creatorCopy.textContent = 'Sao chép link'; }, 1800);
-      } catch (error) {
-        setCreatorStatus(`Không thể sao chép liên kết: ${error instanceof Error ? error.message : String(error)}`, true);
-      }
-    }
-
-    creatorForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const isCustom = shareRecipientSelect.value === birthdayContent.customValue;
-      const name = isCustom
-        ? shareRecipientCustom.value.trim()
-        : shareRecipientSelect.value;
-      if (!name) {
-        setCreatorStatus('Hãy nhập tên hoặc cách xưng hô riêng.', true);
-        shareRecipientCustom.focus();
-        return;
-      }
-
-      const url = new URL('index.html', window.location.href);
-      url.search = '';
-      url.searchParams.set('to', name);
-      url.searchParams.set('view', '1');
-      generatedUrl = url.toString();
-      creatorUrl.textContent = generatedUrl;
-      creatorUrl.title = generatedUrl;
-      creatorResult.classList.add('is-visible');
-      setCreatorStatus('Đã tạo link mới.');
-
-      try {
-        const key = 'kuon-video-studio:birthday-links:v1';
-        const stored = JSON.parse(localStorage.getItem(key) || '[]');
-        const entries = Array.isArray(stored) ? stored : [];
-        entries.unshift({
-          name,
-          description: `Lời chúc sinh nhật dành cho ${name}`,
-          url: generatedUrl
-        });
-        localStorage.setItem(key, JSON.stringify(entries.slice(0, 100)));
-      } catch (error) {
-        setCreatorStatus(`Không thể lưu link: ${error instanceof Error ? error.message : String(error)} Link vừa tạo vẫn có thể được sao chép.`, true);
-      }
-    });
-
-    creatorCopy.addEventListener('click', copyGeneratedUrl);
 
     syncRecipientFromLocation();
     setRecipientText();

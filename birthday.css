@@ -112,6 +112,189 @@
   transform: scale(.75) rotate(45deg);
 }
 
+.birthday-builder {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(210px, .7fr) minmax(0, 1.7fr);
+  gap: 20px 34px;
+  margin-top: 26px;
+  padding: 22px 24px 18px;
+  border: 1px solid rgba(198, 168, 255, .18);
+  border-left: 2px solid rgba(255, 118, 111, .7);
+  background:
+    radial-gradient(ellipse at 0 0, rgba(198, 168, 255, .08), transparent 54%),
+    linear-gradient(120deg, rgba(34, 28, 44, .9), rgba(24, 21, 34, .74));
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .13);
+}
+
+.birthday-builder-intro h2 {
+  margin: 10px 0 6px;
+  font: 600 23px var(--display);
+  letter-spacing: -.035em;
+}
+
+.birthday-builder-intro p {
+  max-width: 290px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.birthday-builder-form {
+  display: grid;
+  grid-template-columns: minmax(130px, .7fr) minmax(210px, 1.3fr);
+  align-content: center;
+  align-items: end;
+  gap: 12px 14px;
+}
+
+.birthday-field {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.birthday-field label,
+.birthday-generated-label {
+  color: #d7ccdf;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.birthday-field label span {
+  color: #a89bb4;
+  font-weight: 400;
+}
+
+.birthday-field select,
+.birthday-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid rgba(198, 168, 255, .2);
+  border-radius: 6px;
+  background: rgba(15, 14, 25, .75);
+  color: #f2edf5;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.birthday-field select:focus-visible,
+.birthday-field input:focus-visible,
+.birthday-create:focus-visible,
+.birthday-generated-copy-button:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.birthday-field input::placeholder {
+  color: #8d8398;
+}
+
+.birthday-custom-field[hidden] {
+  display: none;
+}
+
+.birthday-base-field {
+  grid-column: 1 / -1;
+}
+
+.birthday-base-notice {
+  margin: 0;
+  color: #bfb3cb;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.birthday-base-notice.is-warning {
+  color: #ffd1a6;
+}
+
+.birthday-create {
+  min-height: 40px;
+  justify-self: start;
+  border: 1px solid rgba(255, 118, 111, .48);
+  border-radius: 6px;
+  background: linear-gradient(115deg, rgba(255, 118, 111, .94), rgba(224, 145, 169, .92));
+  color: #211622;
+  padding: 9px 15px;
+  font: 700 12px var(--font);
+  cursor: pointer;
+  transition: filter .18s ease, transform .18s ease;
+}
+
+.birthday-create span {
+  margin-left: 5px;
+  font-size: 14px;
+}
+
+.birthday-create:hover,
+.birthday-generated-copy-button:hover {
+  filter: brightness(1.08);
+}
+
+.birthday-create:active,
+.birthday-generated-copy-button:active {
+  transform: translateY(1px);
+}
+
+.birthday-generated {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(255, 255, 255, .09);
+}
+
+.birthday-generated[hidden] {
+  display: none;
+}
+
+.birthday-generated-copy {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.birthday-generated-url {
+  width: fit-content;
+  max-width: 100%;
+  color: #e6d9f4;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-decoration-color: rgba(198, 168, 255, .5);
+  text-underline-offset: 3px;
+}
+
+.birthday-generated-copy-button {
+  min-height: 38px;
+  border: 1px solid rgba(198, 168, 255, .28);
+  border-radius: 6px;
+  background: rgba(198, 168, 255, .08);
+  color: #eee5f6;
+  padding: 8px 12px;
+  font: 700 11px var(--font);
+  cursor: pointer;
+}
+
+.birthday-builder-status {
+  grid-column: 1 / -1;
+  min-height: 16px;
+  margin: -8px 0 0;
+  color: var(--mint);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.birthday-builder-status.is-error {
+  color: #ffaaa5;
+}
+
 .birthday-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 390px));
@@ -366,6 +549,39 @@
 
   .birthday-heading p {
     font-size: 13px;
+  }
+
+  .birthday-builder {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    margin-top: 20px;
+    padding: 18px 16px 14px;
+  }
+
+  .birthday-builder-intro h2 {
+    font-size: 21px;
+  }
+
+  .birthday-builder-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+  }
+
+  .birthday-base-field {
+    grid-column: auto;
+  }
+
+  .birthday-create {
+    width: 100%;
+  }
+
+  .birthday-generated {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .birthday-generated-copy-button {
+    width: 100%;
   }
 
   .birthday-back {
