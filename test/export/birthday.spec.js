@@ -69,6 +69,125 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(sampleMetrics.letterRight).toBeLessThanOrEqual(sampleMetrics.shellRight + 1);
   });
 
+  test('personalizes the default greeting and exposes recipient choices', async ({ page }) => {
+    await page.goto('/birthday/index.html');
+
+    await expect(page.locator('#recipient-select')).toHaveValue('bạn');
+    await expect(page.locator('#recipient-select option')).toHaveCount(11);
+    await expect(page.locator('#recipient-custom')).toBeHidden();
+    await expect(page.locator('#scene-two-title')).toContainText('Tặng bạn');
+    await expect(page.locator('#cosmos-wish')).toContainText('nâng đỡ bạn');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+    await expect(page.locator('.wish-card.feature')).toContainText('tuổi mới của bạn');
+  });
+
+  test('initializes a preset recipient from the sharing URL', async ({ page }) => {
+    await page.goto('/birthday/index.html?to=m%E1%BA%B9');
+
+    await expect(page.locator('#recipient-select')).toHaveValue('mẹ');
+    await expect(page.locator('#scene-one .letter-kicker')).toHaveText('GỬI ĐẾN mẹ');
+    await expect(page.locator('#one-top-note')).toHaveText('Một điều nhỏ dành riêng cho mẹ');
+    await expect(page.locator('#scene-two-title')).toContainText('Tặng mẹ');
+    await expect(page.locator('#galaxy-canvas')).toHaveAttribute('aria-label', /dành tặng mẹ/);
+  });
+
+  test('keeps the recipient picker usable in Scene 2 at desktop and mobile sizes', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/birthday/index.html');
+      await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+      const continueButton = page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ });
+      await expect(continueButton).toBeEnabled({ timeout: 10_000 });
+      await continueButton.click();
+      await expect(page.locator('#scene-two')).toBeVisible();
+
+      const controls = page.getByRole('group', { name: 'Chọn người nhận lời chúc sinh nhật' });
+      await expect(controls).toBeVisible();
+      await expect(page.locator('.recipient-controls')).toHaveCount(1);
+      const placement = await page.evaluate(() => {
+        const controls = document.querySelector('.recipient-controls').getBoundingClientRect();
+        const copy = document.querySelector('.cosmos-copy').getBoundingClientRect();
+        const sceneLabel = document.querySelector('.scene-two-top').getBoundingClientRect();
+        const overlaps = rect => controls.left < rect.right && controls.right > rect.left
+          && controls.top < rect.bottom && controls.bottom > rect.top;
+        return {
+          left: controls.left,
+          right: controls.right,
+          top: controls.top,
+          bottom: controls.bottom,
+          overlapsText: overlaps(copy) || overlaps(sceneLabel),
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight
+        };
+      });
+      expect(placement.left).toBeGreaterThanOrEqual(0);
+      expect(placement.right).toBeLessThanOrEqual(placement.viewportWidth);
+      expect(placement.top).toBeGreaterThanOrEqual(0);
+      expect(placement.bottom).toBeLessThanOrEqual(placement.viewportHeight);
+      expect(placement.overlapsText).toBe(false);
+
+      const recipientSelect = page.getByLabel('Gửi đến');
+      await recipientSelect.selectOption('mẹ');
+      await expect(page.locator('#scene-two-title')).toContainText('Tặng mẹ');
+      await recipientSelect.selectOption('custom');
+      const customRecipient = page.getByLabel('Tên hoặc cách xưng hô riêng');
+      await expect(customRecipient).toBeVisible();
+      await customRecipient.fill('Lan Anh');
+      await expect(page.locator('#scene-two-title')).toContainText('Tặng Lan Anh');
+    }
+  });
+
+  test('updates custom recipient copy, announcements, and the share URL live', async ({ page }) => {
+    await page.goto('/birthday/index.html?to=Lan%20Anh');
+
+    const recipient = page.locator('#recipient-custom');
+    await expect(page.locator('#recipient-select')).toHaveValue('custom');
+    await expect(recipient).toBeVisible();
+    await expect(recipient).toHaveValue('Lan Anh');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+    await expect(page.locator('.wish-card.feature')).toContainText('tuổi mới của Lan Anh');
+
+    await recipient.fill('chị Lan');
+    await expect(page.locator('#one-top-note')).toHaveText('Một điều nhỏ dành riêng cho chị Lan');
+    await expect(page.locator('.wish-card.feature')).toContainText('tuổi mới của chị Lan');
+    await expect(page.locator('#scene-two-title')).toContainText('Tặng chị Lan');
+    await expect(page.locator('#cosmos-wish')).toContainText('nâng đỡ chị Lan');
+    await expect(page.locator('#galaxy-canvas')).toHaveAttribute('aria-label', /dành tặng chị Lan/);
+    await expect(page.locator('#scene-status')).toContainText('dành tặng chị Lan');
+    expect(await page.evaluate(() => new URLSearchParams(location.search).get('to'))).toBe('chị Lan');
+
+    await page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ }).click();
+    await expect(page.getByRole('heading', { name: /Tặng chị Lan cả dải ngân hà/ })).toBeVisible();
+    await page.getByRole('button', { name: /Gửi một điều ước/ }).click();
+    await expect(page.locator('#wish-status')).toContainText('dành cho chị Lan');
+    await page.getByRole('button', { name: /Quay lại thư chúc/ }).click();
+    await expect(page.locator('#scene-one')).toBeVisible();
+    await recipient.fill('Minh');
+    await expect(page.locator('#wish-status')).toContainText('dành cho Minh');
+    await expect(page.locator('#scene-status')).toContainText('dành tặng Minh');
+  });
+
+  test('keeps the cake body shorter and wider inside the tighter orbit', async ({ page }) => {
+    await page.goto('/birthday/index.html');
+
+    const geometry = await page.locator('#galaxy-canvas').evaluate(canvas => ({
+      bodyRatio: Number(canvas.dataset.cakeBodyRatio),
+      orbitRadius: Number(canvas.dataset.orbitRadius),
+      orbitVerticalScale: Number(canvas.dataset.orbitVerticalScale),
+      label: canvas.getAttribute('aria-label')
+    }));
+    expect(geometry.bodyRatio).toBeGreaterThan(1);
+    expect(geometry.bodyRatio).toBeLessThan(1.25);
+    expect(geometry.orbitRadius).toBeLessThan(200);
+    expect(geometry.orbitVerticalScale).toBeGreaterThan(1);
+    const minimumVerticalReach = geometry.orbitRadius * Math.min(1, geometry.orbitVerticalScale) + 15;
+    expect(minimumVerticalReach).toBeGreaterThanOrEqual(94 + 49 + 39);
+    expect(minimumVerticalReach).toBeGreaterThanOrEqual(135 + 40);
+    expect(geometry.label).toContain('dáng thấp rộng');
+  });
+
   test('opens the letter, reveals the heart, and completes both birthday scenes', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/birthday/index.html');

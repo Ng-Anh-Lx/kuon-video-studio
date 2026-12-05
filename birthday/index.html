@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17142a">
-  <title>Chúc mừng sinh nhật</title>
+  <title></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&subset=vietnamese&display=swap" rel="stylesheet">
@@ -55,6 +55,25 @@
     #scene-one::before { left: -16vw; top: -15vw; box-shadow: 0 0 0 28px rgba(255,255,255,.09), 0 0 0 58px rgba(255,255,255,.06); }
     #scene-one::after { right: -12vw; bottom: -20vw; box-shadow: 0 0 0 38px rgba(255,255,255,.08); }
     .scene-one-shell { position: absolute; inset: 0; z-index: 2; width: 100vw; height: 100vh; }
+    .recipient-controls {
+      position:fixed; z-index:13; top:11.5%; left:50%; transform:translateX(-50%);
+      display:flex; align-items:center; gap:8px; padding:7px 10px;
+      border:1px solid rgba(168,92,120,.2); background:rgba(255,252,247,.76);
+      box-shadow:0 8px 24px rgba(116,78,112,.08); color:#704d62;
+      font-family:var(--sans); font-size:10px; white-space:nowrap;
+    }
+    .recipient-controls label { letter-spacing:.03em; }
+    .recipient-controls select, .recipient-controls input {
+      min-height:30px; border:1px solid rgba(168,92,120,.24); border-radius:3px;
+      background:rgba(255,255,255,.82); color:var(--ink); padding:5px 8px;
+      font:inherit; font-size:11px;
+    }
+    .recipient-controls select { max-width:142px; }
+    .recipient-controls input { width:122px; }
+    .recipient-controls input[hidden] { display:none; }
+    body[data-scene="two"] .recipient-controls {
+      top:13%; right:6%; left:auto; transform:none;
+    }
     .one-top {
       position: absolute; z-index: 10; left: 6%; right: 6%; top: 7%;
       display: flex; justify-content: space-between; align-items: center;
@@ -177,6 +196,13 @@
       .scene-one-shell { height:100vh; }
       .one-top { top:3.5%; left:5%; right:5%; font-size:8px; letter-spacing:.1em; }
       .one-top em { font-size:12px; }
+      .recipient-controls { top:7.5%; width:max-content; max-width:92vw; gap:6px; padding:5px 7px; }
+      .recipient-controls select { max-width:118px; }
+      .recipient-controls input { width:105px; }
+      .recipient-controls label { font-size:9px; }
+      body[data-scene="two"] .recipient-controls {
+        top:auto; right:auto; bottom:3.5%; left:4%; transform:none;
+      }
       .letter-wrap { inset:10% 0 8%; }
       .letter { width:min(88vw,430px); height:min(62svh,480px); }
       .letter-copy { padding:28px 20px; }
@@ -211,50 +237,124 @@
     }
   </style>
 </head>
-<body>
+<body data-scene="one">
   <main>
+    <div class="recipient-controls" role="group" aria-label="">
+      <label id="recipient-label" for="recipient-select"></label>
+      <select id="recipient-select"></select>
+      <label id="recipient-custom-label" class="sr-only" for="recipient-custom"></label>
+      <input id="recipient-custom" type="text" autocomplete="off" hidden>
+    </div>
     <section id="scene-one" class="scene is-active" aria-labelledby="scene-one-title">
       <div class="scene-one-shell">
         <header class="one-top" aria-label="Mở đầu">
-          <span>Thư chúc / 01</span>
-          <em>Một điều nhỏ dành riêng cho bạn</em>
+          <span id="one-top-label"></span>
+          <em id="one-top-note"></em>
         </header>
         <div class="letter-wrap">
           <article class="letter">
             <div class="letter-copy">
-              <span class="letter-kicker">GỬI ĐẾN NGƯỜI ĐẶC BIỆT</span>
-              <h1 id="scene-one-title" tabindex="-1">Chúc Mừng Sinh Nhật<span>Happy Birthday</span></h1>
+              <span class="letter-kicker" id="letter-kicker"></span>
+              <h1 id="scene-one-title" tabindex="-1"></h1>
               <div class="letter-flourish" aria-hidden="true"></div>
-              <button id="open-letter" class="open-letter" type="button" aria-controls="heart-field">
-                Chạm nhẹ để mở thư chúc ♡ MỞ NGAY
-              </button>
+              <button id="open-letter" class="open-letter" type="button" aria-controls="heart-field"></button>
             </div>
           </article>
         </div>
         <div class="heart-stage" aria-hidden="true">
-          <div id="heart-field" class="heart-field" aria-label="Những lời chúc xếp thành trái tim"></div>
+          <div id="heart-field" class="heart-field" aria-label=""></div>
         </div>
-        <button id="continue-one" class="continue-one" type="button" disabled>Tiếp tục đến dải ngân hà →</button>
+        <button id="continue-one" class="continue-one" type="button" disabled></button>
       </div>
     </section>
 
     <section id="scene-two" class="scene" aria-labelledby="scene-two-title" hidden>
-      <canvas id="galaxy-canvas" aria-label="Bánh sinh nhật hình trụ cao, trang trí ngân hà, vòng quỹ đạo phát sáng và bốn ngọn nến"></canvas>
+      <canvas id="galaxy-canvas" aria-label=""></canvas>
       <div class="cosmos-shell">
         <div class="cosmos-copy">
-          <span class="cosmos-kicker">Dành tặng riêng cho bạn • 02</span>
-          <h2 id="scene-two-title" tabindex="-1">Tặng bạn <em>cả dải ngân hà.</em></h2>
-          <p>Chúc bạn luôn được bầu trời nâng đỡ, giữ trong tim một ngọn lửa riêng và tìm thấy điều tươi đẹp ở nơi mình đang đi.</p>
-          <button id="wish-button" class="wish-button" type="button">Gửi một điều ước ✦</button>
+          <span class="cosmos-kicker" id="cosmos-kicker"></span>
+          <h2 id="scene-two-title" tabindex="-1"></h2>
+          <p id="cosmos-wish"></p>
+          <button id="wish-button" class="wish-button" type="button"></button>
           <div id="wish-status" class="wish-status" role="status" aria-live="polite"></div>
-          <button id="back-one" class="back-button" type="button"><span aria-hidden="true">←</span>Quay lại thư chúc</button>
+          <button id="back-one" class="back-button" type="button"></button>
         </div>
-        <span class="scene-two-top">Chòm sao sinh nhật / 2026</span>
+        <span class="scene-two-top" id="scene-two-top"></span>
       </div>
     </section>
   </main>
   <div id="scene-status" role="status" aria-live="polite" class="sr-only"></div>
   <script>
+    // Chỉnh lời chúc, nhãn và lựa chọn người nhận tại đây.
+    const birthdayContent = {
+      defaultRecipient: 'bạn',
+      recipients: [
+        ['bạn', 'Bạn'], ['ông', 'Ông'], ['bà', 'Bà'], ['bố', 'Bố'], ['mẹ', 'Mẹ'],
+        ['em gái', 'Em gái'], ['em trai', 'Em trai'], ['anh trai', 'Anh trai'],
+        ['chị gái', 'Chị gái'], ['người yêu', 'Người yêu']
+      ],
+      customValue: 'custom',
+      copy: {
+        pageTitle: 'Chúc mừng sinh nhật',
+        openingLabel: 'Thư chúc / 01',
+        openingNote: 'Một điều nhỏ dành riêng cho {{recipient}}',
+        openingAria: 'Lời chúc sinh nhật dành cho {{recipient}}',
+        recipientControlsAria: 'Chọn người nhận lời chúc sinh nhật',
+        recipientLabel: 'Gửi đến',
+        recipientCustomLabel: 'Tên hoặc cách xưng hô riêng',
+        recipientCustomPlaceholder: 'Tên riêng',
+        customChoice: 'Tên riêng…',
+        featuredWish: 'Mong tuổi mới của {{recipient}} luôn dịu dàng và rực rỡ',
+        letterKicker: 'GỬI ĐẾN {{recipient}}',
+        birthdayHeading: 'Chúc Mừng Sinh Nhật',
+        birthdaySubheading: 'Happy Birthday',
+        openLetter: 'Chạm nhẹ để mở thư chúc ♡ MỞ NGAY',
+        heartFieldAria: 'Những lời chúc dành cho {{recipient}} xếp thành trái tim',
+        continue: 'Tiếp tục đến dải ngân hà →',
+        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và bốn ngọn nến',
+        cosmosKicker: 'Dành tặng riêng cho {{recipient}} • 02',
+        cosmosTitle: 'Tặng {{recipient}}',
+        cosmosTitleEnding: 'cả dải ngân hà.',
+        cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để trong tim {{recipient}} luôn có một ngọn lửa riêng và tìm thấy điều tươi đẹp trên mỗi chặng đường.',
+        wishButton: 'Gửi một điều ước ✦',
+        backButton: 'Quay lại thư chúc',
+        sceneTop: 'Chòm sao sinh nhật / 2026',
+        canvasGreeting: 'happy birthday',
+        sceneOpening: 'Thư đã mở. Năm mươi sáu lời chúc đang bay vào thành hình trái tim dành tặng {{recipient}}.',
+        sceneReady: 'Trái tim lời chúc đã thành hình. Tấm thiệp sinh nhật dành riêng cho {{recipient}} đã sẵn sàng.',
+        sceneToCosmos: 'Đã chuyển đến cảnh dải ngân hà dành tặng {{recipient}}.',
+        sceneToLetter: 'Đã quay lại thư chúc dành tặng {{recipient}}.',
+        wishReplies: [
+          'Điều ước dành cho {{recipient}} đã được gửi lên những vì sao ✦',
+          'Cầu mong điều mong ước sẽ tự tìm đến, dịu dàng.',
+          'Một vì sao mới vừa bật sáng trong dải ngân hà của {{recipient}}.'
+        ],
+        wishes: [
+          'Bình an', 'Rực rỡ', 'Nhiều niềm vui', 'Luôn mạnh khỏe', 'May mắn',
+          'Yêu thương', 'Mơ ước thành', 'Ngày an lành', 'Tâm hồn vui', 'Tự tin',
+          'Hạnh phúc', 'Nụ cười tươi', 'Bình yên', 'Điều kỳ diệu', 'Thành công',
+          'Vạn điều lành', 'Luôn tỏa sáng', 'Được chở che', 'Tràn hy vọng', 'Đủ đầy',
+          'Thêm trải nghiệm', 'Bạn tốt quanh', 'Ấm áp', 'Ngọt ngào', 'Thật tự do',
+          'Mãi đáng yêu', 'Gặp điều tốt', 'Sống như mơ', 'Tim an nhiên', 'Niềm vui mới',
+          'Tài năng nở', 'Luôn can đảm', 'Vững bước', 'Được lắng nghe', 'Nhiều phép màu',
+          'Mọi điều suôn sẻ', 'Cười thật nhiều', 'Thêm dịu dàng', 'Thêm rạng ngời', 'Đủ kiên trì',
+          'Gặt hái thành công', 'Thật nhiều yêu thương', 'Bầu trời xanh', 'Sớm chạm ước mơ',
+          'Mỗi ngày đẹp', 'Đón tin vui', 'Tâm trí thảnh thơi', 'Niềm tin lớn', 'Yêu đời',
+          'Được trân quý', 'Thêm khám phá', 'Nhiều sức sống', 'Vui bên nhau', 'Tươi như nắng',
+          'Bước chân nhẹ', 'Tuổi mới huy hoàng'
+        ],
+        scatterWishes: [
+          'An yên', 'Tỏa sáng', 'Mãi vui', 'Vẹn tròn', 'Duyên lành', 'Nhiều tiếng cười',
+          'Ước mơ bay xa', 'Luôn được yêu', 'Ngày mới đẹp', 'Lòng nhẹ tênh',
+          'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời',
+          'Niềm vui ghé thăm', 'Nắng ấm quanh năm', 'Mơ là thành', 'Luôn được chở che',
+          'Thêm nhiều yêu thương', 'Rạng ngời tuổi mới', 'Đong đầy hạnh phúc', 'Mọi điều như ý',
+          'Một năm đáng nhớ', 'Tâm hồn thảnh thơi', 'Gặp toàn điều lành', 'Vững vàng tiến bước',
+          'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
+        ]
+      },
+      cake: { halfWidth: 102, top: -94, bottom: 135, orbitRadius: 168, orbitVerticalScale: 1.15, titleOffset: 222 }
+    };
     const sceneOne = document.querySelector('#scene-one');
     const sceneTwo = document.querySelector('#scene-two');
     const openLetter = document.querySelector('#open-letter');
@@ -264,27 +364,120 @@
     const wishButton = document.querySelector('#wish-button');
     const wishStatus = document.querySelector('#wish-status');
     const sceneStatus = document.querySelector('#scene-status');
+    const recipientSelect = document.querySelector('#recipient-select');
+    const recipientCustom = document.querySelector('#recipient-custom');
+    const recipientLabel = document.querySelector('#recipient-label');
+    const letterTitle = document.querySelector('#scene-one-title');
+    const cosmosTitle = document.querySelector('#scene-two-title');
+    const canvas = document.querySelector('#galaxy-canvas');
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduceMotion = motionPreference.matches;
+    let recipient = birthdayContent.defaultRecipient;
+    let currentSceneStatus = '';
+    let currentWishReply = -1;
+
+    function personalize(copy) {
+      return copy.replaceAll('{{recipient}}', recipient);
+    }
+
+    function setRecipientText() {
+      document.title = birthdayContent.copy.pageTitle;
+      document.querySelector('.one-top').setAttribute('aria-label', personalize(birthdayContent.copy.openingAria));
+      document.querySelector('#one-top-label').textContent = birthdayContent.copy.openingLabel;
+      document.querySelector('#one-top-note').textContent = personalize(birthdayContent.copy.openingNote);
+      document.querySelector('.recipient-controls').setAttribute('aria-label', birthdayContent.copy.recipientControlsAria);
+      recipientLabel.textContent = birthdayContent.copy.recipientLabel;
+      document.querySelector('#recipient-custom-label').textContent = birthdayContent.copy.recipientCustomLabel;
+      recipientCustom.placeholder = birthdayContent.copy.recipientCustomPlaceholder;
+      document.querySelector('#letter-kicker').textContent = personalize(birthdayContent.copy.letterKicker);
+      const subtitle = document.createElement('span');
+      subtitle.textContent = birthdayContent.copy.birthdaySubheading;
+      letterTitle.replaceChildren(document.createTextNode(birthdayContent.copy.birthdayHeading), subtitle);
+      document.querySelector('#open-letter').textContent = birthdayContent.copy.openLetter;
+      heartField.setAttribute('aria-label', personalize(birthdayContent.copy.heartFieldAria));
+      continueOne.textContent = birthdayContent.copy.continue;
+      canvas.setAttribute('aria-label', personalize(birthdayContent.copy.canvasAria));
+      const titleEnding = document.createElement('em');
+      titleEnding.textContent = birthdayContent.copy.cosmosTitleEnding;
+      cosmosTitle.replaceChildren(document.createTextNode(personalize(birthdayContent.copy.cosmosTitle) + ' '), titleEnding);
+      document.querySelector('#cosmos-kicker').textContent = personalize(birthdayContent.copy.cosmosKicker);
+      document.querySelector('#cosmos-wish').textContent = personalize(birthdayContent.copy.cosmosWish);
+      wishButton.textContent = birthdayContent.copy.wishButton;
+      backOne.replaceChildren(document.createElement('span'), document.createTextNode(birthdayContent.copy.backButton));
+      backOne.firstElementChild.setAttribute('aria-hidden', 'true');
+      backOne.firstElementChild.textContent = '←';
+      document.querySelector('#scene-two-top').textContent = birthdayContent.copy.sceneTop;
+      if (currentSceneStatus) sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
+      if (currentWishReply >= 0) wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
+      canvas.dataset.cakeBodyRatio = String((birthdayContent.cake.bottom + 9 - birthdayContent.cake.top) / (birthdayContent.cake.halfWidth * 2));
+      canvas.dataset.orbitRadius = String(birthdayContent.cake.orbitRadius);
+      canvas.dataset.orbitVerticalScale = String(birthdayContent.cake.orbitVerticalScale);
+      const feature = heartField.querySelector('.feature');
+      if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
+    }
+
+    birthdayContent.recipients.forEach(([value, label]) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = label;
+      recipientSelect.appendChild(option);
+    });
+    const customOption = document.createElement('option');
+    customOption.value = birthdayContent.customValue;
+    customOption.textContent = birthdayContent.copy.customChoice;
+    recipientSelect.appendChild(customOption);
+
+    function syncRecipientFromLocation() {
+      const requested = new URLSearchParams(window.location.search).get('to');
+      const preset = birthdayContent.recipients.find(([value]) => requested && value.toLocaleLowerCase('vi') === requested.trim().toLocaleLowerCase('vi'));
+      if (preset) {
+        recipient = preset[0];
+        recipientSelect.value = preset[0];
+        recipientCustom.hidden = true;
+        recipientCustom.value = '';
+      } else if (requested && requested.trim()) {
+        recipient = requested.trim();
+        recipientSelect.value = birthdayContent.customValue;
+        recipientCustom.value = recipient;
+        recipientCustom.hidden = false;
+      } else {
+        recipient = birthdayContent.defaultRecipient;
+        recipientSelect.value = recipient;
+        recipientCustom.hidden = true;
+        recipientCustom.value = '';
+      }
+    }
+
+    function updateRecipient(value, updateLocation) {
+      recipient = value.trim() || birthdayContent.defaultRecipient;
+      setRecipientText();
+      if (updateLocation) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('to', recipient);
+        window.history.replaceState({}, '', url);
+      }
+    }
+
+    syncRecipientFromLocation();
+    setRecipientText();
+    recipientSelect.addEventListener('change', () => {
+      const isCustom = recipientSelect.value === birthdayContent.customValue;
+      recipientCustom.hidden = !isCustom;
+      if (isCustom) {
+        recipientCustom.value = '';
+        recipientCustom.focus();
+        updateRecipient('', true);
+      } else {
+        updateRecipient(recipientSelect.value, true);
+      }
+    });
+    recipientCustom.addEventListener('input', () => updateRecipient(recipientCustom.value, true));
 
     const style = document.createElement('style');
     style.textContent = '.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}';
     document.head.appendChild(style);
 
-    const wishes = [
-      'Bình an', 'Rực rỡ', 'Nhiều niềm vui', 'Luôn mạnh khỏe', 'May mắn',
-      'Yêu thương', 'Mơ ước thành', 'Ngày an lành', 'Tâm hồn vui', 'Tự tin',
-      'Hạnh phúc', 'Nụ cười tươi', 'Bình yên', 'Điều kỳ diệu', 'Thành công',
-      'Vạn điều lành', 'Luôn tỏa sáng', 'Được chở che', 'Tràn hy vọng', 'Đủ đầy',
-      'Thêm trải nghiệm', 'Bạn tốt quanh', 'Ấm áp', 'Ngọt ngào', 'Thật tự do',
-      'Mãi đáng yêu', 'Gặp điều tốt', 'Sống như mơ', 'Tim an nhiên', 'Niềm vui mới',
-      'Tài năng nở', 'Luôn can đảm', 'Vững bước', 'Được lắng nghe', 'Nhiều phép màu',
-      'Mọi điều suôn sẻ', 'Cười thật nhiều', 'Thêm dịu dàng', 'Thêm rạng ngời', 'Đủ kiên trì',
-      'Gặt hái thành công', 'Thật nhiều yêu thương', 'Bầu trời xanh', 'Sớm chạm ước mơ',
-      'Mỗi ngày đẹp', 'Đón tin vui', 'Tâm trí thảnh thơi', 'Niềm tin lớn', 'Yêu đời',
-      'Được trân quý', 'Thêm khám phá', 'Nhiều sức sống', 'Vui bên nhau', 'Tươi như nắng',
-      'Bước chân nhẹ', 'Tuổi mới huy hoàng'
-    ];
+    const wishes = birthdayContent.copy.wishes;
     const heartRows = [
       [-.58, [-.62, -.42, .42, .62]],
       [-.40, [-.78, -.58, -.38, -.18, .02, .22, .42, .62, .78]],
@@ -336,15 +529,7 @@
         index++;
       }));
 
-      const scatterWishes = [
-        'An yên', 'Tỏa sáng', 'Mãi vui', 'Vẹn tròn', 'Duyên lành', 'Nhiều tiếng cười',
-        'Ước mơ bay xa', 'Luôn được yêu', 'Ngày mới đẹp', 'Lòng nhẹ tênh',
-        'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời',
-        'Niềm vui ghé thăm', 'Nắng ấm quanh năm', 'Mơ là thành', 'Luôn được chở che',
-        'Thêm nhiều yêu thương', 'Rạng ngời tuổi mới', 'Đong đầy hạnh phúc', 'Mọi điều như ý',
-        'Một năm đáng nhớ', 'Tâm hồn thảnh thơi', 'Gặp toàn điều lành', 'Vững vàng tiến bước',
-        'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
-      ];
+      const scatterWishes = birthdayContent.copy.scatterWishes;
       const scatterPoints = [
         [.05, .09], [.22, .07], [.40, .1], [.58, .07], [.77, .1], [.95, .08],
         [.96, .25], [.92, .43], [.96, .61], [.92, .78], [.95, .92],
@@ -368,7 +553,7 @@
       });
 
       const feature = makeCard(
-        'Mong tuổi mới của bạn luôn dịu dàng và rực rỡ',
+        personalize(birthdayContent.copy.featuredWish),
         'feature',
         0,
         0,
@@ -412,7 +597,8 @@
           heartField.dataset.phase = 'ready';
           continueOne.disabled = false;
           continueOne.classList.add('is-ready');
-          sceneStatus.textContent = 'Trái tim lời chúc đã thành hình. Tấm thiệp sinh nhật dành riêng cho bạn đã sẵn sàng.';
+          currentSceneStatus = 'sceneReady';
+          sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
           continueOne.focus({ preventScroll: true });
         }, reduceMotion ? 0 : 680));
       }, featureStart));
@@ -423,7 +609,8 @@
       sceneOne.classList.add('is-open');
       openLetter.setAttribute('aria-expanded', 'true');
       openLetter.disabled = true;
-      sceneStatus.textContent = 'Thư đã mở. Năm mươi sáu lời chúc đang bay vào thành hình trái tim.';
+      currentSceneStatus = 'sceneOpening';
+      sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
       revealInSequence();
     });
 
@@ -432,6 +619,7 @@
       if (sceneSwitching || target.classList.contains('is-active')) return;
       sceneSwitching = true;
       const outgoing = target === sceneTwo ? sceneOne : sceneTwo;
+      document.body.dataset.scene = target === sceneTwo ? 'two' : 'one';
       target.hidden = false;
       target.classList.add('is-entering');
       target.style.zIndex = '2';
@@ -442,7 +630,8 @@
         target.classList.remove('is-entering');
         outgoing.classList.remove('is-active');
       });
-      sceneStatus.textContent = status;
+      currentSceneStatus = status;
+      sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
       if (target === sceneTwo) {
         resizeGalaxy();
         startGalaxy();
@@ -472,21 +661,16 @@
       transitionTimer = window.setTimeout(finish, reduceMotion ? 30 : 900);
     }
 
-    continueOne.addEventListener('click', () => enterScene(sceneTwo, 'Đã chuyển đến cảnh dải ngân hà.'));
-    backOne.addEventListener('click', () => enterScene(sceneOne, 'Đã quay lại thư chúc.'));
+    continueOne.addEventListener('click', () => enterScene(sceneTwo, 'sceneToCosmos'));
+    backOne.addEventListener('click', () => enterScene(sceneOne, 'sceneToLetter'));
 
     let wishIndex = 0;
-    const wishReplies = [
-      'Điều ước của bạn đã được gửi lên những vì sao ✦',
-      'Cầu mong điều bạn mong ước sẽ tự tìm đến, dịu dàng.',
-      'Một vì sao mới vừa bật sáng trong dải ngân hà của bạn.'
-    ];
     wishButton.addEventListener('click', () => {
-      wishStatus.textContent = wishReplies[wishIndex % wishReplies.length];
+      currentWishReply = wishIndex % birthdayContent.copy.wishReplies.length;
+      wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
       wishIndex++;
     });
 
-    const canvas = document.querySelector('#galaxy-canvas');
     const ctx = canvas.getContext('2d');
     let galaxyFrame = 0;
     let galaxyRunning = false;
@@ -536,11 +720,12 @@
       const angle = (reduceMotion ? -.22 : time * (.00012 + index * .000035)) + index * 1.7;
       const colors = ['rgba(119,204,255,.86)', 'rgba(232,155,255,.82)', 'rgba(255,210,143,.82)'];
       ctx.save();
-      ctx.translate(cx, cy + (index - 1) * 23 * scale);
+      ctx.translate(cx, cy + (index - 1) * 15 * scale);
       ctx.rotate(angle);
-      ctx.scale(1, .48);
+      ctx.scale(1, birthdayContent.cake.orbitVerticalScale);
       ctx.beginPath();
-      ctx.ellipse(0, 0, (200 - index * 24) * scale, (200 - index * 24) * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, (birthdayContent.cake.orbitRadius - index * 20) * scale,
+        (birthdayContent.cake.orbitRadius - index * 20) * scale, 0, 0, Math.PI * 2);
       ctx.strokeStyle = colors[index % colors.length];
       ctx.lineWidth = (foreground ? 3.1 : 2.3) * scale;
       ctx.shadowColor = colors[index % colors.length];
@@ -548,7 +733,7 @@
       ctx.globalAlpha = foreground ? .92 : .72;
       ctx.stroke();
       const beadAngle = angle * 1.8 + index * 2.2;
-      const radius = (200 - index * 24) * scale;
+      const radius = (birthdayContent.cake.orbitRadius - index * 20) * scale;
       ctx.beginPath();
       ctx.arc(Math.cos(beadAngle) * radius, Math.sin(beadAngle) * radius, 4.1 * scale, 0, Math.PI * 2);
       ctx.fillStyle = '#fff5db';
@@ -558,6 +743,7 @@
     }
 
     function drawCake(cx, cy, scale, time) {
+      const { halfWidth, top, bottom } = birthdayContent.cake;
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
@@ -566,21 +752,21 @@
       ctx.shadowColor = 'rgba(119,117,255,.55)';
       ctx.shadowBlur = 42;
       ctx.beginPath();
-      ctx.ellipse(0, 181, 120, 25, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, bottom + 19, halfWidth + 34, 21, 0, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(13,15,49,.92)';
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-86, -132);
-      ctx.lineTo(-86, 148);
-      ctx.bezierCurveTo(-86, 187, 86, 187, 86, 148);
-      ctx.lineTo(86, -132);
+      ctx.moveTo(-halfWidth, top);
+      ctx.lineTo(-halfWidth, bottom - 18);
+      ctx.bezierCurveTo(-halfWidth, bottom + 18, halfWidth, bottom + 18, halfWidth, bottom - 18);
+      ctx.lineTo(halfWidth, top);
       ctx.closePath();
       ctx.shadowColor = 'rgba(138,109,255,.78)';
       ctx.shadowBlur = 34;
-      const body = ctx.createLinearGradient(-95, -30, 102, 52);
+      const body = ctx.createLinearGradient(-halfWidth - 9, -30, halfWidth + 9, 52);
       body.addColorStop(0, '#eab9dd');
       body.addColorStop(.2, '#8774ce');
       body.addColorStop(.48, '#343d8d');
@@ -591,13 +777,13 @@
       ctx.shadowBlur = 0;
       ctx.clip();
 
-      const nebula = ctx.createRadialGradient(-23, -8, 8, 6, 8, 148);
+      const nebula = ctx.createRadialGradient(-23, -8, 8, 6, 8, halfWidth * 1.35);
       nebula.addColorStop(0, 'rgba(248,174,220,.76)');
       nebula.addColorStop(.32, 'rgba(122,104,224,.47)');
       nebula.addColorStop(.68, 'rgba(49,109,203,.3)');
       nebula.addColorStop(1, 'rgba(12,21,69,.04)');
       ctx.fillStyle = nebula;
-      ctx.fillRect(-100, -140, 200, 340);
+      ctx.fillRect(-halfWidth - 8, top - 8, (halfWidth + 8) * 2, bottom - top + 16);
 
       ctx.save();
       ctx.translate(4, 8);
@@ -629,20 +815,20 @@
       ctx.save();
       ctx.shadowColor = 'rgba(245,198,255,.8)';
       ctx.shadowBlur = 24;
-      const icing = ctx.createLinearGradient(-88, -157, 88, -100);
+      const icing = ctx.createLinearGradient(-halfWidth, top - 25, halfWidth, top - 25);
       icing.addColorStop(0, '#c6a9ec');
       icing.addColorStop(.42, '#fff0dc');
       icing.addColorStop(.72, '#d7afff');
       icing.addColorStop(1, '#8e91e4');
       ctx.fillStyle = icing;
       ctx.beginPath();
-      ctx.ellipse(0, -132, 86, 27, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, top, halfWidth, 24, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.beginPath();
-      ctx.ellipse(0, -132, 68, 17, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, top, halfWidth * .8, 15, 0, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255,245,223,.8)';
       ctx.lineWidth = 2;
       ctx.shadowColor = '#ffd8f2';
@@ -650,23 +836,23 @@
       ctx.stroke();
       ctx.restore();
 
-      const candleXs = [-54, -18, 18, 54];
+      const candleXs = [-58, -20, 20, 58];
       candleXs.forEach((x, i) => {
         ctx.save();
         ctx.shadowColor = 'rgba(255,222,167,.52)';
         ctx.shadowBlur = 9;
-        const candle = ctx.createLinearGradient(x - 6, -198, x + 7, -145);
+        const candle = ctx.createLinearGradient(x - 6, top - 50, x + 7, top - 5);
         candle.addColorStop(0, i % 2 ? '#fff1be' : '#c8b7ff');
         candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
         candle.addColorStop(1, '#8974d4');
-        drawRoundedRect(x - 6, -190, 12, 58, 5);
+        drawRoundedRect(x - 6, top - 46, 12, 46, 5);
         ctx.fillStyle = candle;
         ctx.fill();
         ctx.restore();
 
         const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
         ctx.save();
-        ctx.translate(x, -192);
+        ctx.translate(x, top - 49);
         ctx.scale(.9 + (i % 2) * .12, flicker);
         const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 22);
         flame.addColorStop(0, '#fffbe6');
@@ -768,7 +954,7 @@
       ctx.shadowBlur = 26;
       ctx.fillStyle = '#fff1e8';
       ctx.font = `italic ${Math.max(20, 35 * scale)}px "Lora", "Times New Roman", serif`;
-      ctx.fillText('happy birthday', cx, cy - 270 * scale);
+      ctx.fillText(birthdayContent.copy.canvasGreeting, cx, cy - birthdayContent.cake.titleOffset * scale);
       ctx.restore();
 
       if (!reduceMotion && !document.hidden) galaxyFrame = requestAnimationFrame(drawGalaxy);
