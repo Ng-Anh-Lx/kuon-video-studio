@@ -37,7 +37,8 @@
   if (!localTranscriber) throw new Error('Không tải được mô-đun chép lời cục bộ.');
   const $ = (selector) => document.querySelector(selector);
   // Danh sách mẫu đặt tại đây để dễ bổ sung hoặc đổi đường dẫn.
-  const BIRTHDAY_LINKS = [
+  const BIRTHDAY_LINKS_KEY = 'kuon-video-studio:birthday-links:v1';
+  const BUILT_IN_BIRTHDAY_LINKS = [
     {
       name: 'Thư & dải ngân hà',
       description: 'Hai cảnh: mở thư trái tim pastel và gửi lời ước trong vũ trụ galaxy.',
@@ -1727,8 +1728,45 @@
     elements.library.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function isValidBirthdayShareUrl(rawUrl) {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+    try {
+      const url = new URL(rawUrl, window.location.href);
+      if (window.location.protocol === 'file:') {
+        if (url.protocol !== 'file:' || url.username || url.password) return false;
+        const siblingBirthdayUrl = new URL('birthday/index.html', window.location.href);
+        if (url.pathname !== siblingBirthdayUrl.pathname) return false;
+      } else {
+        if (!['http:', 'https:'].includes(url.protocol) || url.origin !== window.location.origin) return false;
+        if (!/\/birthday\/index\.html$/.test(url.pathname)) return false;
+      }
+      return url.searchParams.has('to') && url.searchParams.get('view') === '1';
+    } catch {
+      return false;
+    }
+  }
+
+  function readBirthdayLinks() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(BIRTHDAY_LINKS_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((item) => item && typeof item === 'object')
+        .map((item) => ({
+          name: String(item.name || '').trim().slice(0, 80),
+          description: String(item.description || '').trim().slice(0, 200),
+          url: String(item.url || '').trim()
+        }))
+        .filter((item) => item.name && item.description && isValidBirthdayShareUrl(item.url))
+        .slice(0, 100);
+    } catch {
+      return [];
+    }
+  }
+
   function renderBirthdayLinks() {
-    elements.birthdayGrid.innerHTML = BIRTHDAY_LINKS.map((item, index) => `
+    const links = [...BUILT_IN_BIRTHDAY_LINKS, ...readBirthdayLinks()];
+    elements.birthdayGrid.innerHTML = links.map((item, index) => `
       <article class="birthday-card">
         <span class="birthday-card-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
         <div class="birthday-card-art" aria-hidden="true">
@@ -1751,6 +1789,7 @@
 
   function showBirthdayDirectory() {
     birthdayReturnView = elements.editor.classList.contains('is-hidden') ? 'library' : 'editor';
+    renderBirthdayLinks();
     document.querySelectorAll('main > .page-section').forEach((section) => section.classList.add('is-hidden'));
     elements.birthdayDirectory.classList.remove('is-hidden');
     elements.birthdayNav.setAttribute('aria-expanded', 'true');
@@ -6775,6 +6814,9 @@
   elements.birthdayGrid.addEventListener('click', (event) => {
     const button = event.target.closest('[data-birthday-url]');
     if (button) copyBirthdayLink(button.dataset.birthdayUrl, button);
+  });
+  window.addEventListener('storage', (event) => {
+    if (event.key === BIRTHDAY_LINKS_KEY) renderBirthdayLinks();
   });
   elements.addScene.addEventListener('click', addScene);
   elements.deleteScene.addEventListener('click', deleteScene);
