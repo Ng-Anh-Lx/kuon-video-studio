@@ -28,24 +28,101 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(cardMetrics.scrollWidth).toBeLessThanOrEqual(Math.ceil(cardMetrics.width));
 
     await page.goto('/birthday/index.html');
-    await expect(page.getByRole('heading', { name: /Một ngày rực rỡ/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Chúc Mừng Sinh Nhật/ })).toBeVisible();
     const sampleMetrics = await page.evaluate(() => {
-      const cake = document.querySelector('.cake').getBoundingClientRect();
-      const copy = document.querySelector('.copy').getBoundingClientRect();
-      const pageRect = document.querySelector('.page').getBoundingClientRect();
+      const letter = document.querySelector('.letter').getBoundingClientRect();
+      const shell = document.querySelector('.scene-one-shell').getBoundingClientRect();
       return {
-        cakeLeft: cake.left,
-        cakeRight: cake.right,
-        copyLeft: copy.left,
-        copyRight: copy.right,
-        pageLeft: pageRect.left,
-        pageRight: pageRect.right
+        letterLeft: letter.left,
+        letterRight: letter.right,
+        shellLeft: shell.left,
+        shellRight: shell.right
       };
     });
-    expect(sampleMetrics.cakeLeft).toBeGreaterThanOrEqual(sampleMetrics.pageLeft);
-    expect(sampleMetrics.cakeRight).toBeLessThanOrEqual(sampleMetrics.pageRight);
-    expect(sampleMetrics.copyLeft).toBeGreaterThanOrEqual(sampleMetrics.pageLeft);
-    expect(sampleMetrics.copyRight).toBeLessThanOrEqual(sampleMetrics.pageRight);
+    expect(sampleMetrics.letterLeft).toBeGreaterThanOrEqual(sampleMetrics.shellLeft - 1);
+    expect(sampleMetrics.letterRight).toBeLessThanOrEqual(sampleMetrics.shellRight + 1);
+  });
+
+  test('opens the letter, reveals the heart, and completes both birthday scenes', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/birthday/index.html');
+
+    await expect(page.getByText('Chúc Mừng Sinh Nhật', { exact: false })).toBeVisible();
+    await expect(page.getByText('Happy Birthday', { exact: true })).toBeVisible();
+    const continueButton = page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ });
+    await expect(continueButton).toBeDisabled();
+    const open = page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ });
+    await open.focus();
+    await open.press('Enter');
+
+    await expect(page.locator('#scene-one')).toHaveClass(/is-open/);
+    await expect(continueButton).toBeEnabled();
+    await expect(page.locator('.wish-card')).toHaveCount(18);
+    await expect(page.locator('.wish-card.feature')).toBeVisible();
+    await expect(page.locator('#scene-status')).toContainText('Thư đã mở');
+
+    await page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ }).click();
+    await expect(page.locator('#scene-two')).toBeVisible();
+    await expect(page.locator('#scene-one')).toBeHidden();
+    await expect(page.locator('#scene-one')).toHaveCSS('display', 'none');
+    const hiddenWishCards = await page.locator('#scene-one .wish-card').evaluateAll(elements =>
+      elements.every(element => element.getClientRects().length === 0)
+    );
+    expect(hiddenWishCards).toBe(true);
+    await expect(continueButton).toBeHidden();
+    await expect(page.getByRole('heading', { name: /Tặng bạn cả dải ngân hà/ })).toBeVisible();
+    await expect(page.locator('#galaxy-canvas')).toBeVisible();
+
+    const canvasReady = await page.evaluate(() => {
+      const canvas = document.querySelector('#galaxy-canvas');
+      return canvas.width > 0 && canvas.height > 0;
+    });
+    expect(canvasReady).toBe(true);
+    if (!await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      const firstFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
+      await page.waitForTimeout(450);
+      const laterFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
+      expect(laterFrame).not.toBe(firstFrame);
+    }
+
+    await page.getByRole('button', { name: /Gửi một điều ước/ }).click();
+    await expect(page.locator('#wish-status')).toContainText(/sao|mong|vì sao/i);
+
+    await page.getByRole('button', { name: /Quay lại thư chúc/ }).click();
+    await expect(page.locator('#scene-one')).toBeVisible();
+    await expect(page.locator('#scene-two')).toBeHidden();
+    await expect(page.locator('#scene-two')).toHaveCSS('display', 'none');
+  });
+
+  test('keeps every opened wish card inside a 375px viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/birthday/index.html');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+
+    await expect(page.locator('.wish-card.scatter').last()).toHaveCSS('opacity', '0.9');
+    const cards = await page.locator('.wish-card').evaluateAll(elements => elements.map(element => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    }));
+    expect(cards).toHaveLength(18);
+    for (const card of cards) {
+      expect(card.left).toBeGreaterThanOrEqual(0);
+      expect(card.right).toBeLessThanOrEqual(375);
+      expect(card.top).toBeGreaterThanOrEqual(0);
+      expect(card.bottom).toBeLessThanOrEqual(812);
+    }
+
+    await page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ }).click();
+    await expect(page.locator('#scene-one')).toBeHidden();
+    await expect(page.locator('#scene-one')).toHaveCSS('display', 'none');
+    const hiddenWishCards = await page.locator('#scene-one .wish-card').evaluateAll(elements =>
+      elements.every(element => element.getClientRects().length === 0)
+    );
+    expect(hiddenWishCards).toBe(true);
+    await expect(page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ })).toBeHidden();
+    await expect(page.locator('#scene-two')).toBeVisible();
+    await expect(page.locator('#wish-button')).toBeVisible();
+    await expect(page.locator('#back-one')).toBeVisible();
   });
 
   test('navigates, renders links, copies, and opens the local sample', async ({ page, context }) => {
@@ -78,7 +155,7 @@ test.describe('Web Sinh Nhật directory', () => {
     const popup = await popupPromise;
     await popup.waitForLoadState('domcontentloaded');
     await expect(popup).toHaveURL(/birthday\/index\.html$/);
-    await expect(popup.getByRole('heading', { name: /Một ngày rực rỡ/ })).toBeVisible();
+    await expect(popup.getByRole('heading', { name: /Chúc Mừng Sinh Nhật/ })).toBeVisible();
 
     await page.getByRole('button', { name: /Về thư viện/ }).click();
     await expect(page.locator('#birthday-directory')).toBeHidden();

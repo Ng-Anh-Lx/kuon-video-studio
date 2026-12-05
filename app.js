@@ -39,8 +39,8 @@
   // Danh sách mẫu đặt tại đây để dễ bổ sung hoặc đổi đường dẫn.
   const BIRTHDAY_LINKS = [
     {
-      name: 'Chúc mừng nhẹ nhàng',
-      description: 'Một trang sinh nhật ấm áp, đèn lung linh và lời chúc hiện dần.',
+      name: 'Thư & dải ngân hà',
+      description: 'Hai cảnh: mở thư trái tim pastel và gửi lời ước trong vũ trụ galaxy.',
       url: './birthday/index.html'
     }
   ];
