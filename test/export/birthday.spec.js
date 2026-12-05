@@ -1,6 +1,32 @@
 const { test, expect } = require('@playwright/test');
 
 test.describe('Web Sinh Nhật directory', () => {
+  test('uses UTF-8 Vietnamese fonts and full-screen scene bounds', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/birthday/index.html');
+
+    const setup = await page.evaluate(() => ({
+      charset: document.characterSet,
+      fontHref: document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com"]')?.href,
+      sans: getComputedStyle(document.querySelector('.one-top')).fontFamily,
+      serif: getComputedStyle(document.querySelector('.letter h1')).fontFamily,
+      scene: (() => {
+        const { width, height } = document.querySelector('#scene-one').getBoundingClientRect();
+        return { width, height };
+      })(),
+      pageWidth: document.documentElement.scrollWidth,
+      pageHeight: document.documentElement.scrollHeight
+    }));
+
+    expect(setup.charset).toBe('UTF-8');
+    expect(setup.fontHref).toContain('subset=vietnamese');
+    expect(setup.sans).toContain('Be Vietnam Pro');
+    expect(setup.serif).toContain('Lora');
+    expect(setup.scene).toEqual({ width: 1280, height: 800 });
+    expect(setup.pageWidth).toBeLessThanOrEqual(1280);
+    expect(setup.pageHeight).toBeLessThanOrEqual(800);
+  });
+
   test('keeps the birthday UI comfortably spaced at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto('/');
@@ -57,15 +83,15 @@ test.describe('Web Sinh Nhật directory', () => {
 
     await expect(page.locator('#scene-one')).toHaveClass(/is-open/);
     await expect(page.locator('.heart-card')).toHaveCount(56);
-    await expect(page.locator('.scatter')).toHaveCount(14);
-    await expect(page.locator('.wish-card')).toHaveCount(71);
+    await expect(page.locator('.scatter')).toHaveCount(28);
+    await expect(page.locator('.wish-card')).toHaveCount(85);
     await expect(continueButton).toBeDisabled();
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'heart');
     await expect(page.locator('.scatter.is-visible')).toHaveCount(0);
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'scatter', { timeout: 10_000 });
     await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
-    await expect(page.locator('.scatter.is-visible')).toHaveCount(14);
+    await expect(page.locator('.scatter.is-visible')).toHaveCount(28);
     await expect(page.locator('.wish-card.feature')).toBeVisible();
     await expect(continueButton).toBeEnabled();
     await expect(page.locator('#scene-status')).toContainText('đã sẵn sàng');
@@ -98,22 +124,36 @@ test.describe('Web Sinh Nhật directory', () => {
     const canvasReady = await page.evaluate(() => {
       const canvas = document.querySelector('#galaxy-canvas');
       const rect = canvas.getBoundingClientRect();
+      const scene = document.querySelector('#scene-two').getBoundingClientRect();
       const pixels = canvas.getContext('2d').getImageData(
-        Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1
+        Math.floor(canvas.width * .72), Math.floor(canvas.height * .61), 1, 1
       ).data;
       return {
         width: canvas.width,
         height: canvas.height,
         cssWidth: rect.width,
         cssHeight: rect.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        sceneLeft: scene.left,
+        sceneTop: scene.top,
+        sceneWidth: scene.width,
+        sceneHeight: scene.height,
+        copyRight: document.querySelector('.cosmos-copy').getBoundingClientRect().right,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
         pixelAlpha: pixels[3],
         label: canvas.getAttribute('aria-label')
       };
     });
-    expect(canvasReady.width).toBeGreaterThan(0);
-    expect(canvasReady.height).toBeGreaterThan(0);
-    expect(canvasReady.width / canvasReady.cssWidth).toBeGreaterThanOrEqual(.98);
-    expect(canvasReady.height / canvasReady.cssHeight).toBeGreaterThanOrEqual(.98);
+    expect(canvasReady.cssWidth).toBe(canvasReady.viewportWidth);
+    expect(canvasReady.cssHeight).toBe(canvasReady.viewportHeight);
+    expect(canvasReady.sceneLeft).toBe(0);
+    expect(canvasReady.sceneTop).toBe(0);
+    expect(canvasReady.sceneWidth).toBe(canvasReady.viewportWidth);
+    expect(canvasReady.sceneHeight).toBe(canvasReady.viewportHeight);
+    expect(canvasReady.copyRight).toBeLessThan(canvasReady.viewportWidth * .5);
+    expect(canvasReady.width).toBe(Math.round(canvasReady.viewportWidth * canvasReady.dpr));
+    expect(canvasReady.height).toBe(Math.round(canvasReady.viewportHeight * canvasReady.dpr));
     expect(canvasReady.pixelAlpha).toBeGreaterThan(0);
     expect(canvasReady.label).toContain('vòng quỹ đạo');
     expect(canvasReady.label).toContain('bốn ngọn nến');
@@ -150,11 +190,35 @@ test.describe('Web Sinh Nhật directory', () => {
 
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
     await expect(page.locator('.wish-card.scatter').last()).toHaveCSS('opacity', '0.96');
-    const cards = await page.locator('.wish-card').evaluateAll(elements => elements.map(element => {
-      const { left, right, top, bottom } = element.getBoundingClientRect();
-      return { left, right, top, bottom };
-    }));
-    expect(cards).toHaveLength(71);
+    const measurements = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.wish-card')].map(element => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      });
+      const scatter = [...document.querySelectorAll('.wish-card.scatter')].map(element => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        return { left, right, top, bottom };
+      });
+      const scene = document.querySelector('#scene-one').getBoundingClientRect();
+      return {
+        cards,
+        scatter,
+        scene: { left: scene.left, top: scene.top, width: scene.width, height: scene.height },
+        pageWidth: document.documentElement.scrollWidth,
+        pageHeight: document.documentElement.scrollHeight,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight
+      };
+    });
+    const { cards } = measurements;
+    expect(cards).toHaveLength(85);
+    expect(measurements.scene).toEqual({ left: 0, top: 0, width: 375, height: 812 });
+    expect(measurements.pageWidth).toBeLessThanOrEqual(measurements.viewportWidth);
+    expect(measurements.pageHeight).toBeLessThanOrEqual(measurements.viewportHeight);
+    expect(Math.min(...measurements.scatter.map(card => card.left))).toBeLessThan(375 * .12);
+    expect(Math.max(...measurements.scatter.map(card => card.right))).toBeGreaterThan(375 * .88);
+    expect(Math.min(...measurements.scatter.map(card => card.top))).toBeLessThan(812 * .14);
+    expect(Math.max(...measurements.scatter.map(card => card.bottom))).toBeGreaterThan(812 * .86);
     for (const card of cards) {
       expect(card.left).toBeGreaterThanOrEqual(0);
       expect(card.right).toBeLessThanOrEqual(375);
@@ -173,6 +237,35 @@ test.describe('Web Sinh Nhật directory', () => {
     await expect(page.locator('#scene-two')).toBeVisible();
     await expect(page.locator('#wish-button')).toBeVisible();
     await expect(page.locator('#back-one')).toBeVisible();
+    const canvasBounds = await page.locator('#galaxy-canvas').evaluate(canvas => {
+      const rect = canvas.getBoundingClientRect();
+      const scene = document.querySelector('#scene-two').getBoundingClientRect();
+      return {
+        width: rect.width,
+        height: rect.height,
+        sceneLeft: scene.left,
+        sceneTop: scene.top,
+        sceneWidth: scene.width,
+        sceneHeight: scene.height,
+        viewportWidth: window.innerWidth,
+        viewportHeight: window.innerHeight,
+        backingWidth: canvas.width,
+        backingHeight: canvas.height,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        pageWidth: document.documentElement.scrollWidth,
+        pageHeight: document.documentElement.scrollHeight
+      };
+    });
+    expect(canvasBounds.width).toBe(canvasBounds.viewportWidth);
+    expect(canvasBounds.height).toBe(canvasBounds.viewportHeight);
+    expect(canvasBounds.sceneLeft).toBe(0);
+    expect(canvasBounds.sceneTop).toBe(0);
+    expect(canvasBounds.sceneWidth).toBe(canvasBounds.viewportWidth);
+    expect(canvasBounds.sceneHeight).toBe(canvasBounds.viewportHeight);
+    expect(canvasBounds.backingWidth).toBe(Math.round(canvasBounds.viewportWidth * canvasBounds.dpr));
+    expect(canvasBounds.backingHeight).toBe(Math.round(canvasBounds.viewportHeight * canvasBounds.dpr));
+    expect(canvasBounds.pageWidth).toBeLessThanOrEqual(canvasBounds.viewportWidth);
+    expect(canvasBounds.pageHeight).toBeLessThanOrEqual(canvasBounds.viewportHeight);
   });
 
   test('shows the complete sequence immediately with reduced motion', async ({ page }) => {
@@ -182,7 +275,7 @@ test.describe('Web Sinh Nhật directory', () => {
 
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready');
     await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
-    await expect(page.locator('.scatter.is-visible')).toHaveCount(14);
+    await expect(page.locator('.scatter.is-visible')).toHaveCount(28);
     await expect(page.locator('.wish-card.feature')).toHaveClass(/is-visible/);
     await expect(page.locator('#continue-one')).toBeEnabled();
 

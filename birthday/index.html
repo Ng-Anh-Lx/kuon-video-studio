@@ -1,10 +1,13 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17142a">
   <title>Chúc mừng sinh nhật</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&subset=vietnamese&display=swap" rel="stylesheet">
   <style>
     :root {
       --ink: #382a43;
@@ -14,18 +17,19 @@
       --gold: #d9b768;
       --cream: #fffaf2;
       --night: #090b1d;
+      --sans: "Be Vietnam Pro", "Segoe UI", sans-serif;
+      --serif: "Lora", "Times New Roman", serif;
     }
     * { box-sizing: border-box; }
-    html, body { width: 100%; min-height: 100%; margin: 0; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body {
-      min-height: 100vh; overflow: hidden; isolation: isolate;
-      background: #090b1d; font-family: Georgia, "Times New Roman", serif; color: var(--ink);
+      isolation: isolate; background: #090b1d; font-family: var(--serif); color: var(--ink);
     }
     button { font: inherit; }
     button, a { -webkit-tap-highlight-color: transparent; }
     :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
     .scene {
-      position: fixed; inset: 0; z-index: 0; width: 100%; min-height: 100vh;
+      position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh;
       overflow: hidden; opacity: 0; pointer-events: none;
       transition: opacity .78s ease, transform .78s cubic-bezier(.2,.8,.2,1);
     }
@@ -45,19 +49,19 @@
       background-size: 21px 21px, 100% 100%, 100% 100%;
     }
     #scene-one::before, #scene-one::after {
-      content: ""; position: absolute; width: 38vw; height: 38vw; max-width: 500px; max-height: 500px;
+      content: ""; position: absolute; width: 38vw; height: 38vw;
       border-radius: 50%; border: 1px solid rgba(168,92,120,.11); pointer-events: none;
     }
     #scene-one::before { left: -16vw; top: -15vw; box-shadow: 0 0 0 28px rgba(255,255,255,.09), 0 0 0 58px rgba(255,255,255,.06); }
     #scene-one::after { right: -12vw; bottom: -20vw; box-shadow: 0 0 0 38px rgba(255,255,255,.08); }
-    .scene-one-shell { position: relative; z-index: 2; width: min(1160px, 92vw); height: min(760px, 92vh); }
+    .scene-one-shell { position: absolute; inset: 0; z-index: 2; width: 100vw; height: 100vh; }
     .one-top {
-      position: absolute; z-index: 10; left: 0; right: 0; top: 8%;
+      position: absolute; z-index: 10; left: 6%; right: 6%; top: 7%;
       display: flex; justify-content: space-between; align-items: center;
-      font-family: "Trebuchet MS", sans-serif; font-size: 11px; letter-spacing: .24em;
+      font-family: var(--sans); font-size: 11px; letter-spacing: .16em;
       text-transform: uppercase; color: rgba(56,42,67,.72);
     }
-    .one-top em { font-family: Georgia, serif; font-size: 15px; letter-spacing: 0; text-transform: none; }
+    .one-top em { font-family: var(--serif); font-size: 15px; letter-spacing: 0; text-transform: none; }
     .letter-wrap { position: absolute; inset: 14% 0 2%; display: grid; place-items: center; transition: opacity .5s; }
     .letter {
       position: relative; width: min(520px, 66vw); height: min(540px, 66vh);
@@ -72,13 +76,13 @@
       content:"♡"; position:absolute; right:32px; bottom:22px; font-size:28px; color:var(--wine); opacity:.6;
     }
     .letter-copy { position: relative; z-index: 2; padding: 42px; }
-    .letter-kicker { display:block; margin-bottom:24px; font-family:"Trebuchet MS",sans-serif; font-size:11px; letter-spacing:.32em; color:#9d6f80; }
+    .letter-kicker { display:block; margin-bottom:24px; font-family:var(--sans); font-size:11px; letter-spacing:.2em; color:#9d6f80; }
     .letter h1 { margin: 0; font-size: clamp(48px, 8.2vw, 104px); line-height: .82; letter-spacing:-.065em; font-weight: 400; }
     .letter h1 span { display:block; margin-top:26px; color:var(--wine); font-size:.38em; line-height:1; font-style:italic; letter-spacing:.02em; }
     .letter-flourish { width:42px; height:1px; margin:30px auto 24px; background:var(--gold); box-shadow:21px 0 0 -1px var(--gold); transform:translateX(-10px); }
     .open-letter {
       position:relative; z-index:3; border:0; background:transparent; color:var(--ink);
-      padding:12px 4px 10px; cursor:pointer; font-family:"Trebuchet MS",sans-serif;
+      padding:12px 4px 10px; cursor:pointer; font-family:var(--sans);
       font-size:12px; letter-spacing:.08em; border-bottom:1px solid var(--wine);
     }
     .open-letter:hover { color:var(--wine); }
@@ -89,15 +93,14 @@
     #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); pointer-events:none; }
     #scene-one.is-open .heart-stage { opacity:1; pointer-events:auto; }
     .heart-field {
-      position:relative; width:min(620px,72vw); height:min(560px,72vh);
-      transform:translateY(-1.5%);
+      position:relative; width:100vw; height:100vh;
     }
     .wish-card {
       position:absolute; width:58px; min-height:40px; left:50%; top:50%;
       display:flex; align-items:center; justify-content:center; text-align:center;
       padding:5px; border:1px solid rgba(168,92,120,.22); background:var(--paper, rgba(255,252,247,.96));
       box-shadow:0 12px 24px rgba(118,78,108,.12); color:#704d62;
-      font-family:"Trebuchet MS",sans-serif; font-size:9px; line-height:1.25;
+      font-family:var(--sans); font-size:9px; line-height:1.25;
       opacity:0; transform:translate(-50%,-50%) scale(.28) rotate(var(--r));
       transition:opacity .48s ease, transform .68s cubic-bezier(.18,.86,.24,1.16);
       will-change:transform,opacity;
@@ -110,7 +113,7 @@
       width:178px; min-height:116px; z-index:3; padding:18px;
       background:linear-gradient(145deg,#b96c88,#8f5d83); color:white;
       border:1px solid rgba(255,255,255,.5); box-shadow:0 18px 38px rgba(126,76,111,.28);
-      font-family:Georgia,serif; font-size:16px; line-height:1.4;
+      font-family:var(--serif); font-size:16px; line-height:1.4;
     }
     .wish-card.scatter {
       width:52px; min-height:38px; background:#fff8df;
@@ -121,7 +124,7 @@
     .continue-one {
       position:absolute; z-index:12; left:50%; bottom:2%; transform:translate(-50%,12px);
       border:0; border-radius:999px; padding:13px 20px; cursor:pointer;
-      background:var(--ink); color:white; font-family:"Trebuchet MS",sans-serif;
+      background:var(--ink); color:white; font-family:var(--sans);
       font-size:12px; letter-spacing:.05em; opacity:0; pointer-events:none;
       box-shadow:0 12px 30px rgba(56,42,67,.18);
     }
@@ -141,11 +144,11 @@
       background:linear-gradient(115deg, transparent 0 62%, rgba(184,160,207,.06) 62.2%, transparent 63%);
     }
     .cosmos-shell {
-      position:relative; z-index:2; width:min(1180px,92vw); height:100vh; margin:auto;
-      display:grid; grid-template-columns:minmax(300px,.78fr) minmax(420px,1.22fr); align-items:center;
+      position:absolute; inset:0; z-index:2; width:100vw; height:100vh; padding:8vh 9vw;
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:5vw; align-items:center;
     }
     .cosmos-copy { position:relative; z-index:4; max-width:460px; }
-    .cosmos-kicker { font-family:"Trebuchet MS",sans-serif; font-size:10px; letter-spacing:.28em; text-transform:uppercase; color:#bd9fc9; }
+    .cosmos-kicker { font-family:var(--sans); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:#bd9fc9; }
     .cosmos-copy h2 {
       margin:18px 0 22px; max-width:420px; font-size:clamp(50px,6.2vw,78px); line-height:.92;
       letter-spacing:-.055em; font-weight:400;
@@ -155,55 +158,51 @@
     .wish-button {
       margin-top:22px; border:1px solid rgba(238,201,215,.38); border-radius:999px;
       background:rgba(255,255,255,.04); color:#fff5fb; padding:13px 18px; cursor:pointer;
-      font-family:"Trebuchet MS",sans-serif; font-size:12px; transition:.25s;
+      font-family:var(--sans); font-size:12px; transition:.25s;
     }
     .wish-button:hover { background:rgba(232,172,197,.12); border-color:#dfaec0; transform:translateY(-2px); }
     .wish-status { min-height:24px; margin-top:14px; color:#e6c7d5; font-size:13px; font-style:italic; }
     .back-button {
       display:block; position:relative; margin-top:18px; border:0; background:transparent; color:#9f96b2;
-      padding:8px 0; cursor:pointer; font-family:"Trebuchet MS",sans-serif; font-size:11px;
+      padding:8px 0; cursor:pointer; font-family:var(--sans); font-size:11px;
     }
     .back-button span { color:#dfaec0; margin-right:8px; }
-    .cake-stage { position:relative; height:min(720px,92vh); }
-    #galaxy-canvas { width:100%; height:100%; display:block; }
+    #galaxy-canvas { position:absolute; inset:0; z-index:1; width:100vw; height:100vh; display:block; }
     .scene-two-top {
-      position:absolute; z-index:5; right:0; top:7%; color:#9f96b2;
-      font-family:"Trebuchet MS",sans-serif; font-size:10px; letter-spacing:.22em;
+      position:absolute; z-index:5; right:6%; top:7%; color:#9f96b2;
+      font-family:var(--sans); font-size:10px; letter-spacing:.16em;
     }
 
     @media (max-width: 760px) {
-      body { min-height:100svh; overflow:hidden; }
-      .scene { min-height:100svh; }
-      .scene-one-shell { width:94vw; height:96svh; }
-      .one-top { top:3.5%; font-size:9px; }
+      .scene-one-shell { height:100vh; }
+      .one-top { top:3.5%; left:5%; right:5%; font-size:8px; letter-spacing:.1em; }
+      .one-top em { font-size:12px; }
       .letter-wrap { inset:10% 0 8%; }
       .letter { width:min(88vw,430px); height:min(62svh,480px); }
       .letter-copy { padding:28px 20px; }
       .letter h1 { font-size:clamp(46px,15vw,74px); }
       .letter-kicker { margin-bottom:18px; }
-      .heart-field { width:94vw; height:66svh; transform:translateY(-2%); }
       .wish-card { width:43px; min-height:34px; padding:4px; font-size:7px; }
       .wish-card.scatter { width:42px; min-height:32px; }
       .wish-card.feature { width:142px; min-height:94px; font-size:13px; }
       .continue-one { bottom:2.5%; }
       .cosmos-shell {
-        width:92vw; height:100svh; grid-template-columns:1fr;
-        grid-template-rows:minmax(230px,42svh) minmax(330px,58svh); align-items:end;
+        padding:7svh 7vw 4svh; grid-template-columns:1fr;
+        grid-template-rows:48% 52%; row-gap:0; align-items:start;
       }
-      .cosmos-copy { align-self:start; padding-top:9svh; max-width:330px; }
+      .cosmos-copy { align-self:start; padding-top:2svh; max-width:330px; }
       .cosmos-copy h2 { margin:10px 0 12px; font-size:clamp(42px,13vw,58px); }
       .cosmos-copy p { max-width:310px; font-size:13px; line-height:1.55; }
       .wish-button { margin-top:10px; padding:11px 14px; }
-      .wish-status { position:absolute; left:0; bottom:-34px; max-width:250px; }
-      .cake-stage { height:58svh; margin-top:-2svh; }
-      .back-button { z-index:8; }
-      .scene-two-top { top:3.5%; }
+      .wish-status { min-height:20px; margin-top:8px; max-width:250px; font-size:12px; }
+      .back-button { margin-top:10px; }
+      .scene-two-top { top:3.5%; right:5%; font-size:8px; letter-spacing:.1em; }
     }
     @media (max-width: 370px), (max-height: 650px) {
       .letter { height:58svh; }
       .letter h1 { font-size:44px; }
       .letter-flourish { margin:18px auto 16px; }
-      .cosmos-copy { padding-top:7svh; }
+      .cosmos-copy { padding-top:1svh; }
       .cosmos-copy h2 { font-size:40px; }
       .cosmos-copy p { font-size:12px; }
     }
@@ -240,6 +239,7 @@
     </section>
 
     <section id="scene-two" class="scene" aria-labelledby="scene-two-title" hidden>
+      <canvas id="galaxy-canvas" aria-label="Bánh sinh nhật hình trụ cao, trang trí ngân hà, vòng quỹ đạo phát sáng và bốn ngọn nến"></canvas>
       <div class="cosmos-shell">
         <div class="cosmos-copy">
           <span class="cosmos-kicker">Dành tặng riêng cho bạn • 02</span>
@@ -248,9 +248,6 @@
           <button id="wish-button" class="wish-button" type="button">Gửi một điều ước ✦</button>
           <div id="wish-status" class="wish-status" role="status" aria-live="polite"></div>
           <button id="back-one" class="back-button" type="button"><span aria-hidden="true">←</span>Quay lại thư chúc</button>
-        </div>
-        <div class="cake-stage">
-          <canvas id="galaxy-canvas" aria-label="Bánh sinh nhật hình trụ cao, trang trí ngân hà, vòng quỹ đạo phát sáng và bốn ngọn nến"></canvas>
         </div>
         <span class="scene-two-top">Chòm sao sinh nhật / 2026</span>
       </div>
@@ -318,9 +315,9 @@
       const mobile = window.matchMedia('(max-width: 760px)').matches;
       const cardWidth = mobile ? 43 : 58;
       const cardHeight = mobile ? 34 : 40;
-      const reachX = Math.hypot(cardWidth, cardHeight) / 2 + 3;
-      const reachY = Math.hypot(cardWidth, cardHeight) / 2 + 3;
-      const scaleX = Math.min(rect.width * .455, (rect.width / 2 - reachX) / .9);
+      const reachX = Math.hypot(cardWidth, cardHeight) / 2 + 5;
+      const reachY = Math.hypot(cardWidth, cardHeight) / 2 + 5;
+      const scaleX = Math.min(rect.width * .31, (rect.width / 2 - reachX) / .9);
       const scaleY = Math.min(rect.height * .30, (rect.height / 2 - reachY) / 1.08);
       const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
       let index = 0;
@@ -342,14 +339,30 @@
       const scatterWishes = [
         'An yên', 'Tỏa sáng', 'Mãi vui', 'Vẹn tròn', 'Duyên lành', 'Nhiều tiếng cười',
         'Ước mơ bay xa', 'Luôn được yêu', 'Ngày mới đẹp', 'Lòng nhẹ tênh',
-        'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời'
+        'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời',
+        'Niềm vui ghé thăm', 'Nắng ấm quanh năm', 'Mơ là thành', 'Luôn được chở che',
+        'Thêm nhiều yêu thương', 'Rạng ngời tuổi mới', 'Đong đầy hạnh phúc', 'Mọi điều như ý',
+        'Một năm đáng nhớ', 'Tâm hồn thảnh thơi', 'Gặp toàn điều lành', 'Vững vàng tiến bước',
+        'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
       ];
-      const scatterScaleX = Math.min(rect.width * .43, (rect.width / 2 - reachX) / .98);
-      const scatterScaleY = Math.min(rect.height * .39, (rect.height / 2 - reachY) / .95);
+      const scatterPoints = [
+        [.05, .09], [.22, .07], [.40, .1], [.58, .07], [.77, .1], [.95, .08],
+        [.96, .25], [.92, .43], [.96, .61], [.92, .78], [.95, .92],
+        [.77, .92], [.58, .95], [.40, .91], [.22, .94], [.05, .9],
+        [.04, .72], [.08, .54], [.04, .34], [.2, .26], [.38, .22],
+        [.57, .25], [.78, .26], [.25, .48], [.78, .47], [.24, .7],
+        [.76, .7], [.5, .84]
+      ];
+      const scatterWidth = mobile ? 42 : 52;
+      const scatterHeight = mobile ? 32 : 38;
+      const scatterSafeX = Math.hypot(scatterWidth, scatterHeight) / 2 + 5;
+      const scatterSafeY = scatterSafeX;
       scatterWishes.forEach((wish, i) => {
-        const angle = -Math.PI / 2 + (Math.PI * 2 * i) / scatterWishes.length;
-        const x = Math.cos(angle) * scatterScaleX * (.84 + (i % 3) * .045);
-        const y = Math.sin(angle) * scatterScaleY * (.84 + (i % 4) * .035);
+        const [pointX, pointY] = scatterPoints[i];
+        const targetX = scatterSafeX + pointX * (rect.width - scatterSafeX * 2);
+        const targetY = scatterSafeY + pointY * (rect.height - scatterSafeY * 2);
+        const x = targetX - rect.width / 2;
+        const y = targetY - rect.height / 2;
         heartField.appendChild(makeCard(wish, 'scatter', x, y, ((i % 5) - 2) * 4, .86,
           i % 2 ? '#fff7dd' : '#fff3f4'));
       });
@@ -485,13 +498,12 @@
 
     function resizeGalaxy() {
       if (sceneTwo.hidden || !ctx) return;
-      const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.round(rect.width * dpr));
-      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      canvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      canvasWidth = rect.width;
-      canvasHeight = rect.height;
+      canvasWidth = window.innerWidth;
+      canvasHeight = window.innerHeight;
       stars = Array.from({length: 52}, (_, i) => ({
         x: ((i * 83 + 17) % 101) / 100 * canvasWidth,
         y: ((i * 47 + 19) % 103) / 102 * canvasHeight,
@@ -683,9 +695,12 @@
     function drawGalaxy(time) {
       if (!galaxyRunning) return;
       ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-      const cx = canvasWidth * .53;
-      const cy = canvasHeight * .61;
-      const scale = Math.min(canvasWidth / 470, canvasHeight / 650, 1.12);
+      const mobile = window.matchMedia('(max-width: 760px)').matches;
+      const cx = canvasWidth * (mobile ? .7 : .72);
+      const cy = canvasHeight * (mobile ? .76 : .61);
+      const scale = mobile
+        ? Math.min(canvasWidth / 560, canvasHeight / 800, .78)
+        : Math.min(canvasWidth / 470, canvasHeight / 650, 1.12);
       const seconds = reduceMotion ? 0 : time / 1000;
 
       stars.forEach(star => {
@@ -752,7 +767,7 @@
       ctx.shadowColor = 'rgba(248,183,228,.95)';
       ctx.shadowBlur = 26;
       ctx.fillStyle = '#fff1e8';
-      ctx.font = `italic ${Math.max(20, 35 * scale)}px Georgia`;
+      ctx.font = `italic ${Math.max(20, 35 * scale)}px "Lora", "Times New Roman", serif`;
       ctx.fillText('happy birthday', cx, cy - 270 * scale);
       ctx.restore();
 
