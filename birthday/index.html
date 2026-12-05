@@ -17,19 +17,25 @@
     }
     * { box-sizing: border-box; }
     html, body { width: 100%; min-height: 100%; margin: 0; }
-    body { overflow: hidden; font-family: Georgia, "Times New Roman", serif; color: var(--ink); }
+    body {
+      min-height: 100vh; overflow: hidden; isolation: isolate;
+      background: #090b1d; font-family: Georgia, "Times New Roman", serif; color: var(--ink);
+    }
     button { font: inherit; }
     button, a { -webkit-tap-highlight-color: transparent; }
     :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
     .scene {
-      position: absolute; inset: 0; width: 100%; min-height: 100vh;
-      overflow: hidden; transition: opacity .75s ease, transform .75s cubic-bezier(.2,.8,.2,1);
+      position: fixed; inset: 0; z-index: 0; width: 100%; min-height: 100vh;
+      overflow: hidden; opacity: 0; pointer-events: none;
+      transition: opacity .78s ease, transform .78s cubic-bezier(.2,.8,.2,1);
     }
     .scene[hidden] { display: none; }
     #scene-one[hidden], #scene-two[hidden] { display: none; }
-    .scene-enter { opacity: 0; transform: translateY(18px); }
+    .scene.is-active { opacity: 1; pointer-events: auto; }
+    .scene.is-entering { transform: translateY(14px); }
+    .scene.is-active:not(.is-entering) { transform: translateY(0); }
 
-    /* Scene 1 — thư chúc bằng giấy */
+    /* Cảnh một — thư chúc bằng giấy */
     #scene-one {
       display: grid; place-items: center;
       background:
@@ -80,31 +86,37 @@
       position:absolute; z-index:5; inset:0; display:grid; place-items:center;
       opacity:0; pointer-events:none; transition:opacity .5s;
     }
-    #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); }
+    #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); pointer-events:none; }
     #scene-one.is-open .heart-stage { opacity:1; pointer-events:auto; }
-    .heart-field { position:relative; width:min(620px,72vw); height:min(520px,68vh); }
-    .wish-card {
-      position:absolute; width:84px; min-height:52px; left:50%; top:50%;
-      display:flex; align-items:center; justify-content:center; text-align:center;
-      padding:8px; border:1px solid rgba(168,92,120,.22); background:rgba(255,252,247,.95);
-      box-shadow:0 12px 24px rgba(118,78,108,.12); color:#704d62;
-      font-family:"Trebuchet MS",sans-serif; font-size:10px; line-height:1.35;
-      opacity:0; transform:translate(-50%,-50%) scale(.3) rotate(var(--r)); transition:none;
+    .heart-field {
+      position:relative; width:min(620px,72vw); height:min(560px,72vh);
+      transform:translateY(-1.5%);
     }
-    #scene-one.is-open .wish-card {
-      opacity:1; transition:transform 1s cubic-bezier(.18,.86,.28,1.12), opacity .5s;
-      transition-delay:var(--delay);
-      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1);
+    .wish-card {
+      position:absolute; width:58px; min-height:40px; left:50%; top:50%;
+      display:flex; align-items:center; justify-content:center; text-align:center;
+      padding:5px; border:1px solid rgba(168,92,120,.22); background:var(--paper, rgba(255,252,247,.96));
+      box-shadow:0 12px 24px rgba(118,78,108,.12); color:#704d62;
+      font-family:"Trebuchet MS",sans-serif; font-size:9px; line-height:1.25;
+      opacity:0; transform:translate(-50%,-50%) scale(.28) rotate(var(--r));
+      transition:opacity .48s ease, transform .68s cubic-bezier(.18,.86,.24,1.16);
+      will-change:transform,opacity;
+    }
+    .wish-card.is-visible {
+      opacity:1;
+      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(var(--s, 1));
     }
     .wish-card.feature {
-      width:154px; min-height:104px; z-index:3; padding:16px;
+      width:178px; min-height:116px; z-index:3; padding:18px;
       background:linear-gradient(145deg,#b96c88,#8f5d83); color:white;
       border:1px solid rgba(255,255,255,.5); box-shadow:0 18px 38px rgba(126,76,111,.28);
-      font-family:Georgia,serif; font-size:15px; line-height:1.35;
+      font-family:Georgia,serif; font-size:16px; line-height:1.4;
     }
-    .wish-card.scatter { background:#fff8df; transform:translate(-50%,-50%) scale(.3) rotate(var(--r)); }
-    #scene-one.is-open .wish-card.scatter {
-      opacity:.9; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.78);
+    .wish-card.scatter {
+      width:52px; min-height:38px; background:#fff8df;
+    }
+    .wish-card.scatter.is-visible {
+      opacity:.96; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.86);
     }
     .continue-one {
       position:absolute; z-index:12; left:50%; bottom:2%; transform:translate(-50%,12px);
@@ -113,11 +125,15 @@
       font-size:12px; letter-spacing:.05em; opacity:0; pointer-events:none;
       box-shadow:0 12px 30px rgba(56,42,67,.18);
     }
-    #scene-one.is-open .continue-one { opacity:1; pointer-events:auto; transform:translate(-50%,0); transition:.5s .9s; }
+    #scene-one.is-open .continue-one { transition:opacity .45s, transform .45s; }
+    #scene-one.is-open .continue-one.is-ready { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
 
-    /* Scene 2 — dải ngân hà bằng canvas */
+    /* Cảnh hai — dải ngân hà bằng canvas */
     #scene-two {
-      background:radial-gradient(circle at 76% 52%, #20164a 0, #10122f 28%, #090b1d 67%);
+      background:
+        radial-gradient(ellipse at 74% 48%, rgba(84,56,145,.34), transparent 40%),
+        radial-gradient(circle at 16% 78%, rgba(42,72,137,.18), transparent 35%),
+        linear-gradient(145deg,#080b20 0%,#10102b 55%,#090b1d 100%);
       color:#f6edf7;
     }
     #scene-two::before {
@@ -148,7 +164,7 @@
       padding:8px 0; cursor:pointer; font-family:"Trebuchet MS",sans-serif; font-size:11px;
     }
     .back-button span { color:#dfaec0; margin-right:8px; }
-    .cake-stage { position:relative; height:min(680px,86vh); }
+    .cake-stage { position:relative; height:min(720px,92vh); }
     #galaxy-canvas { width:100%; height:100%; display:block; }
     .scene-two-top {
       position:absolute; z-index:5; right:0; top:7%; color:#9f96b2;
@@ -156,7 +172,7 @@
     }
 
     @media (max-width: 760px) {
-      body { overflow-y:auto; }
+      body { min-height:100svh; overflow:hidden; }
       .scene { min-height:100svh; }
       .scene-one-shell { width:94vw; height:96svh; }
       .one-top { top:3.5%; font-size:9px; }
@@ -165,9 +181,10 @@
       .letter-copy { padding:28px 20px; }
       .letter h1 { font-size:clamp(46px,15vw,74px); }
       .letter-kicker { margin-bottom:18px; }
-      .heart-field { width:94vw; height:62svh; }
-      .wish-card { width:68px; min-height:44px; font-size:8px; }
-      .wish-card.feature { width:128px; min-height:88px; font-size:13px; }
+      .heart-field { width:94vw; height:66svh; transform:translateY(-2%); }
+      .wish-card { width:43px; min-height:34px; padding:4px; font-size:7px; }
+      .wish-card.scatter { width:42px; min-height:32px; }
+      .wish-card.feature { width:142px; min-height:94px; font-size:13px; }
       .continue-one { bottom:2.5%; }
       .cosmos-shell {
         width:92vw; height:100svh; grid-template-columns:1fr;
@@ -197,7 +214,7 @@
 </head>
 <body>
   <main>
-    <section id="scene-one" class="scene" aria-labelledby="scene-one-title">
+    <section id="scene-one" class="scene is-active" aria-labelledby="scene-one-title">
       <div class="scene-one-shell">
         <header class="one-top" aria-label="Mở đầu">
           <span>Thư chúc / 01</span>
@@ -207,7 +224,7 @@
           <article class="letter">
             <div class="letter-copy">
               <span class="letter-kicker">GỬI ĐẾN NGƯỜI ĐẶC BIỆT</span>
-              <h1 id="scene-one-title">Chúc Mừng Sinh Nhật<span>Happy Birthday</span></h1>
+              <h1 id="scene-one-title" tabindex="-1">Chúc Mừng Sinh Nhật<span>Happy Birthday</span></h1>
               <div class="letter-flourish" aria-hidden="true"></div>
               <button id="open-letter" class="open-letter" type="button" aria-controls="heart-field">
                 Chạm nhẹ để mở thư chúc ♡ MỞ NGAY
@@ -216,7 +233,7 @@
           </article>
         </div>
         <div class="heart-stage" aria-hidden="true">
-          <div id="heart-field" class="heart-field"></div>
+          <div id="heart-field" class="heart-field" aria-label="Những lời chúc xếp thành trái tim"></div>
         </div>
         <button id="continue-one" class="continue-one" type="button" disabled>Tiếp tục đến dải ngân hà →</button>
       </div>
@@ -226,16 +243,16 @@
       <div class="cosmos-shell">
         <div class="cosmos-copy">
           <span class="cosmos-kicker">Dành tặng riêng cho bạn • 02</span>
-          <h2 id="scene-two-title">Tặng bạn <em>cả dải ngân hà.</em></h2>
+          <h2 id="scene-two-title" tabindex="-1">Tặng bạn <em>cả dải ngân hà.</em></h2>
           <p>Chúc bạn luôn được bầu trời nâng đỡ, giữ trong tim một ngọn lửa riêng và tìm thấy điều tươi đẹp ở nơi mình đang đi.</p>
           <button id="wish-button" class="wish-button" type="button">Gửi một điều ước ✦</button>
           <div id="wish-status" class="wish-status" role="status" aria-live="polite"></div>
           <button id="back-one" class="back-button" type="button"><span aria-hidden="true">←</span>Quay lại thư chúc</button>
         </div>
         <div class="cake-stage">
-          <canvas id="galaxy-canvas" aria-label="Bánh sinh nhật galaxy với ba ngọn nến và dòng chữ happy birthday"></canvas>
+          <canvas id="galaxy-canvas" aria-label="Bánh sinh nhật hình trụ cao, trang trí ngân hà, vòng quỹ đạo phát sáng và bốn ngọn nến"></canvas>
         </div>
-        <span class="scene-two-top">Birthday constellation / 2026</span>
+        <span class="scene-two-top">Chòm sao sinh nhật / 2026</span>
       </div>
     </section>
   </main>
@@ -258,82 +275,188 @@
     document.head.appendChild(style);
 
     const wishes = [
-      'Luôn rạng rỡ', 'Nhiều may mắn', 'Sức khỏe tràn đầy', 'Tuổi mới yêu thương',
-      'Điềm lành', 'Giấc mơ lớn', 'Bình yên', 'Niềm vui',
-      'Đủ can đảm', 'Vạn điều tốt đẹp', 'Luôn được yêu', 'Ngày thật đẹp'
+      'Bình an', 'Rực rỡ', 'Nhiều niềm vui', 'Luôn mạnh khỏe', 'May mắn',
+      'Yêu thương', 'Mơ ước thành', 'Ngày an lành', 'Tâm hồn vui', 'Tự tin',
+      'Hạnh phúc', 'Nụ cười tươi', 'Bình yên', 'Điều kỳ diệu', 'Thành công',
+      'Vạn điều lành', 'Luôn tỏa sáng', 'Được chở che', 'Tràn hy vọng', 'Đủ đầy',
+      'Thêm trải nghiệm', 'Bạn tốt quanh', 'Ấm áp', 'Ngọt ngào', 'Thật tự do',
+      'Mãi đáng yêu', 'Gặp điều tốt', 'Sống như mơ', 'Tim an nhiên', 'Niềm vui mới',
+      'Tài năng nở', 'Luôn can đảm', 'Vững bước', 'Được lắng nghe', 'Nhiều phép màu',
+      'Mọi điều suôn sẻ', 'Cười thật nhiều', 'Thêm dịu dàng', 'Thêm rạng ngời', 'Đủ kiên trì',
+      'Gặt hái thành công', 'Thật nhiều yêu thương', 'Bầu trời xanh', 'Sớm chạm ước mơ',
+      'Mỗi ngày đẹp', 'Đón tin vui', 'Tâm trí thảnh thơi', 'Niềm tin lớn', 'Yêu đời',
+      'Được trân quý', 'Thêm khám phá', 'Nhiều sức sống', 'Vui bên nhau', 'Tươi như nắng',
+      'Bước chân nhẹ', 'Tuổi mới huy hoàng'
+    ];
+    const heartRows = [
+      [-.58, [-.62, -.42, .42, .62]],
+      [-.40, [-.78, -.58, -.38, -.18, .02, .22, .42, .62, .78]],
+      [-.22, [-.84, -.63, -.42, -.21, 0, .21, .42, .63, .84]],
+      [0, [-.88, -.66, -.44, -.22, 0, .22, .44, .66, .88]],
+      [.22, [-.82, -.62, -.41, -.20, .02, .23, .44, .65]],
+      [.44, [-.70, -.47, -.24, 0, .24, .48, .72]],
+      [.64, [-.55, -.30, -.05, .20, .45]],
+      [.82, [-.36, -.06, .24]],
+      [.98, [-.18, .18]]
     ];
 
+    function makeCard(text, className, x, y, rotation, scale, color) {
+      const card = document.createElement('div');
+      card.className = `wish-card ${className}`;
+      card.textContent = text;
+      card.style.setProperty('--x', `${x}px`);
+      card.style.setProperty('--y', `${y}px`);
+      card.style.setProperty('--r', `${rotation}deg`);
+      card.style.setProperty('--s', scale);
+      if (color) card.style.setProperty('--paper', color);
+      return card;
+    }
+
     function buildHeart() {
-      heartField.innerHTML = '';
+      heartField.replaceChildren();
       const rect = heartField.getBoundingClientRect();
       const mobile = window.matchMedia('(max-width: 760px)').matches;
-      const cardReach = Math.hypot(mobile ? 68 : 84, 52) / 2 + 5;
-      const scaleX = Math.max(0, Math.min(rect.width * 0.034, 21, (rect.width / 2 - cardReach) / 16));
-      const scaleY = Math.max(0, Math.min(rect.height * 0.032, 17, (rect.height / 2 - cardReach - 6) / 17));
-      const count = wishes.length;
-      for (let i = 0; i < count; i++) {
-        const t = (Math.PI * 2 * i) / count;
-        const hx = 16 * Math.pow(Math.sin(t), 3);
-        const hy = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
-        const card = document.createElement('div');
-        card.className = 'wish-card';
-        card.textContent = wishes[i];
-        card.style.setProperty('--x', `${hx * scaleX}px`);
-        card.style.setProperty('--y', `${hy * scaleY}px`);
-        card.style.setProperty('--r', `${(i % 2 ? 1 : -1) * (4 + i % 4)}deg`);
-        card.style.setProperty('--delay', `${.12 + i * .065}s`);
+      const cardWidth = mobile ? 43 : 58;
+      const cardHeight = mobile ? 34 : 40;
+      const reachX = Math.hypot(cardWidth, cardHeight) / 2 + 3;
+      const reachY = Math.hypot(cardWidth, cardHeight) / 2 + 3;
+      const scaleX = Math.min(rect.width * .455, (rect.width / 2 - reachX) / .9);
+      const scaleY = Math.min(rect.height * .30, (rect.height / 2 - reachY) / 1.08);
+      const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
+      let index = 0;
+      heartRows.forEach(([row, columns]) => columns.forEach(column => {
+        const card = makeCard(
+          wishes[index],
+          'heart-card',
+          column * scaleX,
+          row * scaleY,
+          ((index % 7) - 3) * 1.8,
+          .92 + (index % 4) * .035,
+          papers[index % papers.length]
+        );
+        card.dataset.sequence = String(index);
         heartField.appendChild(card);
-      }
-      const feature = document.createElement('div');
-      feature.className = 'wish-card feature';
-      feature.textContent = 'Mong tuổi mới của bạn luôn dịu dàng & rực rỡ';
-      feature.style.setProperty('--x', '0px');
-      feature.style.setProperty('--y', '24px');
-      feature.style.setProperty('--r', '-2deg');
-      feature.style.setProperty('--delay', '.72s');
-      heartField.appendChild(feature);
+        index++;
+      }));
 
-      const scatter = [
-        [-1.1, -.78, '-11deg'], [1.18, -.66, '9deg'], [-1.28, .48, '7deg'],
-        [1.32, .38, '-8deg'], [0, -.98, '4deg']
+      const scatterWishes = [
+        'An yên', 'Tỏa sáng', 'Mãi vui', 'Vẹn tròn', 'Duyên lành', 'Nhiều tiếng cười',
+        'Ước mơ bay xa', 'Luôn được yêu', 'Ngày mới đẹp', 'Lòng nhẹ tênh',
+        'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời'
       ];
-      const scatterScaleX = Math.max(0, Math.min(rect.width * .42, (rect.width / 2 - cardReach) / 1.32));
-      const scatterScaleY = Math.max(0, Math.min(rect.height * .42, (rect.height / 2 - cardReach) / .98));
-      scatter.forEach(([sx, sy, rot], i) => {
-        const card = document.createElement('div');
-        card.className = 'wish-card scatter';
-        card.textContent = ['An yên', 'Tỏa sáng', 'Mãi vui', 'Mọi điều', 'Duyên lành'][i];
-        card.style.setProperty('--x', `${sx * scatterScaleX}px`);
-        card.style.setProperty('--y', `${sy * scatterScaleY}px`);
-        card.style.setProperty('--r', rot);
-        card.style.setProperty('--delay', `${.75 + i * .08}s`);
-        heartField.appendChild(card);
+      const scatterScaleX = Math.min(rect.width * .43, (rect.width / 2 - reachX) / .98);
+      const scatterScaleY = Math.min(rect.height * .39, (rect.height / 2 - reachY) / .95);
+      scatterWishes.forEach((wish, i) => {
+        const angle = -Math.PI / 2 + (Math.PI * 2 * i) / scatterWishes.length;
+        const x = Math.cos(angle) * scatterScaleX * (.84 + (i % 3) * .045);
+        const y = Math.sin(angle) * scatterScaleY * (.84 + (i % 4) * .035);
+        heartField.appendChild(makeCard(wish, 'scatter', x, y, ((i % 5) - 2) * 4, .86,
+          i % 2 ? '#fff7dd' : '#fff3f4'));
       });
+
+      const feature = makeCard(
+        'Mong tuổi mới của bạn luôn dịu dàng và rực rỡ',
+        'feature',
+        0,
+        0,
+        -2,
+        1,
+        '#a95f83'
+      );
+      heartField.appendChild(feature);
+      heartField.dataset.phase = 'heart';
       sceneOne.querySelector('.heart-stage').setAttribute('aria-hidden', 'false');
+    }
+
+    let revealTimers = [];
+    function clearRevealTimers() {
+      revealTimers.forEach(window.clearTimeout);
+      revealTimers = [];
+    }
+    function revealInSequence() {
+      clearRevealTimers();
+      const hearts = [...heartField.querySelectorAll('.heart-card')];
+      const scatter = [...heartField.querySelectorAll('.scatter')];
+      const feature = heartField.querySelector('.feature');
+      const step = reduceMotion ? 0 : 42;
+      const heartTime = step * (hearts.length - 1);
+      hearts.forEach((card, i) => {
+        revealTimers.push(window.setTimeout(() => card.classList.add('is-visible'), step * i));
+      });
+      const scatterStart = heartTime + (reduceMotion ? 0 : 720);
+      heartField.dataset.phase = 'heart';
+      scatter.forEach((card, i) => {
+        revealTimers.push(window.setTimeout(() => {
+          if (i === 0) heartField.dataset.phase = 'scatter';
+          card.classList.add('is-visible');
+        }, scatterStart + step * i));
+      });
+      const featureStart = scatterStart + step * (scatter.length - 1) + (reduceMotion ? 0 : 420);
+      revealTimers.push(window.setTimeout(() => {
+        heartField.dataset.phase = 'greeting';
+        feature.classList.add('is-visible');
+        revealTimers.push(window.setTimeout(() => {
+          heartField.dataset.phase = 'ready';
+          continueOne.disabled = false;
+          continueOne.classList.add('is-ready');
+          sceneStatus.textContent = 'Trái tim lời chúc đã thành hình. Tấm thiệp sinh nhật dành riêng cho bạn đã sẵn sàng.';
+          continueOne.focus({ preventScroll: true });
+        }, reduceMotion ? 0 : 680));
+      }, featureStart));
     }
 
     openLetter.addEventListener('click', () => {
       buildHeart();
       sceneOne.classList.add('is-open');
-      continueOne.disabled = false;
       openLetter.setAttribute('aria-expanded', 'true');
-      sceneStatus.textContent = 'Thư đã mở. Các lời chúc bay vào thành hình trái tim.';
-      continueOne.focus({ preventScroll: true });
+      openLetter.disabled = true;
+      sceneStatus.textContent = 'Thư đã mở. Năm mươi sáu lời chúc đang bay vào thành hình trái tim.';
+      revealInSequence();
     });
 
+    let sceneSwitching = false;
     function enterScene(target, status) {
-      sceneOne.hidden = target !== sceneOne;
-      sceneTwo.hidden = target !== sceneTwo;
-      target.classList.add('scene-enter');
-      requestAnimationFrame(() => requestAnimationFrame(() => target.classList.remove('scene-enter')));
+      if (sceneSwitching || target.classList.contains('is-active')) return;
+      sceneSwitching = true;
+      const outgoing = target === sceneTwo ? sceneOne : sceneTwo;
+      target.hidden = false;
+      target.classList.add('is-entering');
+      target.style.zIndex = '2';
+      outgoing.style.zIndex = '1';
+      void target.offsetWidth;
+      requestAnimationFrame(() => {
+        target.classList.add('is-active');
+        target.classList.remove('is-entering');
+        outgoing.classList.remove('is-active');
+      });
       sceneStatus.textContent = status;
       if (target === sceneTwo) {
         resizeGalaxy();
         startGalaxy();
-      } else {
-        stopGalaxy();
-        openLetter.focus({ preventScroll: true });
       }
+
+      let finished = false;
+      let transitionListener;
+      let transitionTimer;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        target.removeEventListener('transitionend', transitionListener);
+        window.clearTimeout(transitionTimer);
+        outgoing.classList.remove('is-active', 'is-entering');
+        outgoing.hidden = true;
+        outgoing.style.zIndex = '';
+        target.style.zIndex = '';
+        sceneSwitching = false;
+        const heading = target.querySelector('h1, h2');
+        if (heading) heading.focus({ preventScroll: true });
+        if (target === sceneOne) stopGalaxy();
+      };
+      transitionListener = event => {
+        if (event.target === target && event.propertyName === 'opacity') finish();
+      };
+      target.addEventListener('transitionend', transitionListener);
+      transitionTimer = window.setTimeout(finish, reduceMotion ? 30 : 900);
     }
 
     continueOne.addEventListener('click', () => enterScene(sceneTwo, 'Đã chuyển đến cảnh dải ngân hà.'));
@@ -361,161 +484,283 @@
     let streaks = [];
 
     function resizeGalaxy() {
-      if (sceneTwo.hidden) return;
+      if (sceneTwo.hidden || !ctx) return;
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(rect.width * dpr);
-      canvas.height = Math.round(rect.height * dpr);
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       canvasWidth = rect.width;
       canvasHeight = rect.height;
-      // Tạo một tập sao cố định để animation không cấp phát liên tục.
-      stars = Array.from({length: reduceMotion ? 0 : 32}, (_, i) => ({
-        x: ((i * 83) % 100) / 100 * canvasWidth,
-        y: ((i * 47 + 19) % 100) / 100 * canvasHeight,
-        r: .5 + (i % 3) * .45,
-        p: i * .37
+      stars = Array.from({length: 52}, (_, i) => ({
+        x: ((i * 83 + 17) % 101) / 100 * canvasWidth,
+        y: ((i * 47 + 19) % 103) / 102 * canvasHeight,
+        r: .55 + (i % 4) * .42,
+        phase: i * .37
       }));
-      bokeh = Array.from({length: 16}, (_, i) => ({
-        x: ((i * 37 + 13) % 100) / 100,
-        y: ((i * 61 + 29) % 100) / 100,
-        r: 5 + (i % 4) * 3,
-        dx: 7 + (i % 5) * 3,
-        dy: 2 + (i % 3) * 2,
+      bokeh = Array.from({length: 24}, (_, i) => ({
+        x: ((i * 37 + 13) % 101) / 100,
+        y: ((i * 61 + 29) % 103) / 102,
+        r: 7 + (i % 5) * 3.2,
+        dx: 4 + (i % 5) * 2.6,
+        dy: 1.5 + (i % 4) * 1.5,
         phase: i * .73
       }));
-      streaks = Array.from({length: 5}, (_, i) => ({
-        x: ((i * 43 + 17) % 100) / 100,
-        y: ((i * 31 + 11) % 100) / 100,
-        length: 60 + (i % 3) * 25,
-        speed: 55 + (i % 4) * 24,
+      streaks = Array.from({length: 8}, (_, i) => ({
+        x: ((i * 43 + 17) % 101) / 100,
+        y: ((i * 31 + 11) % 103) / 102,
+        length: 78 + (i % 4) * 29,
+        speed: 65 + (i % 4) * 30,
         phase: i * 1.3
       }));
     }
 
-    function roundedRect(x, y, w, h, r) {
+    function drawRoundedRect(x, y, width, height, radius) {
       ctx.beginPath();
-      ctx.roundRect(x, y, w, h, r);
+      ctx.roundRect(x, y, width, height, radius);
+    }
+
+    function drawOrbit(cx, cy, scale, time, index, foreground) {
+      const angle = (reduceMotion ? -.22 : time * (.00012 + index * .000035)) + index * 1.7;
+      const colors = ['rgba(119,204,255,.86)', 'rgba(232,155,255,.82)', 'rgba(255,210,143,.82)'];
+      ctx.save();
+      ctx.translate(cx, cy + (index - 1) * 23 * scale);
+      ctx.rotate(angle);
+      ctx.scale(1, .48);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, (200 - index * 24) * scale, (200 - index * 24) * scale, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = colors[index % colors.length];
+      ctx.lineWidth = (foreground ? 3.1 : 2.3) * scale;
+      ctx.shadowColor = colors[index % colors.length];
+      ctx.shadowBlur = (foreground ? 19 : 15) * scale;
+      ctx.globalAlpha = foreground ? .92 : .72;
+      ctx.stroke();
+      const beadAngle = angle * 1.8 + index * 2.2;
+      const radius = (200 - index * 24) * scale;
+      ctx.beginPath();
+      ctx.arc(Math.cos(beadAngle) * radius, Math.sin(beadAngle) * radius, 4.1 * scale, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff5db';
+      ctx.shadowBlur = 20 * scale;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawCake(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(119,117,255,.55)';
+      ctx.shadowBlur = 42;
+      ctx.beginPath();
+      ctx.ellipse(0, 181, 120, 25, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(13,15,49,.92)';
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-86, -132);
+      ctx.lineTo(-86, 148);
+      ctx.bezierCurveTo(-86, 187, 86, 187, 86, 148);
+      ctx.lineTo(86, -132);
+      ctx.closePath();
+      ctx.shadowColor = 'rgba(138,109,255,.78)';
+      ctx.shadowBlur = 34;
+      const body = ctx.createLinearGradient(-95, -30, 102, 52);
+      body.addColorStop(0, '#eab9dd');
+      body.addColorStop(.2, '#8774ce');
+      body.addColorStop(.48, '#343d8d');
+      body.addColorStop(.73, '#251e61');
+      body.addColorStop(1, '#101e50');
+      ctx.fillStyle = body;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.clip();
+
+      const nebula = ctx.createRadialGradient(-23, -8, 8, 6, 8, 148);
+      nebula.addColorStop(0, 'rgba(248,174,220,.76)');
+      nebula.addColorStop(.32, 'rgba(122,104,224,.47)');
+      nebula.addColorStop(.68, 'rgba(49,109,203,.3)');
+      nebula.addColorStop(1, 'rgba(12,21,69,.04)');
+      ctx.fillStyle = nebula;
+      ctx.fillRect(-100, -140, 200, 340);
+
+      ctx.save();
+      ctx.translate(4, 8);
+      ctx.rotate(reduceMotion ? -.28 : time * .00016);
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 35 + i * 18, 19 + i * 11, -.22, .2, Math.PI * 1.82);
+        ctx.strokeStyle = ['rgba(255,216,237,.72)', 'rgba(166,151,255,.74)', 'rgba(93,200,255,.45)'][i];
+        ctx.lineWidth = 9 - i * 2;
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 18 - i * 3;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      for (let i = 0; i < 38; i++) {
+        const x = ((i * 47 + 13) % 169) - 84;
+        const y = ((i * 71 + 29) % 284) - 138;
+        const radius = i % 9 === 0 ? 1.8 : .7 + (i % 3) * .3;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = i % 5 === 0 ? 'rgba(255,229,185,.94)' : 'rgba(238,232,255,.76)';
+        ctx.shadowColor = '#b8b2ff';
+        ctx.shadowBlur = i % 5 === 0 ? 8 : 3;
+        ctx.fill();
+      }
+      ctx.restore();
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(245,198,255,.8)';
+      ctx.shadowBlur = 24;
+      const icing = ctx.createLinearGradient(-88, -157, 88, -100);
+      icing.addColorStop(0, '#c6a9ec');
+      icing.addColorStop(.42, '#fff0dc');
+      icing.addColorStop(.72, '#d7afff');
+      icing.addColorStop(1, '#8e91e4');
+      ctx.fillStyle = icing;
+      ctx.beginPath();
+      ctx.ellipse(0, -132, 86, 27, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, -132, 68, 17, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,245,223,.8)';
+      ctx.lineWidth = 2;
+      ctx.shadowColor = '#ffd8f2';
+      ctx.shadowBlur = 13;
+      ctx.stroke();
+      ctx.restore();
+
+      const candleXs = [-54, -18, 18, 54];
+      candleXs.forEach((x, i) => {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,222,167,.52)';
+        ctx.shadowBlur = 9;
+        const candle = ctx.createLinearGradient(x - 6, -198, x + 7, -145);
+        candle.addColorStop(0, i % 2 ? '#fff1be' : '#c8b7ff');
+        candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
+        candle.addColorStop(1, '#8974d4');
+        drawRoundedRect(x - 6, -190, 12, 58, 5);
+        ctx.fillStyle = candle;
+        ctx.fill();
+        ctx.restore();
+
+        const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
+        ctx.save();
+        ctx.translate(x, -192);
+        ctx.scale(.9 + (i % 2) * .12, flicker);
+        const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 22);
+        flame.addColorStop(0, '#fffbe6');
+        flame.addColorStop(.24, '#ffe99f');
+        flame.addColorStop(.66, '#ffb765');
+        flame.addColorStop(1, 'rgba(255,111,72,0)');
+        ctx.fillStyle = flame;
+        ctx.shadowColor = '#ffbf73';
+        ctx.shadowBlur = 25;
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.bezierCurveTo(-16, -8, -8, -28, 1, -39);
+        ctx.bezierCurveTo(10, -27, 18, -9, 0, 7);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, -13, 3.2, 11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff9dc';
+        ctx.shadowBlur = 9;
+        ctx.fill();
+        ctx.restore();
+      });
+
+      ctx.restore();
     }
 
     function drawGalaxy(time) {
       if (!galaxyRunning) return;
       ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-      const cx = canvasWidth * .52;
-      const cy = canvasHeight * .58;
-      const scale = Math.min(canvasWidth / 620, canvasHeight / 620);
+      const cx = canvasWidth * .53;
+      const cy = canvasHeight * .61;
+      const scale = Math.min(canvasWidth / 470, canvasHeight / 650, 1.12);
+      const seconds = reduceMotion ? 0 : time / 1000;
 
       stars.forEach(star => {
-        const twinkle = reduceMotion ? .7 : .45 + .35 * Math.sin(time * .0015 + star.p);
-        ctx.fillStyle = `rgba(255,226,203,${twinkle})`;
+        const twinkle = reduceMotion ? .72 : .38 + .48 * (.5 + .5 * Math.sin(time * .0017 + star.phase));
+        ctx.fillStyle = `rgba(255,231,214,${twinkle})`;
         ctx.beginPath();
-        ctx.arc(star.x, star.y, star.r * scale, 0, Math.PI * 2);
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
         ctx.fill();
       });
 
-      const seconds = time / 1000;
       bokeh.forEach(orb => {
         const diameter = orb.r * 2;
         const x = ((orb.x * (canvasWidth + diameter) + seconds * orb.dx) % (canvasWidth + diameter)) - orb.r;
-        const y = ((orb.y * (canvasHeight + diameter) + seconds * orb.dy) % (canvasHeight + diameter)) - orb.r;
-        const glow = .12 + .08 * (1 + Math.sin(seconds * .8 + orb.phase));
-        ctx.save();
-        ctx.shadowColor = `rgba(196,174,255,${glow})`;
-        ctx.shadowBlur = orb.r * 2.8;
-        ctx.fillStyle = `rgba(195,174,255,${glow * .36})`;
+        const y = ((orb.y * (canvasHeight + diameter) + seconds * orb.dy
+          + Math.sin(seconds * .65 + orb.phase) * 13) % (canvasHeight + diameter)) - orb.r;
+        const pulse = reduceMotion ? .25 : .16 + .12 * (.5 + .5 * Math.sin(seconds * .9 + orb.phase));
+        const haze = ctx.createRadialGradient(x, y, 0, x, y, orb.r * 2.4);
+        haze.addColorStop(0, `rgba(217,202,255,${pulse})`);
+        haze.addColorStop(.34, `rgba(133,157,255,${pulse * .58})`);
+        haze.addColorStop(1, 'rgba(134,157,255,0)');
+        ctx.fillStyle = haze;
         ctx.beginPath();
-        ctx.arc(x, y, orb.r, 0, Math.PI * 2);
+        ctx.arc(x, y, orb.r * 2.4, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       });
 
       streaks.forEach(streak => {
         const travel = seconds * streak.speed;
-        const x = ((streak.x * (canvasWidth + streak.length) + travel) % (canvasWidth + streak.length)) - streak.length;
-        const tailHeight = streak.length * .48;
-        const y = ((streak.y * (canvasHeight + tailHeight) + travel * .32) % (canvasHeight + tailHeight)) - tailHeight;
-        const alpha = .3 + .55 * (.5 + .5 * Math.sin(seconds * 1.8 + streak.phase));
-        const trail = ctx.createLinearGradient(x, y, x + streak.length, y + tailHeight);
+        const cycle = canvasWidth + streak.length * 2;
+        const x = ((streak.x * cycle + travel) % cycle) - streak.length;
+        const y = ((streak.y * (canvasHeight + streak.length) + travel * .58)
+          % (canvasHeight + streak.length)) - streak.length;
+        const length = streak.length;
+        const alpha = reduceMotion ? .42 : .2 + .76 * (.5 + .5 * Math.sin(seconds * 1.4 + streak.phase));
+        const trail = ctx.createLinearGradient(x, y, x + length, y + length * .56);
         trail.addColorStop(0, 'rgba(255,255,255,0)');
-        trail.addColorStop(.72, `rgba(220,207,255,${alpha})`);
-        trail.addColorStop(1, 'rgba(255,236,215,0)');
+        trail.addColorStop(.48, `rgba(165,180,255,${alpha * .32})`);
+        trail.addColorStop(.88, `rgba(235,220,255,${alpha})`);
+        trail.addColorStop(1, 'rgba(255,239,210,0)');
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.strokeStyle = trail;
-        ctx.lineWidth = 1.5;
-        ctx.shadowColor = 'rgba(205,187,255,.7)';
-        ctx.shadowBlur = 9;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = 'rgba(204,190,255,.9)';
+        ctx.shadowBlur = 13;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x + streak.length, y + tailHeight);
+        ctx.lineTo(x + length, y + length * .56);
         ctx.stroke();
         ctx.restore();
       });
 
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(reduceMotion ? -.08 : (time * .00018) % (Math.PI * 2) - .08);
-      ctx.scale(scale, scale);
-      ctx.strokeStyle = 'rgba(226,194,235,.28)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(0, 18, 205, 92, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(0, 18, 168, 76, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      drawOrbit(cx, cy, scale, time, 0, false);
+      drawOrbit(cx, cy, scale, time, 1, false);
+      drawOrbit(cx, cy, scale, time, 2, false);
+      drawCake(cx, cy, scale, time);
+      drawOrbit(cx, cy, scale, time, 0, true);
+      drawOrbit(cx, cy, scale, time, 1, true);
+      drawOrbit(cx, cy, scale, time, 2, true);
 
       ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-      ctx.shadowColor = 'rgba(223,174,192,.36)';
-      ctx.shadowBlur = 42;
-      ctx.beginPath(); ctx.ellipse(0, 112, 132, 34, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(18,13,43,.9)'; ctx.fill();
-
-      const cake = ctx.createLinearGradient(-115, -20, 115, 130);
-      cake.addColorStop(0, '#f0c4cb'); cake.addColorStop(.38, '#ad72a2');
-      cake.addColorStop(.7, '#5c4f96'); cake.addColorStop(1, '#293569');
-      ctx.shadowBlur = 24;
-      ctx.fillStyle = cake;
-      roundedRect(-118, -12, 236, 124, [18,18,42,42]);
-      ctx.fill();
-
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = '#f3d6c9';
-      ctx.beginPath(); ctx.ellipse(0, -12, 118, 38, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(0, -12, 105, 30, 0, 0, Math.PI * 2);
-      ctx.clip();
-      const galaxy = ctx.createLinearGradient(-105,-40,105,20);
-      galaxy.addColorStop(0,'#e1a7be'); galaxy.addColorStop(.25,'#7f75b3');
-      galaxy.addColorStop(.5,'#ffd79b'); galaxy.addColorStop(.68,'#9e70a8');
-      galaxy.addColorStop(1,'#5967aa');
-      ctx.fillStyle=galaxy; ctx.fillRect(-105,-42,210,60);
-      ctx.restore();
-
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(scale, scale);
-      [-76,0,76].forEach((x,i) => {
-        ctx.fillStyle = i === 1 ? '#ffe5a1' : '#b8a4d3';
-        roundedRect(x-6,-70,12,58,6); ctx.fill();
-        const flicker = reduceMotion ? 1 : .88 + Math.sin(time*.006+i)*.12;
-        ctx.shadowColor='#ffb86b'; ctx.shadowBlur=16*flicker;
-        ctx.fillStyle='#ffd58a';
-        ctx.beginPath();
-        ctx.moveTo(x,-74); ctx.bezierCurveTo(x-11,-92,x+10,-102,x,-118*flicker); ctx.bezierCurveTo(x+12,-91,x+10,-78,x,-74); ctx.fill();
-      });
-      ctx.restore();
-
-      ctx.save();
-      ctx.textAlign='center'; ctx.textBaseline='middle';
-      ctx.shadowColor='rgba(244,183,211,.9)'; ctx.shadowBlur=22;
-      ctx.fillStyle='#fff1e8'; ctx.font=`italic ${Math.max(22, 38*scale)}px Georgia`;
-      ctx.fillText('happy birthday', cx, cy - 150*scale);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(248,183,228,.95)';
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = '#fff1e8';
+      ctx.font = `italic ${Math.max(20, 35 * scale)}px Georgia`;
+      ctx.fillText('happy birthday', cx, cy - 270 * scale);
       ctx.restore();
 
       if (!reduceMotion && !document.hidden) galaxyFrame = requestAnimationFrame(drawGalaxy);
     }
 
     function startGalaxy() {
-      if (document.hidden) {
+      if (document.hidden || sceneTwo.hidden) {
         stopGalaxy();
         return;
       }
@@ -539,7 +784,18 @@
     window.addEventListener('resize', () => {
       resizeGalaxy();
       if (!sceneTwo.hidden) startGalaxy();
-      if (!sceneOne.hidden) buildHeart();
+      if (!sceneOne.hidden && sceneOne.classList.contains('is-open')) {
+        const wasReady = heartField.dataset.phase === 'ready';
+        buildHeart();
+        if (wasReady) {
+          heartField.querySelectorAll('.wish-card').forEach(card => card.classList.add('is-visible'));
+          heartField.dataset.phase = 'ready';
+          continueOne.disabled = false;
+          continueOne.classList.add('is-ready');
+        } else {
+          revealInSequence();
+        }
+      }
     });
   </script>
 </body>

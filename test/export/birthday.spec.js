@@ -56,13 +56,35 @@ test.describe('Web Sinh Nhật directory', () => {
     await open.press('Enter');
 
     await expect(page.locator('#scene-one')).toHaveClass(/is-open/);
-    await expect(continueButton).toBeEnabled();
-    await expect(page.locator('.wish-card')).toHaveCount(18);
+    await expect(page.locator('.heart-card')).toHaveCount(56);
+    await expect(page.locator('.scatter')).toHaveCount(14);
+    await expect(page.locator('.wish-card')).toHaveCount(71);
+    await expect(continueButton).toBeDisabled();
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'heart');
+    await expect(page.locator('.scatter.is-visible')).toHaveCount(0);
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'scatter', { timeout: 10_000 });
+    await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
+    await expect(page.locator('.scatter.is-visible')).toHaveCount(14);
     await expect(page.locator('.wish-card.feature')).toBeVisible();
-    await expect(page.locator('#scene-status')).toContainText('Thư đã mở');
+    await expect(continueButton).toBeEnabled();
+    await expect(page.locator('#scene-status')).toContainText('đã sẵn sàng');
 
     await page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ }).click();
+    await expect(page.locator('#scene-one')).toBeVisible();
     await expect(page.locator('#scene-two')).toBeVisible();
+    await expect(page.locator('#scene-two')).toHaveClass(/is-active/);
+    await page.waitForTimeout(160);
+    const forwardFade = await page.evaluate(() => ({
+      outgoing: Number(getComputedStyle(document.querySelector('#scene-one')).opacity),
+      incoming: Number(getComputedStyle(document.querySelector('#scene-two')).opacity),
+      stableBackground: getComputedStyle(document.body).backgroundColor
+    }));
+    expect(forwardFade.outgoing).toBeGreaterThan(0);
+    expect(forwardFade.outgoing).toBeLessThan(1);
+    expect(forwardFade.incoming).toBeGreaterThan(0);
+    expect(forwardFade.incoming).toBeLessThan(1);
+    expect(forwardFade.stableBackground).toBe('rgb(9, 11, 29)');
     await expect(page.locator('#scene-one')).toBeHidden();
     await expect(page.locator('#scene-one')).toHaveCSS('display', 'none');
     const hiddenWishCards = await page.locator('#scene-one .wish-card').evaluateAll(elements =>
@@ -75,9 +97,26 @@ test.describe('Web Sinh Nhật directory', () => {
 
     const canvasReady = await page.evaluate(() => {
       const canvas = document.querySelector('#galaxy-canvas');
-      return canvas.width > 0 && canvas.height > 0;
+      const rect = canvas.getBoundingClientRect();
+      const pixels = canvas.getContext('2d').getImageData(
+        Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1
+      ).data;
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        cssWidth: rect.width,
+        cssHeight: rect.height,
+        pixelAlpha: pixels[3],
+        label: canvas.getAttribute('aria-label')
+      };
     });
-    expect(canvasReady).toBe(true);
+    expect(canvasReady.width).toBeGreaterThan(0);
+    expect(canvasReady.height).toBeGreaterThan(0);
+    expect(canvasReady.width / canvasReady.cssWidth).toBeGreaterThanOrEqual(.98);
+    expect(canvasReady.height / canvasReady.cssHeight).toBeGreaterThanOrEqual(.98);
+    expect(canvasReady.pixelAlpha).toBeGreaterThan(0);
+    expect(canvasReady.label).toContain('vòng quỹ đạo');
+    expect(canvasReady.label).toContain('bốn ngọn nến');
     if (!await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       const firstFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
       await page.waitForTimeout(450);
@@ -90,6 +129,16 @@ test.describe('Web Sinh Nhật directory', () => {
 
     await page.getByRole('button', { name: /Quay lại thư chúc/ }).click();
     await expect(page.locator('#scene-one')).toBeVisible();
+    await expect(page.locator('#scene-two')).toBeVisible();
+    await page.waitForTimeout(160);
+    const reverseFade = await page.evaluate(() => ({
+      outgoing: Number(getComputedStyle(document.querySelector('#scene-two')).opacity),
+      incoming: Number(getComputedStyle(document.querySelector('#scene-one')).opacity)
+    }));
+    expect(reverseFade.outgoing).toBeGreaterThan(0);
+    expect(reverseFade.outgoing).toBeLessThan(1);
+    expect(reverseFade.incoming).toBeGreaterThan(0);
+    expect(reverseFade.incoming).toBeLessThan(1);
     await expect(page.locator('#scene-two')).toBeHidden();
     await expect(page.locator('#scene-two')).toHaveCSS('display', 'none');
   });
@@ -99,12 +148,13 @@ test.describe('Web Sinh Nhật directory', () => {
     await page.goto('/birthday/index.html');
     await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
 
-    await expect(page.locator('.wish-card.scatter').last()).toHaveCSS('opacity', '0.9');
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
+    await expect(page.locator('.wish-card.scatter').last()).toHaveCSS('opacity', '0.96');
     const cards = await page.locator('.wish-card').evaluateAll(elements => elements.map(element => {
       const { left, right, top, bottom } = element.getBoundingClientRect();
       return { left, right, top, bottom };
     }));
-    expect(cards).toHaveLength(18);
+    expect(cards).toHaveLength(71);
     for (const card of cards) {
       expect(card.left).toBeGreaterThanOrEqual(0);
       expect(card.right).toBeLessThanOrEqual(375);
@@ -123,6 +173,23 @@ test.describe('Web Sinh Nhật directory', () => {
     await expect(page.locator('#scene-two')).toBeVisible();
     await expect(page.locator('#wish-button')).toBeVisible();
     await expect(page.locator('#back-one')).toBeVisible();
+  });
+
+  test('shows the complete sequence immediately with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/birthday/index.html');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready');
+    await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
+    await expect(page.locator('.scatter.is-visible')).toHaveCount(14);
+    await expect(page.locator('.wish-card.feature')).toHaveClass(/is-visible/);
+    await expect(page.locator('#continue-one')).toBeEnabled();
+
+    await page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ }).click();
+    await expect(page.locator('#scene-one')).toBeHidden();
+    await expect(page.locator('#scene-one')).toHaveCSS('display', 'none');
+    await expect(page.locator('#scene-two')).toBeVisible();
   });
 
   test('navigates, renders links, copies, and opens the local sample', async ({ page, context }) => {
