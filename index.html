@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="stage-two-controls.css">
   <link rel="stylesheet" href="stage-three-controls.css">
   <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="birthday.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous" defer></script>
   <script src="supabase-config.js" defer></script>
   <script src="src/editor/scene-manager.js" defer></script>
@@ -48,6 +49,7 @@
       <span>KHUÔN<span class="brand-light">VIDEO</span></span>
     </a>
     <div class="topbar-center"><span class="live-dot"></span><span id="save-label">Dự án lưu trên thiết bị</span></div>
+    <button class="birthday-nav" id="birthday-nav" type="button" aria-controls="birthday-directory" aria-expanded="false"><span aria-hidden="true">✦</span> Web Sinh Nhật</button>
     <a class="account-link" href="account.html">Tài khoản <span aria-hidden="true">↗</span></a>
     <button class="button button-export" id="export-top" type="button" disabled><span aria-hidden="true">↧</span> Xuất video</button>
   </header>
@@ -82,6 +84,21 @@
         <span class="coming-soon-tag">1 KHUÔN SẴN CÓ</span>
       </div>
       <div class="game-template-grid" id="game-template-grid" aria-label="Khuôn edit Liên Quân Mobile"></div>
+    </section>
+
+    <section class="birthday-directory page-section is-hidden" id="birthday-directory" aria-labelledby="birthday-directory-title">
+      <div class="birthday-heading">
+        <button class="birthday-back" id="birthday-back" type="button"><span aria-hidden="true">←</span> Về thư viện</button>
+        <div>
+          <div class="eyebrow"><span class="eyebrow-line"></span> LIÊN KẾT SINH NHẬT</div>
+          <h1 id="birthday-directory-title">Web Sinh Nhật</h1>
+          <p>Chọn một trang chúc mừng, mở ngay hoặc sao chép liên kết để gửi cho người ấy.</p>
+        </div>
+        <span class="birthday-spark birthday-spark-a" aria-hidden="true"></span>
+        <span class="birthday-spark birthday-spark-b" aria-hidden="true"></span>
+      </div>
+      <div class="birthday-grid" id="birthday-grid" aria-label="Các mẫu web sinh nhật"></div>
+      <p class="birthday-feedback" id="birthday-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
     </section>
 
     <section class="editor page-section is-hidden" id="editor" aria-labelledby="editor-title">

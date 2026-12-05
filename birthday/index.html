@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#100e18">
+  <title>Chúc mừng sinh nhật</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; --bg:#100e18; --text:#f4f0f7; --muted:#aaa5b7; --coral:#ff766f; --lilac:#c6a8ff; --mint:#8ee3c1; --font:'DM Sans',sans-serif; --display:'Space Grotesk',sans-serif; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; overflow:hidden; background:radial-gradient(ellipse at 50% 86%,rgba(255,118,111,.16),transparent 38%),radial-gradient(ellipse at 80% 12%,rgba(198,168,255,.12),transparent 30%),var(--bg); color:var(--text); font-family:var(--font); }
+    .page { width:min(88vw,780px); min-height:min(78vh,620px); display:grid; grid-template-columns:minmax(260px,.9fr) minmax(260px,1.1fr); align-items:center; gap:clamp(28px,6vw,70px); padding:clamp(28px,6vw,64px); position:relative; border:1px solid rgba(255,255,255,.1); border-radius:18px; background:rgba(25,23,34,.62); box-shadow:0 30px 90px rgba(0,0,0,.38); }
+    .page::before { content:""; position:absolute; inset:14px; border:1px solid rgba(198,168,255,.08); border-radius:12px; pointer-events:none; }
+    .copy { position:relative; z-index:2; }
+    .eyebrow { color:var(--coral); font-size:10px; font-weight:700; letter-spacing:.16em; }
+    h1 { margin:14px 0 16px; font:700 clamp(48px,8vw,76px)/.92 var(--display); letter-spacing:-.065em; }
+    h1 span { display:block; color:var(--lilac); }
+    p { max-width:330px; color:var(--muted); font-size:14px; line-height:1.75; }
+    .back { display:inline-flex; margin-top:18px; color:#e9dfee; text-decoration:none; font-size:12px; }
+    .back span { color:var(--mint); margin-right:7px; }
+    .celebration { height:390px; position:relative; border-radius:50%; background:radial-gradient(circle at 50% 70%,rgba(255,169,164,.28),rgba(198,168,255,.08) 38%,transparent 68%); }
+    .cake { position:absolute; width:180px; height:125px; left:calc(50% - 90px); bottom:54px; border-radius:55% 55% 18% 18%; background:linear-gradient(145deg,#ffc1a7,#d8799f); box-shadow:0 24px 45px rgba(0,0,0,.35),inset 0 12px rgba(255,234,205,.32); }
+    .cake::before { content:""; position:absolute; width:194px; height:38px; left:-7px; top:-15px; border-radius:50%; background:#ffe2c5; box-shadow:0 8px 0 #bb668c; }
+    .candle { position:absolute; width:9px; height:52px; top:-57px; border-radius:6px 6px 2px 2px; background:#fff1bd; box-shadow:0 0 14px rgba(255,210,136,.45); }
+    .candle::before { content:""; position:absolute; width:13px; height:18px; left:-2px; top:-17px; border-radius:50% 50% 50% 8%; background:#ffb17a; transform:rotate(45deg); box-shadow:0 0 22px #ff9b78; animation:flame 1.2s ease-in-out infinite alternate; }
+    .candle-a { left:35px; }.candle-b { left:86px; }.candle-c { right:35px; }
+    .orbit { position:absolute; inset:34px 16px 50px; border:1px solid rgba(255,220,211,.15); border-radius:50%; transform:rotate(-28deg); }
+    .spark { position:absolute; color:#ffe6aa; text-shadow:0 0 16px rgba(255,230,170,.8); animation:twinkle 2.4s ease-in-out infinite alternate; }
+    .s1 { left:12%; top:24%; }.s2 { right:13%; top:32%; color:var(--lilac); animation-delay:-.8s; }.s3 { left:21%; bottom:22%; color:var(--coral); animation-delay:-1.4s; }
+    @keyframes flame { to { transform:rotate(35deg) scale(.86); filter:brightness(1.12); } }
+    @keyframes twinkle { to { transform:scale(.55) rotate(45deg); opacity:.45; } }
+    :focus-visible { outline:2px solid var(--lilac); outline-offset:4px; }
+    @media(max-width:700px){ body{overflow:auto;padding:16px}.page{width:100%;min-height:calc(100vh - 32px);grid-template-columns:1fr;gap:18px;padding:32px 24px 38px}.celebration{height:250px;margin:4px 0 0}.cake{bottom:28px}.copy{align-self:end}.page h1{font-size:52px;margin:10px 0 12px}.page p{font-size:13px;margin-bottom:4px}.celebration{order:-1} }
+    @media(max-width:375px){ body{padding:10px}.page{min-height:calc(100vh - 20px);gap:14px;padding:22px 18px 30px}.celebration{height:220px;margin:0}.cake{width:168px;height:118px;left:calc(50% - 84px);bottom:24px}.cake::before{width:182px}.candle-a{left:33px}.candle-b{left:80px}.candle-c{right:33px}.page h1{font-size:46px}.page p{line-height:1.65}}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+  </style>
+</head>
+<body>
+  <main class="page">
+    <div class="copy">
+      <span class="eyebrow">CHÚC MỪNG SINH NHẬT</span>
+      <h1>Một ngày<span>rực rỡ.</span></h1>
+      <p>Chúc bạn luôn giữ được niềm vui, những khoảnh khắc bình yên và nhiều điều tuyệt đẹp trong năm mới.</p>
+      <a class="back" href="../index.html"><span aria-hidden="true">←</span> Về Khuôn Video</a>
+    </div>
+    <div class="celebration" aria-hidden="true">
+      <div class="orbit"></div>
+      <span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span>
+      <div class="cake"><span class="candle candle-a"></span><span class="candle candle-b"></span><span class="candle candle-c"></span></div>
+    </div>
+  </main>
+</body>
+</html>

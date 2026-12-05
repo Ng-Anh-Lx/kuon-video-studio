@@ -36,9 +36,21 @@
   const localTranscriber = window.VideoStudioLocalTranscriber;
   if (!localTranscriber) throw new Error('Không tải được mô-đun chép lời cục bộ.');
   const $ = (selector) => document.querySelector(selector);
+  // Danh sách mẫu đặt tại đây để dễ bổ sung hoặc đổi đường dẫn.
+  const BIRTHDAY_LINKS = [
+    {
+      name: 'Chúc mừng nhẹ nhàng',
+      description: 'Một trang sinh nhật ấm áp, đèn lung linh và lời chúc hiện dần.',
+      url: './birthday/index.html'
+    }
+  ];
+  let birthdayReturnView = 'library';
   const MAX_PROJECT_SCENE_DURATION_SECONDS = 30;
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
+    birthdayDirectory: $('#birthday-directory'), birthdayGrid: $('#birthday-grid'),
+    birthdayNav: $('#birthday-nav'), birthdayBack: $('#birthday-back'), birthdayFeedback: $('#birthday-feedback'),
+    footer: $('.footer'),
     back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
     sceneCount: $('#scene-count'), addScene: $('#add-scene'), deleteScene: $('#delete-scene'),
     undo: $('#undo-action'), redo: $('#redo-action'), duplicateScene: $('#duplicate-scene'),
@@ -1713,6 +1725,98 @@
     elements.audioInput.value = '';
     elements.audioName.textContent = 'Thêm tệp âm thanh';
     elements.library.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function renderBirthdayLinks() {
+    elements.birthdayGrid.innerHTML = BIRTHDAY_LINKS.map((item, index) => `
+      <article class="birthday-card">
+        <span class="birthday-card-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+        <div class="birthday-card-art" aria-hidden="true">
+          <span class="birthday-cake"><i></i><i></i><i></i></span>
+          <span class="birthday-sparkle sparkle-one">✦</span>
+          <span class="birthday-sparkle sparkle-two">✦</span>
+        </div>
+        <div class="birthday-card-copy">
+          <h2>${escapeHtml(item.name)}</h2>
+          <p>${escapeHtml(item.description)}</p>
+          <span class="birthday-url">${escapeHtml(item.url)}</span>
+          <div class="birthday-actions">
+            <a class="birthday-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Mở trang <span aria-hidden="true">↗</span></a>
+            <button class="birthday-copy" type="button" data-birthday-url="${escapeHtml(item.url)}">Sao chép link</button>
+          </div>
+        </div>
+      </article>
+    `).join('');
+  }
+
+  function showBirthdayDirectory() {
+    birthdayReturnView = elements.editor.classList.contains('is-hidden') ? 'library' : 'editor';
+    document.querySelectorAll('main > .page-section').forEach((section) => section.classList.add('is-hidden'));
+    elements.birthdayDirectory.classList.remove('is-hidden');
+    elements.birthdayNav.setAttribute('aria-expanded', 'true');
+    elements.birthdayNav.setAttribute('aria-current', 'page');
+    elements.exportButtons.forEach((button) => button.disabled = true);
+    if (elements.footer) elements.footer.classList.add('is-hidden');
+    elements.birthdayDirectory.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function hideBirthdayDirectory() {
+    elements.birthdayDirectory.classList.add('is-hidden');
+    elements.birthdayNav.setAttribute('aria-expanded', 'false');
+    elements.birthdayNav.removeAttribute('aria-current');
+    if (elements.footer) elements.footer.classList.remove('is-hidden');
+    elements.birthdayFeedback.textContent = '';
+
+    if (birthdayReturnView === 'editor') {
+      elements.editor.classList.remove('is-hidden');
+      elements.library.classList.add('is-hidden');
+      document.querySelector('.game-library')?.classList.add('is-hidden');
+      elements.editor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toggleExport(true);
+    } else {
+      elements.library.classList.remove('is-hidden');
+      document.querySelector('.game-library')?.classList.remove('is-hidden');
+      elements.library.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  async function copyBirthdayLink(url, button) {
+    let copied = false;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      } else {
+        const input = document.createElement('textarea');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        try {
+          input.select();
+          copied = document.execCommand('copy');
+        } finally {
+          input.remove();
+        }
+      }
+    } catch (error) {
+      elements.birthdayFeedback.classList.add('is-error');
+      elements.birthdayFeedback.textContent =
+        `Không thể sao chép liên kết: ${error instanceof Error ? error.message : String(error)}`;
+      return;
+    }
+
+    if (copied) {
+      const original = button.textContent;
+      button.textContent = 'Đã sao chép';
+      elements.birthdayFeedback.classList.remove('is-error');
+      elements.birthdayFeedback.textContent = 'Đã sao chép liên kết vào bộ nhớ tạm.';
+      window.setTimeout(() => { button.textContent = original; }, 1800);
+    } else {
+      elements.birthdayFeedback.textContent = 'Không thể sao chép liên kết. Hãy sao chép địa chỉ trong thẻ thủ công.';
+      elements.birthdayFeedback.classList.add('is-error');
+    }
   }
 
   function renderAll() {
@@ -6666,6 +6770,12 @@
     if (event.key === 'Enter' || event.key === ' ') event.target.closest('[data-template]')?.click();
   });
   elements.back.addEventListener('click', goBack);
+  elements.birthdayNav.addEventListener('click', showBirthdayDirectory);
+  elements.birthdayBack.addEventListener('click', hideBirthdayDirectory);
+  elements.birthdayGrid.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-birthday-url]');
+    if (button) copyBirthdayLink(button.dataset.birthdayUrl, button);
+  });
   elements.addScene.addEventListener('click', addScene);
   elements.deleteScene.addEventListener('click', deleteScene);
   elements.undo.addEventListener('click', undoEdit);
@@ -6984,6 +7094,7 @@
     .preview-counter { right: var(--scene-counter-right); bottom: var(--scene-counter-bottom); font-size: var(--scene-counter-size); }
   `;
   document.head.append(mediaStyle);
+  renderBirthdayLinks();
   renderTemplateCards();
   document.fonts?.ready.then(() => {
     if (project) updatePreviewRenderVariables();
