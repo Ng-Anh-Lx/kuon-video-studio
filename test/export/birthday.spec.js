@@ -135,22 +135,25 @@ test.describe('Web Sinh Nhật directory', () => {
     const geometry = await page.locator('#galaxy-canvas').evaluate(canvas => ({
       bodyRatio: Number(canvas.dataset.cakeBodyRatio),
       orbitRadius: Number(canvas.dataset.orbitRadius),
+      orbitSpacing: Number(canvas.dataset.orbitSpacing),
       orbitVerticalScale: Number(canvas.dataset.orbitVerticalScale),
       candleCount: Number(canvas.dataset.candleCount),
       dustCount: Number(canvas.dataset.dustCount),
       flameScale: Number(canvas.dataset.flameScale),
       label: canvas.getAttribute('aria-label')
     }));
-    expect(geometry.bodyRatio).toBeGreaterThan(.65);
-    expect(geometry.bodyRatio).toBeLessThan(.85);
-    expect(geometry.orbitRadius).toBeLessThanOrEqual(150);
+    expect(geometry.bodyRatio).toBeGreaterThanOrEqual(.45);
+    expect(geometry.bodyRatio).toBeLessThanOrEqual(.60);
+    expect(geometry.orbitRadius).toBeLessThanOrEqual(160);
+    expect(geometry.orbitSpacing).toBeLessThanOrEqual(10);
     expect(geometry.orbitVerticalScale).toBeGreaterThan(0);
-    expect(geometry.orbitVerticalScale).toBeLessThan(1);
-    expect(geometry.candleCount).toBe(5);
+    expect(geometry.orbitVerticalScale).toBeLessThan(.55);
+    expect(geometry.candleCount).toBe(4);
     expect(geometry.dustCount).toBe(60);
     expect(geometry.flameScale).toBeGreaterThan(.4);
-    expect(geometry.flameScale).toBeLessThan(.6);
+    expect(geometry.flameScale).toBeLessThan(.5);
     expect(geometry.label).toContain('dáng thấp rộng');
+    expect(geometry.label).toContain('bốn ngọn nến');
   });
 
   test('opens the letter, reveals the heart, and completes both birthday scenes', async ({ page }) => {
@@ -240,7 +243,7 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(canvasReady.height).toBe(Math.round(canvasReady.viewportHeight * canvasReady.dpr));
     expect(canvasReady.pixelAlpha).toBeGreaterThan(0);
     expect(canvasReady.label).toContain('vòng quỹ đạo');
-    expect(canvasReady.label).toContain('năm ngọn nến');
+    expect(canvasReady.label).toContain('bốn ngọn nến');
     if (!await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       const firstFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
       await page.waitForTimeout(450);

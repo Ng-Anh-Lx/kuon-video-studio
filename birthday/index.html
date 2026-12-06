@@ -355,7 +355,7 @@
         openLetter: 'Chạm nhẹ để mở thư chúc ♡ MỞ NGAY',
         heartFieldAria: 'Những lời chúc dành cho {{recipient}} xếp thành trái tim',
         continue: 'Tiếp tục đến dải ngân hà →',
-        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và năm ngọn nến',
+        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và bốn ngọn nến',
         cosmosKicker: 'Dành tặng riêng cho {{recipient}} • 02',
         cosmosTitle: 'Tặng {{recipient}}',
         cosmosTitleEnding: 'cả dải ngân hà.',
@@ -397,7 +397,15 @@
           'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
         ]
       },
-      cake: { halfWidth: 112, top: -78, bottom: 78, orbitRadius: 150, orbitVerticalScale: .82, titleOffset: 222 }
+      cake: {
+        halfWidth: 136,
+        top: -50,
+        bottom: 50,
+        orbitRadius: 158,
+        orbitSpacing: 8,
+        orbitVerticalScale: .48,
+        titleOffset: 222
+      }
     };
     const sceneOne = document.querySelector('#scene-one');
     const sceneTwo = document.querySelector('#scene-two');
@@ -446,12 +454,15 @@
       document.querySelector('#scene-two-top').textContent = birthdayContent.copy.sceneTop;
       if (currentSceneStatus) sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
       if (currentWishReply >= 0) wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
-      canvas.dataset.cakeBodyRatio = String((birthdayContent.cake.bottom + 9 - birthdayContent.cake.top) / (birthdayContent.cake.halfWidth * 2));
+      canvas.dataset.cakeBodyRatio = String(
+        (birthdayContent.cake.bottom + 18 - (birthdayContent.cake.top - 24)) / (birthdayContent.cake.halfWidth * 2)
+      );
       canvas.dataset.orbitRadius = String(birthdayContent.cake.orbitRadius);
+      canvas.dataset.orbitSpacing = String(birthdayContent.cake.orbitSpacing);
       canvas.dataset.orbitVerticalScale = String(birthdayContent.cake.orbitVerticalScale);
-      canvas.dataset.candleCount = '5';
+      canvas.dataset.candleCount = '4';
       canvas.dataset.dustCount = '60';
-      canvas.dataset.flameScale = '.48';
+      canvas.dataset.flameScale = '.42';
       const feature = heartField.querySelector('.feature');
       if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
     }
@@ -730,15 +741,15 @@
     }
 
     function drawOrbit(cx, cy, scale, time, index, foreground) {
-      const angle = (reduceMotion ? -.22 : time * (.00012 + index * .000035)) + index * 1.7;
+      const angle = (reduceMotion ? -.12 : time * (.00012 + index * .000035)) + index * .14;
       const colors = ['rgba(119,204,255,.86)', 'rgba(232,155,255,.82)', 'rgba(255,210,143,.82)'];
       ctx.save();
-      ctx.translate(cx, cy + (index - 1) * 15 * scale);
+      ctx.translate(cx, cy + (index - 1) * 6 * scale);
       ctx.rotate(angle);
       ctx.scale(1, birthdayContent.cake.orbitVerticalScale);
+      const radius = (birthdayContent.cake.orbitRadius - index * birthdayContent.cake.orbitSpacing) * scale;
       ctx.beginPath();
-      ctx.ellipse(0, 0, (birthdayContent.cake.orbitRadius - index * 20) * scale,
-        (birthdayContent.cake.orbitRadius - index * 20) * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, radius, radius, 0, 0, Math.PI * 2);
       ctx.strokeStyle = colors[index % colors.length];
       ctx.lineWidth = (foreground ? 3.1 : 2.3) * scale;
       ctx.shadowColor = colors[index % colors.length];
@@ -746,7 +757,6 @@
       ctx.globalAlpha = foreground ? .92 : .72;
       ctx.stroke();
       const beadAngle = angle * 1.8 + index * 2.2;
-      const radius = (birthdayContent.cake.orbitRadius - index * 20) * scale;
       ctx.beginPath();
       ctx.arc(Math.cos(beadAngle) * radius, Math.sin(beadAngle) * radius, 4.1 * scale, 0, Math.PI * 2);
       ctx.fillStyle = '#fff5db';
@@ -868,17 +878,17 @@
         ctx.fill();
       });
 
-      const candleXs = [-70, -35, 0, 35, 70];
+      const candleXs = [-78, -26, 26, 78];
       candleXs.forEach((x, i) => {
         const ellipseY = top + 24 * (1 - Math.sqrt(Math.max(0, 1 - (x / halfWidth) ** 2)));
-        const candleHeight = 24;
+        const candleHeight = 19;
         ctx.save();
         ctx.shadowColor = 'rgba(255,222,167,.52)';
         ctx.shadowBlur = 9;
         const candle = ctx.createLinearGradient(x - 5, ellipseY - candleHeight, x + 5, ellipseY);
-        candle.addColorStop(0, i % 2 ? '#fff1be' : '#c8b7ff');
+        candle.addColorStop(0, '#fff1be');
         candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
-        candle.addColorStop(1, '#8974d4');
+        candle.addColorStop(1, '#d98775');
         drawRoundedRect(x - 5, ellipseY - candleHeight, 10, candleHeight, 4);
         ctx.fillStyle = candle;
         ctx.fill();
@@ -887,7 +897,7 @@
         const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
         ctx.save();
         ctx.translate(x, ellipseY - candleHeight - 3);
-        ctx.scale(.48 + (i % 2) * .04, flicker * .48);
+        ctx.scale(.42, flicker * .42);
         const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 11);
         flame.addColorStop(0, '#fffbe6');
         flame.addColorStop(.24, '#ffe99f');
@@ -895,7 +905,7 @@
         flame.addColorStop(1, 'rgba(255,111,72,0)');
         ctx.fillStyle = flame;
         ctx.shadowColor = '#ffbf73';
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 8;
         ctx.beginPath();
         ctx.moveTo(0, 7);
         ctx.bezierCurveTo(-8, -4, -4, -14, 1, -20);
