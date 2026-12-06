@@ -355,7 +355,7 @@
         openLetter: 'Chạm nhẹ để mở thư chúc ♡ MỞ NGAY',
         heartFieldAria: 'Những lời chúc dành cho {{recipient}} xếp thành trái tim',
         continue: 'Tiếp tục đến dải ngân hà →',
-        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và bốn ngọn nến',
+        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và năm ngọn nến',
         cosmosKicker: 'Dành tặng riêng cho {{recipient}} • 02',
         cosmosTitle: 'Tặng {{recipient}}',
         cosmosTitleEnding: 'cả dải ngân hà.',
@@ -397,7 +397,7 @@
           'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
         ]
       },
-      cake: { halfWidth: 102, top: -94, bottom: 135, orbitRadius: 168, orbitVerticalScale: 1.15, titleOffset: 222 }
+      cake: { halfWidth: 112, top: -78, bottom: 78, orbitRadius: 150, orbitVerticalScale: .82, titleOffset: 222 }
     };
     const sceneOne = document.querySelector('#scene-one');
     const sceneTwo = document.querySelector('#scene-two');
@@ -449,6 +449,9 @@
       canvas.dataset.cakeBodyRatio = String((birthdayContent.cake.bottom + 9 - birthdayContent.cake.top) / (birthdayContent.cake.halfWidth * 2));
       canvas.dataset.orbitRadius = String(birthdayContent.cake.orbitRadius);
       canvas.dataset.orbitVerticalScale = String(birthdayContent.cake.orbitVerticalScale);
+      canvas.dataset.candleCount = '5';
+      canvas.dataset.dustCount = '60';
+      canvas.dataset.flameScale = '.48';
       const feature = heartField.querySelector('.feature');
       if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
     }
@@ -674,6 +677,21 @@
     let stars = [];
     let bokeh = [];
     let streaks = [];
+    const cakeDust = Array.from({length: 32}, (_, i) => ({
+      x: ((i * 47 + 13) % 169) - 84,
+      y: ((i * 71 + 29) % 284) - 138,
+      radius: i % 9 === 0 ? 1.8 : .7 + (i % 3) * .3,
+      phase: i * .61,
+      color: i % 5
+    }));
+    const cakeHaloDust = Array.from({length: 28}, (_, i) => ({
+      angle: i * Math.PI * 2 / 28 + (i % 4) * .025,
+      radiusX: 138 + (i % 5) * 7,
+      radiusY: 92 + (i % 4) * 8,
+      size: i % 7 === 0 ? 1.35 : .55 + (i % 3) * .18,
+      phase: i * .47,
+      color: i % 3
+    }));
 
     function resizeGalaxy() {
       if (sceneTwo.hidden || !ctx) return;
@@ -794,17 +812,19 @@
       }
       ctx.restore();
 
-      for (let i = 0; i < 38; i++) {
-        const x = ((i * 47 + 13) % 169) - 84;
-        const y = ((i * 71 + 29) % 284) - 138;
-        const radius = i % 9 === 0 ? 1.8 : .7 + (i % 3) * .3;
+      cakeDust.forEach((dust, i) => {
+        const twinkle = reduceMotion ? .72 : .48 + .42 * (.5 + .5 * Math.sin(time * .0021 + dust.phase));
         ctx.beginPath();
-        ctx.arc(x, y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = i % 5 === 0 ? 'rgba(255,229,185,.94)' : 'rgba(238,232,255,.76)';
-        ctx.shadowColor = '#b8b2ff';
-        ctx.shadowBlur = i % 5 === 0 ? 8 : 3;
+        ctx.arc(dust.x, dust.y, dust.radius, 0, Math.PI * 2);
+        ctx.fillStyle = dust.color === 0
+          ? `rgba(255,229,185,${twinkle})`
+          : dust.color === 1
+            ? `rgba(184,211,255,${twinkle})`
+            : `rgba(238,192,255,${twinkle})`;
+        ctx.shadowColor = dust.color === 2 ? '#d9a8ff' : '#8bdcff';
+        ctx.shadowBlur = dust.color === 0 ? 8 : 4;
         ctx.fill();
-      }
+      });
       ctx.restore();
 
       ctx.save();
@@ -831,39 +851,58 @@
       ctx.stroke();
       ctx.restore();
 
-      const candleXs = [-58, -20, 20, 58];
+      cakeHaloDust.forEach((dust) => {
+        const x = Math.cos(dust.angle) * dust.radiusX;
+        const y = Math.sin(dust.angle) * dust.radiusY;
+        if (y < -112) return;
+        const twinkle = reduceMotion ? .58 : .38 + .36 * (.5 + .5 * Math.sin(time * .0019 + dust.phase));
+        ctx.beginPath();
+        ctx.arc(x, y, dust.size, 0, Math.PI * 2);
+        ctx.fillStyle = dust.color === 0
+          ? `rgba(184,211,255,${twinkle})`
+          : dust.color === 1
+            ? `rgba(217,168,255,${twinkle})`
+            : `rgba(255,198,225,${twinkle})`;
+        ctx.shadowColor = dust.color === 0 ? '#86cfff' : '#dba3ff';
+        ctx.shadowBlur = dust.size > 1 ? 7 : 3;
+        ctx.fill();
+      });
+
+      const candleXs = [-70, -35, 0, 35, 70];
       candleXs.forEach((x, i) => {
+        const ellipseY = top + 24 * (1 - Math.sqrt(Math.max(0, 1 - (x / halfWidth) ** 2)));
+        const candleHeight = 24;
         ctx.save();
         ctx.shadowColor = 'rgba(255,222,167,.52)';
         ctx.shadowBlur = 9;
-        const candle = ctx.createLinearGradient(x - 6, top - 50, x + 7, top - 5);
+        const candle = ctx.createLinearGradient(x - 5, ellipseY - candleHeight, x + 5, ellipseY);
         candle.addColorStop(0, i % 2 ? '#fff1be' : '#c8b7ff');
         candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
         candle.addColorStop(1, '#8974d4');
-        drawRoundedRect(x - 6, top - 46, 12, 46, 5);
+        drawRoundedRect(x - 5, ellipseY - candleHeight, 10, candleHeight, 4);
         ctx.fillStyle = candle;
         ctx.fill();
         ctx.restore();
 
         const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
         ctx.save();
-        ctx.translate(x, top - 49);
-        ctx.scale(.9 + (i % 2) * .12, flicker);
-        const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 22);
+        ctx.translate(x, ellipseY - candleHeight - 3);
+        ctx.scale(.48 + (i % 2) * .04, flicker * .48);
+        const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 11);
         flame.addColorStop(0, '#fffbe6');
         flame.addColorStop(.24, '#ffe99f');
         flame.addColorStop(.66, '#ffb765');
         flame.addColorStop(1, 'rgba(255,111,72,0)');
         ctx.fillStyle = flame;
         ctx.shadowColor = '#ffbf73';
-        ctx.shadowBlur = 25;
+        ctx.shadowBlur = 12;
         ctx.beginPath();
         ctx.moveTo(0, 7);
-        ctx.bezierCurveTo(-16, -8, -8, -28, 1, -39);
-        ctx.bezierCurveTo(10, -27, 18, -9, 0, 7);
+        ctx.bezierCurveTo(-8, -4, -4, -14, 1, -20);
+        ctx.bezierCurveTo(5, -13, 9, -4, 0, 7);
         ctx.fill();
         ctx.beginPath();
-        ctx.ellipse(0, -13, 3.2, 11, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -7, 2, 6, 0, 0, Math.PI * 2);
         ctx.fillStyle = '#fff9dc';
         ctx.shadowBlur = 9;
         ctx.fill();

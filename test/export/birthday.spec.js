@@ -136,15 +136,20 @@ test.describe('Web Sinh Nhật directory', () => {
       bodyRatio: Number(canvas.dataset.cakeBodyRatio),
       orbitRadius: Number(canvas.dataset.orbitRadius),
       orbitVerticalScale: Number(canvas.dataset.orbitVerticalScale),
+      candleCount: Number(canvas.dataset.candleCount),
+      dustCount: Number(canvas.dataset.dustCount),
+      flameScale: Number(canvas.dataset.flameScale),
       label: canvas.getAttribute('aria-label')
     }));
-    expect(geometry.bodyRatio).toBeGreaterThan(1);
-    expect(geometry.bodyRatio).toBeLessThan(1.25);
-    expect(geometry.orbitRadius).toBeLessThan(200);
-    expect(geometry.orbitVerticalScale).toBeGreaterThan(1);
-    const minimumVerticalReach = geometry.orbitRadius * Math.min(1, geometry.orbitVerticalScale) + 15;
-    expect(minimumVerticalReach).toBeGreaterThanOrEqual(94 + 49 + 39);
-    expect(minimumVerticalReach).toBeGreaterThanOrEqual(135 + 40);
+    expect(geometry.bodyRatio).toBeGreaterThan(.65);
+    expect(geometry.bodyRatio).toBeLessThan(.85);
+    expect(geometry.orbitRadius).toBeLessThanOrEqual(150);
+    expect(geometry.orbitVerticalScale).toBeGreaterThan(0);
+    expect(geometry.orbitVerticalScale).toBeLessThan(1);
+    expect(geometry.candleCount).toBe(5);
+    expect(geometry.dustCount).toBe(60);
+    expect(geometry.flameScale).toBeGreaterThan(.4);
+    expect(geometry.flameScale).toBeLessThan(.6);
     expect(geometry.label).toContain('dáng thấp rộng');
   });
 
@@ -235,7 +240,7 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(canvasReady.height).toBe(Math.round(canvasReady.viewportHeight * canvasReady.dpr));
     expect(canvasReady.pixelAlpha).toBeGreaterThan(0);
     expect(canvasReady.label).toContain('vòng quỹ đạo');
-    expect(canvasReady.label).toContain('bốn ngọn nến');
+    expect(canvasReady.label).toContain('năm ngọn nến');
     if (!await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       const firstFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
       await page.waitForTimeout(450);
