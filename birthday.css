@@ -411,7 +411,7 @@
 
 .birthday-card-copy {
   display: grid;
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto auto auto auto 1fr;
   padding: 18px 18px 16px;
 }
 
@@ -427,6 +427,16 @@
   color: var(--muted);
   font-size: 12px;
   line-height: 1.55;
+}
+
+.birthday-expiry {
+  align-self: end;
+  display: block;
+  margin: 4px 0 0;
+  color: #d8b97a;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 
 .birthday-url {
@@ -446,8 +456,13 @@
   align-self: end;
 }
 
+.birthday-actions:has(.birthday-delete) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+
 .birthday-open,
-.birthday-copy {
+.birthday-copy,
+.birthday-delete {
   min-height: 39px;
   display: inline-flex;
   align-items: center;
@@ -457,6 +472,27 @@
   font-weight: 700;
   cursor: pointer;
   text-decoration: none;
+}
+
+.birthday-delete {
+  min-width: 58px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  background: transparent;
+  color: #bfb4c8;
+  padding: 0 9px;
+}
+
+.birthday-delete:hover {
+  border-color: rgba(255, 118, 111, .38);
+  color: #fff;
+  background: rgba(255, 118, 111, .07);
+}
+
+.birthday-delete:focus-visible,
+.birthday-copy:focus-visible,
+.birthday-open:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
 }
 
 .birthday-open {

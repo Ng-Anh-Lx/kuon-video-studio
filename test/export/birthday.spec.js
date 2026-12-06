@@ -383,8 +383,10 @@ test.describe('Web Sinh Nhật directory', () => {
     await page.locator('#birthday-builder-form').getByRole('button', { name: /Tạo link mới/ }).click();
 
     const url = await page.locator('#birthday-generated-url').getAttribute('href');
-    expect(url).toBe('https://ten-mien-cua-ban.vercel.app/nhat-ky/birthday/index.html?to=Ch%E1%BB%8B+Lan&view=1');
+    expect(url).toContain('https://ten-mien-cua-ban.vercel.app/nhat-ky/birthday/index.html');
     expect(new URL(url).searchParams.get('to')).toBe('Chị Lan');
+    expect(new URL(url).searchParams.get('view')).toBe('1');
+    expect(Number(new URL(url).searchParams.get('exp'))).toBeGreaterThan(Date.now());
     await expect(page.locator('#birthday-builder-status')).toContainText('Đã tạo và lưu link mới');
     const entries = await page.evaluate(() => JSON.parse(
       localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'
@@ -477,6 +479,78 @@ test.describe('Web Sinh Nhật directory', () => {
     await expect(popup).toHaveURL(/birthday\/index\.html\?to=Lan/);
     await expect(popup.locator('#creator-section, #birthday-builder-form')).toHaveCount(0);
     await expect(popup.locator('#scene-one .letter-kicker')).toHaveText('GỬI ĐẾN Lan Anh');
+  });
+
+  test('persists exp, prunes invalid links, renders countdown, and deletes saved links', async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(() => {
+      const liveExp = Date.now() + 3600000;
+      const expiredExp = Date.now() - 1000;
+      localStorage.setItem('kuon-video-studio:birthday-links:v1', JSON.stringify([
+        { name: 'Còn hạn', description: 'Liên kết còn hạn', url: `${location.origin}/birthday/index.html?to=B%E1%BA%A1n&view=1&exp=${liveExp}`, expiresAt: liveExp },
+        { name: 'Đã hết hạn', description: 'Liên kết hết hạn', url: `${location.origin}/birthday/index.html?to=M%E1%BA%B9&view=1&exp=${expiredExp}`, expiresAt: expiredExp },
+        { name: 'Sai thời hạn', description: 'Liên kết sai thời hạn', url: `${location.origin}/birthday/index.html?to=B%E1%BB%91&view=1&exp=abc`, expiresAt: 'abc' }
+      ]));
+    });
+    await page.getByRole('button', { name: 'Web Sinh Nhật' }).click();
+
+    await expect(page.locator('.birthday-card')).toHaveCount(2);
+    const liveCard = page.locator('.birthday-card').filter({ hasText: 'Còn hạn' });
+    await expect(liveCard.locator('.birthday-expiry')).toContainText(/Còn \d+ giờ \d+ phút|Còn \d+ phút/);
+    await liveCard.getByRole('button', { name: /Xóa liên kết sinh nhật/ }).click();
+    await expect(page.locator('.birthday-card')).toHaveCount(1);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'))).toHaveLength(0);
+
+    await page.evaluate(() => localStorage.removeItem('kuon-video-studio:birthday-links:v1'));
+    await page.locator('#birthday-recipient-select').selectOption('mẹ');
+    await page.locator('#birthday-builder-form').getByRole('button', { name: /Tạo link mới/ }).click();
+    const generated = await page.locator('#birthday-generated-url').getAttribute('href');
+    const parsed = new URL(generated);
+    const exp = Number(parsed.searchParams.get('exp'));
+    expect(exp).toBeGreaterThan(Date.now());
+    expect(exp - Date.now()).toBeGreaterThan(23 * 60 * 60 * 1000);
+    const entries = await page.evaluate(() => JSON.parse(localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'));
+    expect(entries).toHaveLength(1);
+    expect(entries[0].expiresAt).toBe(exp);
+  });
+
+  test('expired links show a calm expiry screen and direct links remain usable', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__birthdayAnimationFrames = 0;
+      window.__birthdayCanvasContextCalls = 0;
+      const nativeRequestAnimationFrame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        window.__birthdayAnimationFrames++;
+        return nativeRequestAnimationFrame(callback);
+      };
+      const nativeGetContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        window.__birthdayCanvasContextCalls++;
+        return nativeGetContext.apply(this, args);
+      };
+    });
+    await page.goto(`/birthday/index.html?to=m%E1%BA%B9&view=1&exp=${Date.now() - 1000}`);
+    await expect(page.locator('#expired-screen')).toContainText('Thiệp chúc mừng này đã hết hạn sau 24 giờ');
+    await expect(page.locator('main')).toBeHidden();
+    await expect(page.locator('#scene-one')).toBeHidden();
+    await expect(page.locator('#scene-two')).toBeHidden();
+    const expiredSetup = await page.evaluate(() => ({
+      animationFrames: window.__birthdayAnimationFrames,
+      canvasContextCalls: window.__birthdayCanvasContextCalls,
+      heartCards: document.querySelectorAll('.wish-card').length,
+      canvasWidth: document.querySelector('#galaxy-canvas').width
+    }));
+    expect(expiredSetup.animationFrames).toBe(0);
+    expect(expiredSetup.canvasContextCalls).toBe(0);
+    expect(expiredSetup.heartCards).toBe(0);
+    expect(expiredSetup.canvasWidth).toBe(300);
+
+    await page.goto('/birthday/index.html?to=m%E1%BA%B9&view=1');
+    await expect(page.getByRole('heading', { name: /Chúc Mừng Sinh Nhật/ })).toBeVisible();
+    await expect(page.locator('#expired-screen')).toBeHidden();
+
+    await page.goto('/birthday/index.html?exp=not-a-timestamp');
+    await expect(page.getByRole('heading', { name: /Chúc Mừng Sinh Nhật/ })).toBeVisible();
   });
 
   test('directory lists persisted birthday links and storage updates', async ({ page, context }) => {

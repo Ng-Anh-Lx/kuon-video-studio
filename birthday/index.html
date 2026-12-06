@@ -209,9 +209,70 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation:none !important; transition-duration:.01ms !important; }
     }
+    .expired-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(184,160,207,.16), transparent 24%),
+        radial-gradient(circle at 18% 78%, rgba(233,174,183,.08), transparent 20%),
+        linear-gradient(145deg, #0d1027, #17142a 58%, #090b1d);
+      color: #fff6fb;
+      text-align: center;
+    }
+    .expired-screen[hidden] { display: none; }
+    .expired-screen::before,
+    .expired-screen::after {
+      content: "";
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border: 1px solid rgba(233,174,183,.12);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .expired-screen::before { left: -130px; top: -110px; box-shadow: 0 0 0 38px rgba(184,160,207,.025); }
+    .expired-screen::after { right: -140px; bottom: -120px; box-shadow: 0 0 0 44px rgba(233,174,183,.022); }
+    .expired-card {
+      position: relative;
+      max-width: 560px;
+      padding: 28px 24px;
+    }
+    .expired-mark {
+      display: grid;
+      place-items: center;
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 22px;
+      border: 1px solid rgba(233,174,183,.32);
+      border-radius: 50%;
+      color: #dfaec0;
+      font: 400 32px var(--serif);
+      box-shadow: 0 18px 48px rgba(0,0,0,.18), inset 0 0 18px rgba(233,174,183,.05);
+    }
+    .expired-screen h1 {
+      margin: 0;
+      font-size: clamp(28px, 7vw, 48px);
+      line-height: 1.32;
+      letter-spacing: -.035em;
+      font-weight: 400;
+    }
+    body.is-expired { background: #090b1d; }
+    body.is-expired main { display: none; }
+    body.is-expired #scene-status { display: none; }
   </style>
 </head>
 <body data-scene="one">
+  <section class="expired-screen" id="expired-screen" role="status" aria-live="polite" hidden>
+    <div class="expired-card">
+      <span class="expired-mark" aria-hidden="true">24</span>
+      <h1>Thiệp chúc mừng này đã hết hạn sau 24 giờ</h1>
+    </div>
+  </section>
   <main>
     <section id="scene-one" class="scene is-active" aria-labelledby="scene-one-title">
       <div class="scene-one-shell">
@@ -253,6 +314,25 @@
   </main>
   <div id="scene-status" role="status" aria-live="polite" class="sr-only"></div>
   <script>
+    // Kiểm tra thời hạn trước khi khởi tạo các cảnh và hiệu ứng.
+    const expiryParam = new URLSearchParams(window.location.search).get('exp');
+    let birthdayExpired = false;
+    if (expiryParam !== null && /^\d+$/.test(expiryParam)) {
+      const expiresAt = Number(expiryParam);
+      if (Number.isSafeInteger(expiresAt) && expiresAt > 0 && expiresAt <= Date.now()) {
+        birthdayExpired = true;
+        document.body.classList.add('is-expired');
+        document.body.dataset.scene = 'expired';
+        document.querySelectorAll('main .scene').forEach((scene) => {
+          scene.hidden = true;
+          scene.classList.remove('is-active', 'is-entering', 'is-open');
+        });
+        document.querySelector('#expired-screen').hidden = false;
+        document.title = 'Thiệp sinh nhật đã hết hạn';
+      }
+    }
+
+    if (!birthdayExpired) {
     // Chỉnh lời chúc, nhãn và lựa chọn người nhận tại đây.
     const birthdayContent = {
       defaultRecipient: 'bạn',
@@ -913,6 +993,7 @@
         }
       }
     });
+    }
   </script>
 </body>
 </html>

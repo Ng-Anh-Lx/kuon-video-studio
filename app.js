@@ -1783,18 +1783,65 @@
     try {
       const parsed = JSON.parse(localStorage.getItem(BIRTHDAY_LINKS_KEY) || '[]');
       if (!Array.isArray(parsed)) return [];
-      return parsed
+      const now = Date.now();
+      let changed = false;
+      const live = parsed
         .filter((item) => item && typeof item === 'object')
-        .map((item) => ({
-          name: String(item.name || '').trim().slice(0, 80),
-          description: String(item.description || '').trim().slice(0, 200),
-          url: String(item.url || '').trim()
-        }))
-        .filter((item) => item.name && item.description && isValidBirthdayShareUrl(item.url))
+        .map((item) => {
+          const name = String(item.name || '').trim().slice(0, 80);
+          const description = String(item.description || '').trim().slice(0, 200);
+          const url = String(item.url || '').trim();
+          if (!name || !description || !isValidBirthdayShareUrl(url)) return null;
+
+          let expiresAt = null;
+          let hasExpiresAt = Object.prototype.hasOwnProperty.call(item, 'expiresAt');
+          if (hasExpiresAt) {
+            expiresAt = Number(item.expiresAt);
+            if (!Number.isSafeInteger(expiresAt) || expiresAt <= 0) return null;
+          } else {
+            try {
+              const exp = new URL(url, window.location.href).searchParams.get('exp');
+              if (exp !== null) {
+                expiresAt = Number(exp);
+                if (!/^\d+$/.test(exp) || !Number.isSafeInteger(expiresAt) || expiresAt <= 0) return null;
+              }
+            } catch {
+              return null;
+            }
+          }
+
+          if (expiresAt !== null && expiresAt <= now) return null;
+          try {
+            const exp = new URL(url, window.location.href).searchParams.get('exp');
+            if (expiresAt !== null && (exp === null || String(expiresAt) !== exp)) return null;
+          } catch {
+            return null;
+          }
+          return expiresAt === null
+            ? { name, description, url }
+            : { name, description, url, expiresAt };
+        })
+        .filter(Boolean)
         .slice(0, 100);
+      changed = live.length !== parsed.length;
+      if (changed) {
+        const persisted = live.map(({ name, description, url, expiresAt }) =>
+          expiresAt === null ? { name, description, url } : { name, description, url, expiresAt });
+        localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(persisted));
+      }
+      return live;
     } catch {
       return [];
     }
+  }
+
+  function formatBirthdayRemaining(expiresAt) {
+    const remaining = Math.max(0, Number(expiresAt) - Date.now());
+    const totalMinutes = Math.ceil(remaining / 60000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (hours > 0) return `Còn ${hours} giờ ${minutes} phút`;
+    return `Còn ${minutes} phút`;
   }
 
   function renderBirthdayLinks() {
@@ -1811,9 +1858,11 @@
           <h2>${escapeHtml(item.name)}</h2>
           <p>${escapeHtml(item.description)}</p>
           <span class="birthday-url">${escapeHtml(item.url)}</span>
+          ${item.expiresAt ? `<span class="birthday-expiry" data-birthday-expiry="${Number(item.expiresAt)}" role="timer" aria-live="off">${escapeHtml(formatBirthdayRemaining(item.expiresAt))}</span>` : ''}
           <div class="birthday-actions">
             <a class="birthday-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Mở trang <span aria-hidden="true">↗</span></a>
             <button class="birthday-copy" type="button" data-birthday-url="${escapeHtml(item.url)}">Sao chép link</button>
+            ${item.expiresAt ? `<button class="birthday-delete" type="button" data-birthday-delete="${escapeHtml(item.url)}" aria-label="Xóa liên kết sinh nhật dành cho ${escapeHtml(item.name)}">Xóa</button>` : ''}
           </div>
         </div>
       </article>
@@ -1836,7 +1885,7 @@
         'Link sẽ trỏ đến /birthday/index.html bên dưới địa chỉ triển khai này.';
     } else {
       elements.birthdayBaseNotice.textContent =
-        'Để trống để dùng địa chỉ trang đang triển khai; nếu dùng GitHub Pages, nhập cả đường dẫn kho.';
+        'Để trống để tự dùng địa chỉ và đường dẫn kho của trang đang triển khai.';
     }
   }
 
@@ -1857,6 +1906,7 @@
     }
     url.searchParams.set('to', name);
     url.searchParams.set('view', '1');
+    url.searchParams.set('exp', String(Date.now() + 24 * 60 * 60 * 1000));
     return url;
   }
 
@@ -1890,17 +1940,13 @@
     elements.birthdayGenerated.hidden = false;
 
     try {
-      let entries = [];
-      try {
-        const stored = JSON.parse(localStorage.getItem(BIRTHDAY_LINKS_KEY) || '[]');
-        if (Array.isArray(stored)) entries = stored;
-      } catch {
-        entries = [];
-      }
+      let entries = readBirthdayLinks();
+      const expiresAt = Number(url.searchParams.get('exp'));
       entries.unshift({
         name,
         description: `Lời chúc sinh nhật dành cho ${name}`,
-        url: url.href
+        url: url.href,
+        expiresAt
       });
       localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(entries.slice(0, 100)));
       renderBirthdayLinks();
@@ -6957,10 +7003,34 @@
     );
   });
   updateBirthdayBaseNotice();
+  readBirthdayLinks();
   elements.birthdayGrid.addEventListener('click', (event) => {
+    const deleteButton = event.target.closest('[data-birthday-delete]');
+    if (deleteButton) {
+      const url = deleteButton.dataset.birthdayDelete;
+      try {
+        const entries = readBirthdayLinks().filter((item) => item.url !== url);
+        localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(entries));
+        renderBirthdayLinks();
+        elements.birthdayFeedback.textContent = 'Đã xóa liên kết sinh nhật.';
+      } catch {
+        elements.birthdayFeedback.textContent = 'Không thể xóa liên kết sinh nhật.';
+      }
+      return;
+    }
     const button = event.target.closest('[data-birthday-url]');
     if (button) copyBirthdayLink(button.dataset.birthdayUrl, button);
   });
+  window.setInterval(() => {
+    const labels = elements.birthdayGrid.querySelectorAll('[data-birthday-expiry]');
+    let expired = false;
+    labels.forEach((label) => {
+      const expiresAt = Number(label.dataset.birthdayExpiry);
+      if (expiresAt <= Date.now()) expired = true;
+      else label.textContent = formatBirthdayRemaining(expiresAt);
+    });
+    if (expired) renderBirthdayLinks();
+  }, 30000);
   window.addEventListener('storage', (event) => {
     if (event.key === BIRTHDAY_LINKS_KEY) renderBirthdayLinks();
   });
