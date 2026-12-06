@@ -56,6 +56,7 @@
     birthdayBaseUrl: $('#birthday-base-url'), birthdayBaseNotice: $('#birthday-base-notice'),
     birthdayGenerated: $('#birthday-generated'), birthdayGeneratedUrl: $('#birthday-generated-url'),
     birthdayGeneratedCopy: $('#birthday-generated-copy'), birthdayBuilderStatus: $('#birthday-builder-status'),
+    birthdayDeleteAll: $('#birthday-delete-all'),
     footer: $('.footer'),
     back: $('#back-to-library'), editorTitle: $('#editor-title'), sceneList: $('#scene-list'),
     sceneCount: $('#scene-count'), addScene: $('#add-scene'), deleteScene: $('#delete-scene'),
@@ -1782,7 +1783,10 @@
   function readBirthdayLinks() {
     try {
       const parsed = JSON.parse(localStorage.getItem(BIRTHDAY_LINKS_KEY) || '[]');
-      if (!Array.isArray(parsed)) return [];
+      if (!Array.isArray(parsed)) {
+        localStorage.setItem(BIRTHDAY_LINKS_KEY, '[]');
+        return [];
+      }
       const now = Date.now();
       let changed = false;
       const live = parsed
@@ -1793,44 +1797,50 @@
           const url = String(item.url || '').trim();
           if (!name || !description || !isValidBirthdayShareUrl(url)) return null;
 
-          let expiresAt = null;
-          let hasExpiresAt = Object.prototype.hasOwnProperty.call(item, 'expiresAt');
-          if (hasExpiresAt) {
-            expiresAt = Number(item.expiresAt);
-            if (!Number.isSafeInteger(expiresAt) || expiresAt <= 0) return null;
-          } else {
-            try {
-              const exp = new URL(url, window.location.href).searchParams.get('exp');
-              if (exp !== null) {
-                expiresAt = Number(exp);
-                if (!/^\d+$/.test(exp) || !Number.isSafeInteger(expiresAt) || expiresAt <= 0) return null;
-              }
-            } catch {
-              return null;
-            }
-          }
-
-          if (expiresAt !== null && expiresAt <= now) return null;
           try {
-            const exp = new URL(url, window.location.href).searchParams.get('exp');
-            if (expiresAt !== null && (exp === null || String(expiresAt) !== exp)) return null;
+            const shareUrl = new URL(url, window.location.href);
+            const urlExp = shareUrl.searchParams.get('exp');
+            let expiresAt = null;
+            const hasStoredExpiresAt = Object.prototype.hasOwnProperty.call(item, 'expiresAt');
+
+            if (hasStoredExpiresAt) {
+              const storedExp = Number(item.expiresAt);
+              if (Number.isSafeInteger(storedExp) && storedExp > 0) expiresAt = storedExp;
+            }
+            if (expiresAt === null && urlExp !== null && /^\d+$/.test(urlExp)) {
+              const parsedExp = Number(urlExp);
+              if (Number.isSafeInteger(parsedExp) && parsedExp > 0) expiresAt = parsedExp;
+            }
+            if (expiresAt === null) {
+              if (hasStoredExpiresAt) return null;
+              expiresAt = now + 24 * 60 * 60 * 1000;
+            }
+            if (expiresAt <= now) return null;
+
+            shareUrl.searchParams.set('exp', String(expiresAt));
+            const normalizedUrl = shareUrl.href;
+            const normalized = { name, description, url: normalizedUrl, expiresAt };
+            if (JSON.stringify(normalized) !== JSON.stringify(item)) changed = true;
+            return normalized;
           } catch {
             return null;
           }
-          return expiresAt === null
-            ? { name, description, url }
-            : { name, description, url, expiresAt };
         })
         .filter(Boolean)
         .slice(0, 100);
-      changed = live.length !== parsed.length;
+      changed = changed || live.length !== parsed.length;
       if (changed) {
         const persisted = live.map(({ name, description, url, expiresAt }) =>
-          expiresAt === null ? { name, description, url } : { name, description, url, expiresAt });
+          ({ name, description, url, expiresAt }));
         localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(persisted));
       }
       return live;
-    } catch {
+    } catch (error) {
+      if (elements.birthdayFeedback) {
+        elements.birthdayFeedback.classList.add('is-error');
+        elements.birthdayFeedback.textContent =
+          `Không thể đọc hoặc lưu danh sách link: ${error instanceof Error ? error.message : 'Lỗi lưu trữ trên thiết bị.'}`;
+      }
       return [];
     }
   }
@@ -1867,6 +1877,12 @@
         </div>
       </article>
     `).join('');
+    const savedCount = links.length - BUILT_IN_BIRTHDAY_LINKS.length;
+    elements.birthdayDeleteAll.disabled = savedCount === 0;
+    elements.birthdayDeleteAll.setAttribute(
+      'aria-label',
+      savedCount === 0 ? 'Không có link đã tạo để xóa' : 'Xóa tất cả link đã tạo'
+    );
   }
 
   function isLocalBirthdayOrigin() {
@@ -7004,6 +7020,18 @@
   });
   updateBirthdayBaseNotice();
   readBirthdayLinks();
+  elements.birthdayDeleteAll.addEventListener('click', () => {
+    try {
+      localStorage.setItem(BIRTHDAY_LINKS_KEY, '[]');
+      renderBirthdayLinks();
+      elements.birthdayFeedback.classList.remove('is-error');
+      elements.birthdayFeedback.textContent = 'Đã xóa tất cả link đã tạo. Mẫu mặc định vẫn được giữ.';
+    } catch (error) {
+      elements.birthdayFeedback.classList.add('is-error');
+      elements.birthdayFeedback.textContent =
+        `Không thể xóa các link đã tạo: ${error instanceof Error ? error.message : 'Lỗi lưu trữ trên thiết bị.'}`;
+    }
+  });
   elements.birthdayGrid.addEventListener('click', (event) => {
     const deleteButton = event.target.closest('[data-birthday-delete]');
     if (deleteButton) {
@@ -7012,8 +7040,10 @@
         const entries = readBirthdayLinks().filter((item) => item.url !== url);
         localStorage.setItem(BIRTHDAY_LINKS_KEY, JSON.stringify(entries));
         renderBirthdayLinks();
+        elements.birthdayFeedback.classList.remove('is-error');
         elements.birthdayFeedback.textContent = 'Đã xóa liên kết sinh nhật.';
       } catch {
+        elements.birthdayFeedback.classList.add('is-error');
         elements.birthdayFeedback.textContent = 'Không thể xóa liên kết sinh nhật.';
       }
       return;

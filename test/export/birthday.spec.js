@@ -396,6 +396,21 @@ test.describe('Web Sinh Nhật directory', () => {
     await expect(page.locator('.birthday-card').filter({ hasText: 'Chị Lan' })).toHaveCount(1);
   });
 
+  test('uses the same-origin deployed address when Base URL is blank', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Web Sinh Nhật' }).click();
+    await page.evaluate(() => localStorage.removeItem('kuon-video-studio:birthday-links:v1'));
+
+    await page.locator('#birthday-recipient-select').selectOption('bạn');
+    await page.locator('#birthday-builder-form').getByRole('button', { name: /Tạo link mới/ }).click();
+
+    const generated = await page.locator('#birthday-generated-url').getAttribute('href');
+    const parsed = new URL(generated);
+    expect(parsed.origin).toBe(new URL(page.url()).origin);
+    expect(parsed.pathname).toBe('/birthday/index.html');
+    expect(parsed.searchParams.get('view')).toBe('1');
+  });
+
   test('warns for local links, supports a public override, and saves copyable/openable cards', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/');
@@ -470,7 +485,10 @@ test.describe('Web Sinh Nhật directory', () => {
     await page.getByRole('button', { name: 'Web Sinh Nhật' }).click();
     const validCard = page.locator('.birthday-card').filter({ hasText: 'Liên kết file' });
     await expect(validCard).toHaveCount(1);
-    await expect(validCard.getByRole('link', { name: /Mở trang/ })).toHaveAttribute('href', validUrl);
+    await expect(validCard.getByRole('link', { name: /Mở trang/ })).toHaveAttribute(
+      'href',
+      /birthday\/index\.html\?to=Lan.*&view=1&exp=\d+$/
+    );
 
     const popupPromise = context.waitForEvent('page');
     await validCard.getByRole('link', { name: /Mở trang/ }).click();
@@ -488,18 +506,39 @@ test.describe('Web Sinh Nhật directory', () => {
       const expiredExp = Date.now() - 1000;
       localStorage.setItem('kuon-video-studio:birthday-links:v1', JSON.stringify([
         { name: 'Còn hạn', description: 'Liên kết còn hạn', url: `${location.origin}/birthday/index.html?to=B%E1%BA%A1n&view=1&exp=${liveExp}`, expiresAt: liveExp },
+        { name: 'Bản cũ có exp', description: 'Liên kết cũ đã có exp', url: `${location.origin}/birthday/index.html?to=M%E1%BA%B9&view=1&exp=${liveExp}` },
+        { name: 'Bản cũ không exp', description: 'Liên kết cũ chưa có exp', url: `${location.origin}/birthday/index.html?to=B%E1%BB%91&view=1` },
         { name: 'Đã hết hạn', description: 'Liên kết hết hạn', url: `${location.origin}/birthday/index.html?to=M%E1%BA%B9&view=1&exp=${expiredExp}`, expiresAt: expiredExp },
         { name: 'Sai thời hạn', description: 'Liên kết sai thời hạn', url: `${location.origin}/birthday/index.html?to=B%E1%BB%91&view=1&exp=abc`, expiresAt: 'abc' }
       ]));
     });
     await page.getByRole('button', { name: 'Web Sinh Nhật' }).click();
 
-    await expect(page.locator('.birthday-card')).toHaveCount(2);
+    await expect(page.locator('.birthday-card')).toHaveCount(4);
     const liveCard = page.locator('.birthday-card').filter({ hasText: 'Còn hạn' });
     await expect(liveCard.locator('.birthday-expiry')).toContainText(/Còn \d+ giờ \d+ phút|Còn \d+ phút/);
+    await expect(page.locator('.birthday-card').filter({ hasText: 'Bản cũ có exp' }).locator('.birthday-expiry')).toBeVisible();
+    await expect(page.locator('.birthday-card').filter({ hasText: 'Bản cũ không exp' }).locator('.birthday-expiry')).toBeVisible();
+
+    const migrated = await page.evaluate(() => JSON.parse(
+      localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'
+    ));
+    expect(migrated).toHaveLength(3);
+    for (const entry of migrated) {
+      expect(entry.expiresAt).toBeGreaterThan(Date.now());
+      expect(new URL(entry.url).searchParams.get('exp')).toBe(String(entry.expiresAt));
+    }
+
     await liveCard.getByRole('button', { name: /Xóa liên kết sinh nhật/ }).click();
+    await expect(page.locator('.birthday-card')).toHaveCount(3);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'))).toHaveLength(2);
+
+    await page.getByRole('button', { name: /Xóa tất cả link đã tạo/ }).click();
     await expect(page.locator('.birthday-card')).toHaveCount(1);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'))).toHaveLength(0);
+    await expect(page.locator('#birthday-feedback')).toContainText('Mẫu mặc định vẫn được giữ');
+    expect(await page.evaluate(() => JSON.parse(
+      localStorage.getItem('kuon-video-studio:birthday-links:v1') || '[]'
+    ))).toHaveLength(0);
 
     await page.evaluate(() => localStorage.removeItem('kuon-video-studio:birthday-links:v1'));
     await page.locator('#birthday-recipient-select').selectOption('mẹ');

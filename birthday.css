@@ -302,6 +302,40 @@
   margin-top: 30px;
 }
 
+.birthday-directory-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.birthday-delete-all {
+  min-height: 38px;
+  border: 1px solid rgba(255, 118, 111, .32);
+  border-radius: 7px;
+  background: rgba(255, 118, 111, .06);
+  color: #dfc5d0;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.birthday-delete-all:hover:not(:disabled) {
+  border-color: rgba(255, 118, 111, .58);
+  color: #fff;
+  background: rgba(255, 118, 111, .11);
+}
+
+.birthday-delete-all:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
+}
+
+.birthday-delete-all:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+
 .birthday-card {
   min-height: 390px;
   display: grid;
