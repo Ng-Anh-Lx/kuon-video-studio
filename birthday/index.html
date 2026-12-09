@@ -517,6 +517,7 @@
       canvas.dataset.haloDustRadiusMin = String(birthdayContent.cake.haloDustRadiusMin);
       canvas.dataset.haloDustRadiusMax = String(birthdayContent.cake.haloDustRadiusMax);
       canvas.dataset.sparkleCount = '12';
+      canvas.dataset.glintCount = '8';
       canvas.dataset.flameScale = '.42';
       const feature = heartField.querySelector('.feature');
       if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
@@ -944,8 +945,8 @@
     const cakeDustGlows = ['#fffaf1', '#ffe6b1', '#81e0dc', '#cfc6ff', '#efb1dc'];
     const cakeHaloDust = Array.from({length: birthdayContent.cake.haloDustCount}, (_, i) => ({
       angle: i * Math.PI * 2 / birthdayContent.cake.haloDustCount + (i % 4) * .11,
-      radiusX: 140 + (i * 43 % 82),
-      radiusY: 60 + (i * 31 % 55),
+      radiusX: 170 + (i * 43 % 100),
+      radiusY: 72 + (i * 31 % 25),
       size: birthdayContent.cake.haloDustRadiusMin
         + (i % 4) * ((birthdayContent.cake.haloDustRadiusMax - birthdayContent.cake.haloDustRadiusMin) / 3),
       phase: i * .47,
@@ -1041,7 +1042,8 @@
         const driftX = reduceMotion ? 0 : Math.sin(time * dust.driftSpeed + dust.phase) * 4;
         const driftY = reduceMotion ? 0 : Math.cos(time * dust.driftSpeed * .73 + dust.phase) * 3;
         const x = Math.cos(angle) * dust.radiusX + driftX;
-        const y = Math.sin(angle) * dust.radiusY - 64 + driftY;
+        const y = Math.sin(angle) * dust.radiusY - 33 + driftY;
+        if (y > 52 && Math.abs(x) < 150) return;
         const twinkle = reduceMotion ? .62 : .28 + .62 * (.5 + .5 * Math.sin(time * dust.twinkleSpeed + dust.phase));
         ctx.beginPath();
         ctx.arc(x, y, dust.size / (2 * scale), 0, Math.PI * 2);
@@ -1092,6 +1094,51 @@
         ctx.quadraticCurveTo(-sparkle.size * .2, sparkle.size * .2, -sparkle.size, 0);
         ctx.quadraticCurveTo(-sparkle.size * .2, -sparkle.size * .2, 0, -sparkle.size);
         ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    const cakeGlints = [
+      { x: -205, y: -126, phase: .2, color: 0 },
+      { x: -248, y: -62, phase: 1.1, color: 2 },
+      { x: -188, y: 12, phase: 2.3, color: 1 },
+      { x: -232, y: 72, phase: 3.5, color: 4 },
+      { x: 218, y: -112, phase: 4.7, color: 3 },
+      { x: 254, y: -28, phase: 5.9, color: 0 },
+      { x: 192, y: 34, phase: 7.1, color: 2 },
+      { x: 228, y: 82, phase: 8.3, color: 1 }
+    ].map((glint, index) => ({
+      ...glint,
+      size: .7 + (index % 3) * .24,
+      driftSpeed: .00015 + (index % 4) * .00004,
+      twinkleSpeed: .002 + (index % 4) * .00055
+    }));
+
+    function drawCakeGlints(cx, cy, scale, time) {
+      const colors = ['#fffaf1', '#ffe6b1', '#91ece5', '#d7c9ff', '#efb7df'];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      cakeGlints.forEach((glint) => {
+        const driftX = reduceMotion ? 0 : Math.sin(time * glint.driftSpeed + glint.phase) * 5;
+        const driftY = reduceMotion ? 0 : Math.cos(time * glint.driftSpeed * .8 + glint.phase) * 4;
+        const pulse = reduceMotion ? .56 : .2 + .68 * (.5 + .5 * Math.sin(time * glint.twinkleSpeed + glint.phase));
+        const x = glint.x + driftX;
+        const y = glint.y + driftY;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = colors[glint.color];
+        ctx.shadowColor = colors[glint.color];
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        ctx.arc(x, y, glint.size / scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fffdf7';
+        ctx.shadowBlur = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(.4, glint.size * .34) / scale, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       });
@@ -1423,6 +1470,7 @@
       drawNebulaAura(cx, cy, scale, time);
       drawHaloDust(cx, cy, scale, time);
       drawCakeSparkles(cx, cy, scale, time);
+      drawCakeGlints(cx, cy, scale, time);
       drawCake(cx, cy, scale, time);
       drawCandles(cx, cy, scale, time);
 
