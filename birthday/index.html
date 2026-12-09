@@ -90,13 +90,14 @@
       position:absolute; z-index:5; inset:0; display:grid; place-items:center;
       opacity:0; pointer-events:none; transition:opacity .5s;
     }
+    .heart-stage, .heart-stage * { pointer-events:none; }
     #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); pointer-events:none; }
-    #scene-one.is-open .heart-stage { opacity:1; pointer-events:auto; }
+    #scene-one.is-open .heart-stage { opacity:1; }
     .heart-field {
       position:relative; width:100vw; height:100vh;
     }
     .wish-card {
-      position:absolute; width:58px; min-height:40px; left:50%; top:50%;
+      position:absolute; width:var(--card-w, 58px); min-height:var(--card-h, 40px); left:50%; top:50%;
       display:flex; align-items:center; justify-content:center; text-align:center;
       padding:5px; border:1px solid rgba(168,92,120,.22); background:var(--paper, rgba(255,252,247,.96));
       box-shadow:0 12px 24px rgba(118,78,108,.12); color:#704d62;
@@ -109,6 +110,11 @@
       opacity:1;
       transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(var(--s, 1));
     }
+    .wish-card.edge-card.is-visible {
+      opacity:.96;
+      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.86);
+    }
+    .wish-card.edge-card { overflow:hidden; line-height:1.05; }
     .wish-card.feature {
       width:178px; min-height:116px; z-index:3; padding:18px;
       background:linear-gradient(145deg,#b96c88,#8f5d83); color:white;
@@ -116,7 +122,7 @@
       font-family:var(--serif); font-size:16px; line-height:1.4;
     }
     .wish-card.scatter {
-      width:52px; min-height:38px; background:#fff8df;
+      width:var(--card-w, 52px); min-height:var(--card-h, 38px); background:#fff8df;
     }
     .wish-card.scatter.is-visible {
       opacity:.96; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.86);
@@ -182,8 +188,8 @@
       .letter-copy { padding:28px 20px; }
       .letter h1 { font-size:clamp(46px,15vw,74px); }
       .letter-kicker { margin-bottom:18px; }
-      .wish-card { width:43px; min-height:34px; padding:4px; font-size:7px; }
-      .wish-card.scatter { width:42px; min-height:32px; }
+      .wish-card { width:var(--card-w, 43px); min-height:var(--card-h, 34px); padding:4px; font-size:7px; }
+      .wish-card.scatter { width:var(--card-w, 42px); min-height:var(--card-h, 32px); }
       .wish-card.feature { width:142px; min-height:94px; font-size:13px; }
       .continue-one { bottom:2.5%; }
       .cosmos-shell {
@@ -205,6 +211,19 @@
       .cosmos-copy { padding-top:1svh; }
       .cosmos-copy h2 { font-size:40px; }
       .cosmos-copy p { font-size:12px; }
+    }
+    @media (orientation: landscape) and (max-height: 450px) {
+      .cosmos-shell {
+        padding:12px 7vw; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:3vw;
+      }
+      .cosmos-copy { max-width:370px; }
+      .cosmos-kicker { font-size:9px; }
+      .cosmos-copy h2 { margin:8px 0; font-size:clamp(34px,4.4vw,40px); line-height:.9; }
+      .cosmos-copy p { margin:8px 0; font-size:12px; line-height:1.4; }
+      .wish-button { margin-top:8px; padding:9px 14px; }
+      .wish-status { min-height:16px; margin-top:5px; font-size:11px; line-height:1.35; }
+      .back-button { margin-top:4px; padding:6px 0; }
+      .scene-two-top { top:10px; font-size:8px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation:none !important; transition-duration:.01ms !important; }
@@ -355,7 +374,7 @@
         openLetter: 'Chạm nhẹ để mở thư chúc ♡ MỞ NGAY',
         heartFieldAria: 'Những lời chúc dành cho {{recipient}} xếp thành trái tim',
         continue: 'Tiếp tục đến dải ngân hà →',
-        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với vòng quỹ đạo phát sáng và bốn ngọn nến',
+        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với quầng tinh vân mềm và bốn ngọn nến',
         cosmosKicker: 'Dành tặng riêng cho {{recipient}} • 02',
         cosmosTitle: 'Tặng {{recipient}}',
         cosmosTitleEnding: 'cả dải ngân hà.',
@@ -398,12 +417,19 @@
         ]
       },
       cake: {
-        halfWidth: 136,
-        top: -50,
-        bottom: 50,
-        orbitRadius: 158,
-        orbitSpacing: 8,
-        orbitVerticalScale: .48,
+        lowerHalfWidth: 136,
+        lowerTop: -50,
+        lowerBottom: 50,
+        upperHalfWidth: 88.4,
+        upperTop: -126,
+        upperBottom: -37,
+        lowerSurfaceHeight: 21,
+        upperSurfaceHeight: 16,
+        haloDustCount: 70,
+        haloDustRadiusMin: 1.5,
+        haloDustRadiusMax: 3,
+        flameGlow: 10,
+        flameHaloRadius: 18,
         titleOffset: 222
       }
     };
@@ -455,13 +481,42 @@
       if (currentSceneStatus) sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
       if (currentWishReply >= 0) wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
       canvas.dataset.cakeBodyRatio = String(
-        (birthdayContent.cake.bottom + 18 - (birthdayContent.cake.top - 24)) / (birthdayContent.cake.halfWidth * 2)
+        (birthdayContent.cake.lowerBottom + 18 - (birthdayContent.cake.lowerTop - 24))
+          / (birthdayContent.cake.lowerHalfWidth * 2)
       );
-      canvas.dataset.orbitRadius = String(birthdayContent.cake.orbitRadius);
-      canvas.dataset.orbitSpacing = String(birthdayContent.cake.orbitSpacing);
-      canvas.dataset.orbitVerticalScale = String(birthdayContent.cake.orbitVerticalScale);
+      canvas.dataset.cakeTierCount = '2';
+      canvas.dataset.cakeLowerHalfWidth = String(birthdayContent.cake.lowerHalfWidth);
+      canvas.dataset.cakeUpperHalfWidth = String(birthdayContent.cake.upperHalfWidth);
+      canvas.dataset.cakeUpperTop = String(birthdayContent.cake.upperTop);
+      canvas.dataset.cakeUpperBottom = String(birthdayContent.cake.upperBottom);
+      canvas.dataset.cakeUpperWidthRatio = String(
+        birthdayContent.cake.upperHalfWidth / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakeUpperBaseCenterY = String(birthdayContent.cake.upperBottom - 13);
+      canvas.dataset.cakeLowerTopY = String(birthdayContent.cake.lowerTop);
+      canvas.dataset.cakeUpperBaseRadiusY = String(
+        birthdayContent.cake.upperHalfWidth * birthdayContent.cake.lowerSurfaceHeight
+          / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakePerspectiveRatio = String(
+        birthdayContent.cake.lowerSurfaceHeight / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakeLowerBottomY = String(birthdayContent.cake.lowerBottom);
+      canvas.dataset.auraStyle = 'soft-irregular';
+      canvas.dataset.flameGlow = String(birthdayContent.cake.flameGlow);
+      canvas.dataset.flameHaloRadius = String(birthdayContent.cake.flameHaloRadius);
       canvas.dataset.candleCount = '4';
-      canvas.dataset.dustCount = '60';
+      canvas.dataset.creamRimTierCount = '2';
+      canvas.dataset.topRimPearlsPerTier = '18';
+      canvas.dataset.lowerRimPearlsPerTier = '17';
+      canvas.dataset.bottomRimArc = 'front-half';
+      canvas.dataset.nebulaTextureTierCount = '2';
+      canvas.dataset.candleWash = 'warm-soft';
+      canvas.dataset.dustCount = String(32 + birthdayContent.cake.haloDustCount);
+      canvas.dataset.haloDustCount = String(birthdayContent.cake.haloDustCount);
+      canvas.dataset.haloDustRadiusMin = String(birthdayContent.cake.haloDustRadiusMin);
+      canvas.dataset.haloDustRadiusMax = String(birthdayContent.cake.haloDustRadiusMax);
+      canvas.dataset.sparkleCount = '12';
       canvas.dataset.flameScale = '.42';
       const feature = heartField.querySelector('.feature');
       if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
@@ -487,19 +542,7 @@
     document.head.appendChild(style);
 
     const wishes = birthdayContent.copy.wishes;
-    const heartRows = [
-      [-.58, [-.62, -.42, .42, .62]],
-      [-.40, [-.78, -.58, -.38, -.18, .02, .22, .42, .62, .78]],
-      [-.22, [-.84, -.63, -.42, -.21, 0, .21, .42, .63, .84]],
-      [0, [-.88, -.66, -.44, -.22, 0, .22, .44, .66, .88]],
-      [.22, [-.82, -.62, -.41, -.20, .02, .23, .44, .65]],
-      [.44, [-.70, -.47, -.24, 0, .24, .48, .72]],
-      [.64, [-.55, -.30, -.05, .20, .45]],
-      [.82, [-.36, -.06, .24]],
-      [.98, [-.18, .18]]
-    ];
-
-    function makeCard(text, className, x, y, rotation, scale, color) {
+    function makeCard(text, className, x, y, rotation, scale, color, width, height) {
       const card = document.createElement('div');
       card.className = `wish-card ${className}`;
       card.textContent = text;
@@ -507,70 +550,253 @@
       card.style.setProperty('--y', `${y}px`);
       card.style.setProperty('--r', `${rotation}deg`);
       card.style.setProperty('--s', scale);
+      if (width) card.style.setProperty('--card-w', `${width}px`);
+      if (height) card.style.setProperty('--card-h', `${height}px`);
       if (color) card.style.setProperty('--paper', color);
+      if (className.split(' ').includes('edge-card')) {
+        card.style.height = `${height}px`;
+        card.style.minHeight = `${height}px`;
+        card.style.padding = `${Math.max(1, Math.min(3, height / 10))}px`;
+        card.style.fontSize = `${Math.max(3, Math.min(7, width * .16, height * .22))}px`;
+      }
       return card;
+    }
+
+    function getHeartOutline(count, width, height) {
+      const points = [];
+      const samples = 720;
+      let totalLength = 0;
+      let previous;
+      for (let i = 0; i <= samples; i++) {
+        const angle = i / samples * Math.PI * 2;
+        const normalizedX = 16 * Math.sin(angle) ** 3 / 16;
+        const normalizedY = -(13 * Math.cos(angle) - 5 * Math.cos(2 * angle)
+          - 2 * Math.cos(3 * angle) - Math.cos(4 * angle));
+        const point = {
+          x: normalizedX * width / 2,
+          y: (normalizedY - 5) * height / 24
+        };
+        if (previous) totalLength += Math.hypot(point.x - previous.x, point.y - previous.y);
+        points.push({ ...point, length: totalLength });
+        previous = point;
+      }
+
+      const outline = [];
+      let sampleIndex = 0;
+      for (let i = 0; i < count; i++) {
+        const target = totalLength * i / count;
+        while (sampleIndex < points.length - 1 && points[sampleIndex].length < target) sampleIndex++;
+        const point = points[sampleIndex];
+        outline.push({ x: point.x, y: point.y });
+      }
+      return outline;
+    }
+
+    function heartCardBounds(point, width, height, rotation) {
+      const radians = Math.abs(rotation) * Math.PI / 180;
+      const halfWidth = (width * Math.cos(radians) + height * Math.sin(radians)) / 2 + 3;
+      const halfHeight = (height * Math.cos(radians) + width * Math.sin(radians)) / 2 + 3;
+      return { left: point.x - halfWidth, right: point.x + halfWidth, top: point.y - halfHeight, bottom: point.y + halfHeight };
+    }
+
+    function overlaps(a, b) {
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    }
+
+    function makeEdgeSlots(rect, count, cardWidth, cardHeight, occupied, safeBounds) {
+      if (count <= 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const gap = 4;
+      for (let shrink = 0; shrink <= 26; shrink++) {
+        const width = Math.max(1, cardWidth - shrink * 2);
+        const height = Math.max(1, cardHeight - shrink * 2);
+        const rotation = 6 * Math.PI / 180;
+        const halfWidth = (width * Math.cos(rotation) + height * Math.sin(rotation)) / 2 + 1;
+        const halfHeight = (height * Math.cos(rotation) + width * Math.sin(rotation)) / 2 + 1;
+        const availableWidth = safeBounds.right - safeBounds.left - halfWidth * 2;
+        const availableHeight = safeBounds.bottom - safeBounds.top - halfHeight * 2;
+        if (availableWidth < 0 || availableHeight < 0) continue;
+
+        const stepX = halfWidth * 2 + gap;
+        const stepY = halfHeight * 2 + gap;
+        const columns = Math.floor((availableWidth + gap) / stepX) + 1;
+        const rows = Math.floor((availableHeight + gap) / stepY) + 1;
+        const firstX = (safeBounds.left + safeBounds.right - (columns - 1) * stepX) / 2;
+        const firstY = (safeBounds.top + safeBounds.bottom - (rows - 1) * stepY) / 2;
+        const pairs = [];
+        for (let row = 0; row < rows; row++) {
+          for (let column = 0; column < columns; column++) {
+            const mirrorRow = rows - row - 1;
+            const mirrorColumn = columns - column - 1;
+            if (row > mirrorRow || (row === mirrorRow && column > mirrorColumn)) continue;
+            const points = [{
+              x: firstX + column * stepX,
+              y: firstY + row * stepY
+            }];
+            if (row !== mirrorRow || column !== mirrorColumn) {
+              points.push({
+                x: firstX + mirrorColumn * stepX,
+                y: firstY + mirrorRow * stepY
+              });
+            } else if (count % 2 === 0) {
+              continue;
+            }
+            pairs.push({
+              points,
+              ring: Math.min(row, mirrorRow, column, mirrorColumn),
+              angle: Math.atan2(points[0].y - (safeBounds.top + safeBounds.bottom) / 2,
+                points[0].x - (safeBounds.left + safeBounds.right) / 2)
+            });
+          }
+        }
+        pairs.sort((a, b) => a.ring - b.ring || a.angle - b.angle);
+
+        const slots = [];
+        const placed = occupied.map(bounds => ({ ...bounds }));
+        for (const pair of pairs) {
+          const pairBounds = pair.points.map(point => ({
+            left: point.x - halfWidth,
+            right: point.x + halfWidth,
+            top: point.y - halfHeight,
+            bottom: point.y + halfHeight
+          }));
+          if (pairBounds.some(bounds => placed.some(other => overlaps(bounds, other)))) continue;
+          slots.push(...pair.points);
+          placed.push(...pairBounds);
+          if (slots.length === count) {
+            return { slots, width, height };
+          }
+        }
+        if (width === 1 && height === 1) break;
+      }
+
+      return { slots: [], width: 1, height: 1 };
     }
 
     function buildHeart() {
       heartField.replaceChildren();
       const rect = heartField.getBoundingClientRect();
-      const mobile = window.matchMedia('(max-width: 760px)').matches;
-      const cardWidth = mobile ? 43 : 58;
-      const cardHeight = mobile ? 34 : 40;
-      const reachX = Math.hypot(cardWidth, cardHeight) / 2 + 5;
-      const reachY = Math.hypot(cardWidth, cardHeight) / 2 + 5;
-      const scaleX = Math.min(rect.width * .31, (rect.width / 2 - reachX) / .9);
-      const scaleY = Math.min(rect.height * .30, (rect.height / 2 - reachY) / 1.08);
+      const mobile = rect.width <= 760 || rect.height <= 520;
+      heartField.dataset.layoutViewportWidth = String(rect.width);
+      heartField.dataset.layoutViewportHeight = String(rect.height);
+      const header = sceneOne.querySelector('.one-top').getBoundingClientRect();
+      const continueBounds = continueOne.getBoundingClientRect();
+      const safeBounds = {
+        left: -rect.width / 2 + 12,
+        right: rect.width / 2 - 12,
+        top: header.bottom - rect.top - rect.height / 2 + 12,
+        bottom: continueBounds.top - rect.top - rect.height / 2 - 12
+      };
+      const safeWidth = safeBounds.right - safeBounds.left;
+      const safeHeight = safeBounds.bottom - safeBounds.top;
+      const safeCenterY = (safeBounds.top + safeBounds.bottom) / 2;
+      const compactLandscape = mobile && rect.width > rect.height;
+      const cardWidth = compactLandscape ? 30 : mobile ? 38 : 58;
+      const cardHeight = compactLandscape ? 24 : mobile ? 30 : 40;
+      const maxHeartHeight = Math.max(80, (safeHeight - cardHeight - 14) / 1.205);
+      const heartWidth = mobile
+        ? Math.min(rect.width * .7, rect.height * 1.1)
+        : Math.min(rect.width * .49, rect.height * .76);
+      const heartHeight = mobile
+        ? Math.min(rect.height * .62, heartWidth * 1.6, maxHeartHeight)
+        : Math.min(rect.height * .76, heartWidth * .78, maxHeartHeight);
+      // Đường tim lệch đáy tự nhiên; dịch tâm theo hệ số biên để giữ đủ khoảng an toàn hai đầu.
+      const centerY = safeCenterY + heartHeight * .1026;
+      const heartCardCount = mobile ? 16 : 24;
       const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
-      let index = 0;
-      heartRows.forEach(([row, columns]) => columns.forEach(column => {
+      const featureWidth = mobile ? 150 : 178;
+      const featureHeight = mobile ? 108 : 116;
+      const featureBounds = {
+        left: -featureWidth / 2 - 8,
+        right: featureWidth / 2 + 8,
+        top: centerY - featureHeight / 2 - 8,
+        bottom: centerY + featureHeight / 2 + 8
+      };
+      // Tâm đường cong được tính theo chu vi thật, tạo viền tim rỗng quanh tấm thiệp trung tâm.
+      const outline = getHeartOutline(heartCardCount, heartWidth, heartHeight);
+      const heartCards = outline.map((point, index) => {
+        const rotation = ((index % 5) - 2) * 1.8;
+        const placedPoint = { ...point, y: point.y + centerY };
         const card = makeCard(
           wishes[index],
           'heart-card',
-          column * scaleX,
-          row * scaleY,
-          ((index % 7) - 3) * 1.8,
-          .92 + (index % 4) * .035,
-          papers[index % papers.length]
+          placedPoint.x,
+          placedPoint.y,
+          rotation,
+          .94 + (index % 3) * .025,
+          papers[index % papers.length],
+          cardWidth,
+          cardHeight
         );
         card.dataset.sequence = String(index);
         heartField.appendChild(card);
-        index++;
-      }));
+        let bounds = heartCardBounds(placedPoint, card.offsetWidth, card.offsetHeight, rotation);
+        for (let attempt = 0; overlaps(bounds, featureBounds) && attempt < 24; attempt++) {
+          const offsetY = placedPoint.y - centerY;
+          const distance = Math.hypot(placedPoint.x, offsetY) || 1;
+          placedPoint.x += placedPoint.x / distance * 4;
+          placedPoint.y += offsetY / distance * 4;
+          card.style.setProperty('--x', `${placedPoint.x}px`);
+          card.style.setProperty('--y', `${placedPoint.y}px`);
+          bounds = heartCardBounds(placedPoint, card.offsetWidth, card.offsetHeight, rotation);
+        }
+        return { card, bounds };
+      });
 
+      const occupied = heartCards.map(({ bounds }) => bounds);
+      occupied.push(featureBounds);
+      const edgeWishCount = wishes.length - heartCardCount;
       const scatterWishes = birthdayContent.copy.scatterWishes;
-      const scatterPoints = [
-        [.05, .09], [.22, .07], [.40, .1], [.58, .07], [.77, .1], [.95, .08],
-        [.96, .25], [.92, .43], [.96, .61], [.92, .78], [.95, .92],
-        [.77, .92], [.58, .95], [.40, .91], [.22, .94], [.05, .9],
-        [.04, .72], [.08, .54], [.04, .34], [.2, .26], [.38, .22],
-        [.57, .25], [.78, .26], [.25, .48], [.78, .47], [.24, .7],
-        [.76, .7], [.5, .84]
-      ];
-      const scatterWidth = mobile ? 42 : 52;
-      const scatterHeight = mobile ? 32 : 38;
-      const scatterSafeX = Math.hypot(scatterWidth, scatterHeight) / 2 + 5;
-      const scatterSafeY = scatterSafeX;
-      scatterWishes.forEach((wish, i) => {
-        const [pointX, pointY] = scatterPoints[i];
-        const targetX = scatterSafeX + pointX * (rect.width - scatterSafeX * 2);
-        const targetY = scatterSafeY + pointY * (rect.height - scatterSafeY * 2);
-        const x = targetX - rect.width / 2;
-        const y = targetY - rect.height / 2;
-        heartField.appendChild(makeCard(wish, 'scatter', x, y, ((i % 5) - 2) * 4, .86,
-          i % 2 ? '#fff7dd' : '#fff3f4'));
+      const edgeLayout = makeEdgeSlots(
+        rect,
+        edgeWishCount + scatterWishes.length,
+        mobile ? 42 : 52,
+        mobile ? 32 : 38,
+        occupied,
+        safeBounds
+      );
+      const { slots: edgeSlots, width: edgeCardWidth, height: edgeCardHeight } = edgeLayout;
+      heartField.dataset.layout = 'responsive-heart-outline';
+      heartField.dataset.heartCardCount = String(heartCardCount);
+      heartField.dataset.heartWidth = String(heartWidth);
+      heartField.dataset.heartHeight = String(heartHeight);
+      heartField.dataset.safeTop = String(safeBounds.top + rect.height / 2);
+      heartField.dataset.safeBottom = String(safeBounds.bottom + rect.height / 2);
+      heartField.dataset.safeInset = '12';
+      heartField.dataset.edgeCardCount = String(edgeSlots.length);
+      let edgeIndex = 0;
+      scatterWishes.forEach((wish, index) => {
+        const point = edgeSlots[edgeIndex++];
+        heartField.appendChild(makeCard(wish, 'scatter edge-card', point.x, point.y,
+          ((index % 5) - 2) * 3, .86, index % 2 ? '#fff7dd' : '#fff3f4',
+          edgeCardWidth, edgeCardHeight));
+      });
+      wishes.slice(heartCardCount).forEach((wish, index) => {
+        const point = edgeSlots[edgeIndex++];
+        const card = makeCard(wish, 'edge-card overflow-card', point.x, point.y,
+          ((index % 5) - 2) * 3, .86, papers[index % papers.length], edgeCardWidth, edgeCardHeight);
+        card.dataset.sequence = String(heartCardCount + index);
+        heartField.appendChild(card);
       });
 
       const feature = makeCard(
         personalize(birthdayContent.copy.featuredWish),
         'feature',
         0,
-        0,
+        centerY,
         -2,
         1,
-        '#a95f83'
+        '#a95f83',
+        featureWidth,
+        featureHeight
       );
+      feature.style.width = `${featureWidth}px`;
+      feature.style.height = `${featureHeight}px`;
+      feature.style.minHeight = `${featureHeight}px`;
+      feature.style.fontSize = mobile ? '13px' : '16px';
+      feature.style.padding = mobile ? '12px' : '18px';
       heartField.appendChild(feature);
+      heartField.dataset.featureWidth = String(featureWidth);
+      heartField.dataset.featureHeight = String(featureHeight);
       heartField.dataset.phase = 'heart';
       sceneOne.querySelector('.heart-stage').setAttribute('aria-hidden', 'false');
     }
@@ -583,7 +809,7 @@
     function revealInSequence() {
       clearRevealTimers();
       const hearts = [...heartField.querySelectorAll('.heart-card')];
-      const scatter = [...heartField.querySelectorAll('.scatter')];
+      const scatter = [...heartField.querySelectorAll('.edge-card')];
       const feature = heartField.querySelector('.feature');
       const step = reduceMotion ? 0 : 42;
       const heartTime = step * (hearts.length - 1);
@@ -611,6 +837,23 @@
           continueOne.focus({ preventScroll: true });
         }, reduceMotion ? 0 : 680));
       }, featureStart));
+    }
+
+    function reflowHeart() {
+      if (sceneOne.hidden || !sceneOne.classList.contains('is-open')) return;
+      const rect = heartField.getBoundingClientRect();
+      if (Number(heartField.dataset.layoutViewportWidth) === rect.width
+        && Number(heartField.dataset.layoutViewportHeight) === rect.height) return;
+      const wasReady = heartField.dataset.phase === 'ready';
+      buildHeart();
+      if (wasReady) {
+        heartField.querySelectorAll('.wish-card').forEach(card => card.classList.add('is-visible'));
+        heartField.dataset.phase = 'ready';
+        continueOne.disabled = false;
+        continueOne.classList.add('is-ready');
+      } else {
+        revealInSequence();
+      }
     }
 
     openLetter.addEventListener('click', () => {
@@ -695,13 +938,17 @@
       phase: i * .61,
       color: i % 5
     }));
-    const cakeHaloDust = Array.from({length: 28}, (_, i) => ({
-      angle: i * Math.PI * 2 / 28 + (i % 4) * .025,
-      radiusX: 138 + (i % 5) * 7,
-      radiusY: 92 + (i % 4) * 8,
-      size: i % 7 === 0 ? 1.35 : .55 + (i % 3) * .18,
+    const cakeDustColors = ['255,250,241', '255,230,177', '129,224,220', '207,198,255', '239,177,220'];
+    const cakeDustGlows = ['#fffaf1', '#ffe6b1', '#81e0dc', '#cfc6ff', '#efb1dc'];
+    const cakeHaloDust = Array.from({length: birthdayContent.cake.haloDustCount}, (_, i) => ({
+      angle: i * Math.PI * 2 / birthdayContent.cake.haloDustCount + (i % 4) * .11,
+      radiusX: 112 + (i * 43 % 76),
+      radiusY: 58 + (i * 31 % 98),
+      size: birthdayContent.cake.haloDustRadiusMin
+        + (i % 4) * ((birthdayContent.cake.haloDustRadiusMax - birthdayContent.cake.haloDustRadiusMin) / 3),
       phase: i * .47,
-      color: i % 3
+      angularVelocity: (i % 2 === 0 ? 1 : -1) * (.000012 + (i % 5) * .000004),
+      color: i % 4
     }));
 
     function resizeGalaxy() {
@@ -740,156 +987,336 @@
       ctx.roundRect(x, y, width, height, radius);
     }
 
-    function drawOrbit(cx, cy, scale, time, index, foreground) {
-      const angle = (reduceMotion ? -.12 : time * (.00012 + index * .000035)) + index * .14;
-      const colors = ['rgba(119,204,255,.86)', 'rgba(232,155,255,.82)', 'rgba(255,210,143,.82)'];
-      ctx.save();
-      ctx.translate(cx, cy + (index - 1) * 6 * scale);
-      ctx.rotate(angle);
-      ctx.scale(1, birthdayContent.cake.orbitVerticalScale);
-      const radius = (birthdayContent.cake.orbitRadius - index * birthdayContent.cake.orbitSpacing) * scale;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, radius, radius, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = colors[index % colors.length];
-      ctx.lineWidth = (foreground ? 3.1 : 2.3) * scale;
-      ctx.shadowColor = colors[index % colors.length];
-      ctx.shadowBlur = (foreground ? 19 : 15) * scale;
-      ctx.globalAlpha = foreground ? .92 : .72;
-      ctx.stroke();
-      const beadAngle = angle * 1.8 + index * 2.2;
-      ctx.beginPath();
-      ctx.arc(Math.cos(beadAngle) * radius, Math.sin(beadAngle) * radius, 4.1 * scale, 0, Math.PI * 2);
-      ctx.fillStyle = '#fff5db';
-      ctx.shadowBlur = 20 * scale;
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawCake(cx, cy, scale, time) {
-      const { halfWidth, top, bottom } = birthdayContent.cake;
+    function drawNebulaAura(cx, cy, scale, time) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.scale(scale, scale);
+      const drift = reduceMotion ? 0 : Math.sin(time * .00024) * 3;
+      ctx.translate(drift, 0);
 
-      ctx.save();
-      ctx.shadowColor = 'rgba(119,117,255,.55)';
-      ctx.shadowBlur = 42;
+      // Quầng mây bất quy tắc đặt sau bánh; lớp sáng loang mềm thay cho các vòng elip.
       ctx.beginPath();
-      ctx.ellipse(0, bottom + 19, halfWidth + 34, 21, 0, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(13,15,49,.92)';
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(-halfWidth, top);
-      ctx.lineTo(-halfWidth, bottom - 18);
-      ctx.bezierCurveTo(-halfWidth, bottom + 18, halfWidth, bottom + 18, halfWidth, bottom - 18);
-      ctx.lineTo(halfWidth, top);
+      ctx.moveTo(-168, 57);
+      ctx.bezierCurveTo(-193, 19, -159, -83, -119, -101);
+      ctx.bezierCurveTo(-83, -142, -32, -113, 2, -127);
+      ctx.bezierCurveTo(51, -151, 87, -113, 123, -103);
+      ctx.bezierCurveTo(177, -77, 193, 9, 164, 43);
+      ctx.bezierCurveTo(190, 86, 145, 122, 102, 117);
+      ctx.bezierCurveTo(55, 144, 10, 112, -28, 132);
+      ctx.bezierCurveTo(-76, 148, -114, 117, -130, 103);
+      ctx.bezierCurveTo(-168, 94, -190, 76, -168, 57);
       ctx.closePath();
-      ctx.shadowColor = 'rgba(138,109,255,.78)';
-      ctx.shadowBlur = 34;
-      const body = ctx.createLinearGradient(-halfWidth - 9, -30, halfWidth + 9, 52);
-      body.addColorStop(0, '#eab9dd');
-      body.addColorStop(.2, '#8774ce');
-      body.addColorStop(.48, '#343d8d');
-      body.addColorStop(.73, '#251e61');
-      body.addColorStop(1, '#101e50');
+      ctx.clip();
+
+      const rearGlow = ctx.createRadialGradient(-7, 45, 10, -5, 44, 178);
+      rearGlow.addColorStop(0, 'rgba(135,147,255,.22)');
+      rearGlow.addColorStop(.24, 'rgba(111,106,237,.12)');
+      rearGlow.addColorStop(.45, 'rgba(165,112,227,.04)');
+      rearGlow.addColorStop(.72, 'rgba(165,112,227,0)');
+      rearGlow.addColorStop(1, 'rgba(122,104,224,0)');
+      ctx.fillStyle = rearGlow;
+      ctx.fillRect(-205, -165, 410, 345);
+
+      const footGlow = ctx.createRadialGradient(2, 76, 4, 2, 76, 147);
+      footGlow.addColorStop(0, 'rgba(251,187,224,.22)');
+      footGlow.addColorStop(.15, 'rgba(171,149,255,.15)');
+      footGlow.addColorStop(.32, 'rgba(105,161,255,.06)');
+      footGlow.addColorStop(.5, 'rgba(105,161,255,0)');
+      footGlow.addColorStop(1, 'rgba(105,161,255,0)');
+      ctx.fillStyle = footGlow;
+      ctx.fillRect(-165, -74, 330, 300);
+      ctx.restore();
+    }
+
+    function drawHaloDust(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      cakeHaloDust.forEach((dust) => {
+        const angle = dust.angle + (reduceMotion ? 0 : time * dust.angularVelocity);
+        const spiral = reduceMotion ? 0 : Math.sin(time * .0006 + dust.phase) * 5;
+        const x = Math.cos(angle) * (dust.radiusX + spiral);
+        const y = Math.sin(angle) * dust.radiusY - 20 + (reduceMotion ? 0 : Math.cos(time * .00045 + dust.phase) * 4);
+        const twinkle = reduceMotion ? .62 : .28 + .62 * (.5 + .5 * Math.sin(time * .0027 + dust.phase));
+        ctx.beginPath();
+        ctx.arc(x, y, dust.size / scale, 0, Math.PI * 2);
+        ctx.fillStyle = dust.color === 0
+          ? `rgba(255,244,218,${twinkle})`
+          : dust.color === 1
+            ? `rgba(129,224,220,${twinkle})`
+            : dust.color === 2
+              ? `rgba(207,198,255,${twinkle})`
+              : `rgba(239,177,220,${twinkle})`;
+        ctx.shadowColor = ['#fff0c8', '#8ee2dd', '#c8baff', '#e9a9dc'][dust.color];
+        ctx.shadowBlur = 6;
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    const cakeSparkles = Array.from({length: 12}, (_, i) => ({
+      angle: i * Math.PI * 2 / 12 + (i % 3) * .18,
+      radiusX: 145 + (i % 4) * 17,
+      radiusY: 92 + (i % 5) * 14,
+      size: 3.8 + (i % 3) * 1,
+      phase: i * .83,
+      speed: (i % 2 === 0 ? 1 : -1) * (.000006 + (i % 3) * .000002),
+      color: i % 4
+    }));
+
+    function drawCakeSparkles(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      // Các ngôi sao 4 cánh nổi độc lập, không tạo đường quỹ đạo cắt mặt bánh.
+      cakeSparkles.forEach((sparkle) => {
+        const drift = reduceMotion ? 0 : time * sparkle.speed;
+        const angle = sparkle.angle + drift;
+        const x = Math.cos(angle) * (sparkle.radiusX + (reduceMotion ? 0 : Math.sin(time * .0008 + sparkle.phase) * 3));
+        const y = Math.sin(angle) * sparkle.radiusY - 25
+          + (reduceMotion ? 0 : Math.sin(time * .0007 + sparkle.phase) * 4);
+        const pulse = reduceMotion ? .72 : .3 + .64 * (.5 + .5 * Math.sin(time * .003 + sparkle.phase));
+        const shades = ['#fff3c9', '#91ece5', '#d7c9ff', '#efb7df'];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(reduceMotion ? .3 : time * .00011 + sparkle.phase);
+        ctx.fillStyle = shades[sparkle.color];
+        ctx.shadowColor = shades[sparkle.color];
+        ctx.shadowBlur = 10;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.moveTo(0, -sparkle.size);
+        ctx.quadraticCurveTo(sparkle.size * .2, -sparkle.size * .2, sparkle.size, 0);
+        ctx.quadraticCurveTo(sparkle.size * .2, sparkle.size * .2, 0, sparkle.size);
+        ctx.quadraticCurveTo(-sparkle.size * .2, sparkle.size * .2, -sparkle.size, 0);
+        ctx.quadraticCurveTo(-sparkle.size * .2, -sparkle.size * .2, 0, -sparkle.size);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function drawPearls(radiusX, radiusY, centerY, startAngle, endAngle, count, size, closed, opacity = 1) {
+      const shades = [
+        { light: '#dce8ff', mid: '#aab9ee', edge: '#7885c7', glow: '#afc8ff' },
+        { light: '#f0dfff', mid: '#c4a8e8', edge: '#9178c2', glow: '#d2b0ff' },
+        { light: '#ffe3f1', mid: '#ddaed0', edge: '#aa7fae', glow: '#f0b7df' }
+      ];
+      for (let index = 0; index < count; index++) {
+        const progress = index / (closed ? count : count - 1);
+        const angle = startAngle + progress * (endAngle - startAngle);
+        const x = radiusX * Math.cos(angle);
+        const y = centerY + radiusY * Math.sin(angle);
+        const shade = shades[index % shades.length];
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.translate(x, y);
+        const pearl = ctx.createRadialGradient(-size * .3, -size * .35, .2, 0, 0, size);
+        pearl.addColorStop(0, shade.light);
+        pearl.addColorStop(.48, shade.mid);
+        pearl.addColorStop(1, shade.edge);
+        ctx.fillStyle = pearl;
+        ctx.shadowColor = shade.glow;
+        ctx.shadowBlur = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,250,255,.72)';
+        ctx.beginPath();
+        ctx.arc(-size * .3, -size * .34, size * .23, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawCakeTier(tier, time, lowerTier) {
+      const { halfWidth, top, bottom, surfaceHeight } = tier;
+      // Đáy cong nhẹ theo phối cảnh; cung tầng trên khớp với mặt kem tầng dưới.
+      const baseCenterY = tier.baseCenterY ?? bottom - 13;
+      const baseRadiusY = tier.baseRadiusY;
+      const tierPhase = lowerTier ? .15 : 1.05;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-halfWidth, top + 2);
+      ctx.lineTo(-halfWidth, baseCenterY);
+      ctx.bezierCurveTo(
+        -halfWidth, baseCenterY + baseRadiusY,
+        halfWidth, baseCenterY + baseRadiusY,
+        halfWidth, baseCenterY
+      );
+      ctx.lineTo(halfWidth, top + 2);
+      ctx.closePath();
+      ctx.shadowColor = 'rgba(138,109,255,.48)';
+      ctx.shadowBlur = 30;
+      const body = ctx.createLinearGradient(-halfWidth, top, halfWidth, bottom);
+      body.addColorStop(0, '#d7a9d8');
+      body.addColorStop(.2, '#8778cb');
+      body.addColorStop(.48, '#4b4b9e');
+      body.addColorStop(.76, '#303b83');
+      body.addColorStop(1, '#1c2b63');
       ctx.fillStyle = body;
       ctx.fill();
       ctx.shadowBlur = 0;
       ctx.clip();
 
-      const nebula = ctx.createRadialGradient(-23, -8, 8, 6, 8, halfWidth * 1.35);
-      nebula.addColorStop(0, 'rgba(248,174,220,.76)');
-      nebula.addColorStop(.32, 'rgba(122,104,224,.47)');
-      nebula.addColorStop(.68, 'rgba(49,109,203,.3)');
-      nebula.addColorStop(1, 'rgba(12,21,69,.04)');
-      ctx.fillStyle = nebula;
-      ctx.fillRect(-halfWidth - 8, top - 8, (halfWidth + 8) * 2, bottom - top + 16);
+      const pinkLight = ctx.createRadialGradient(-halfWidth * .52, top + 36, 5, -halfWidth * .36, top + 42, halfWidth * 1.3);
+      pinkLight.addColorStop(0, 'rgba(255,220,226,.43)');
+      pinkLight.addColorStop(.31, 'rgba(226,168,230,.22)');
+      pinkLight.addColorStop(1, 'rgba(222,177,255,0)');
+      ctx.fillStyle = pinkLight;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
 
-      ctx.save();
-      ctx.translate(4, 8);
-      ctx.rotate(reduceMotion ? -.28 : time * .00016);
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 35 + i * 18, 19 + i * 11, -.22, .2, Math.PI * 1.82);
-        ctx.strokeStyle = ['rgba(255,216,237,.72)', 'rgba(166,151,255,.74)', 'rgba(93,200,255,.45)'][i];
-        ctx.lineWidth = 9 - i * 2;
-        ctx.shadowColor = ctx.strokeStyle;
-        ctx.shadowBlur = 18 - i * 3;
-        ctx.stroke();
-      }
-      ctx.restore();
+      const blueLight = ctx.createRadialGradient(halfWidth * .56, top + 40, 8, halfWidth * .36, top + 43, halfWidth * 1.25);
+      blueLight.addColorStop(0, 'rgba(120,204,255,.28)');
+      blueLight.addColorStop(.46, 'rgba(101,125,236,.17)');
+      blueLight.addColorStop(1, 'rgba(64,93,207,0)');
+      ctx.fillStyle = blueLight;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
 
-      cakeDust.forEach((dust, i) => {
-        const twinkle = reduceMotion ? .72 : .48 + .42 * (.5 + .5 * Math.sin(time * .0021 + dust.phase));
+      const lowerShade = ctx.createLinearGradient(0, top + 12, 0, bottom + 15);
+      lowerShade.addColorStop(0, 'rgba(30,26,82,0)');
+      lowerShade.addColorStop(.72, 'rgba(22,25,81,.08)');
+      lowerShade.addColorStop(1, 'rgba(13,22,66,.3)');
+      ctx.fillStyle = lowerShade;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
+
+      cakeDust.forEach((dust) => {
+        const twinkle = reduceMotion ? .72 : .48 + .42 * (.5 + .5 * Math.sin(time * .0021 + dust.phase + tierPhase));
         ctx.beginPath();
-        ctx.arc(dust.x, dust.y, dust.radius, 0, Math.PI * 2);
-        ctx.fillStyle = dust.color === 0
-          ? `rgba(255,229,185,${twinkle})`
-          : dust.color === 1
-            ? `rgba(184,211,255,${twinkle})`
-            : `rgba(238,192,255,${twinkle})`;
-        ctx.shadowColor = dust.color === 2 ? '#d9a8ff' : '#8bdcff';
-        ctx.shadowBlur = dust.color === 0 ? 8 : 4;
+        const x = dust.x * (lowerTier ? 1 : .82);
+        const y = dust.y * (lowerTier ? 1 : .72) + (lowerTier ? 0 : -14);
+        ctx.arc(x, y, dust.radius * (lowerTier ? 1 : .8), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cakeDustColors[dust.color]},${twinkle})`;
+        ctx.shadowColor = cakeDustGlows[dust.color];
+        ctx.shadowBlur = dust.color < 2 ? 7 : 5;
         ctx.fill();
       });
       ctx.restore();
 
       ctx.save();
-      ctx.shadowColor = 'rgba(245,198,255,.8)';
-      ctx.shadowBlur = 24;
-      const icing = ctx.createLinearGradient(-halfWidth, top - 25, halfWidth, top - 25);
+      ctx.shadowColor = 'rgba(245,198,255,.62)';
+      ctx.shadowBlur = 20;
+      const icing = ctx.createLinearGradient(-halfWidth, top - surfaceHeight, halfWidth, top + surfaceHeight);
       icing.addColorStop(0, '#c6a9ec');
       icing.addColorStop(.42, '#fff0dc');
       icing.addColorStop(.72, '#d7afff');
       icing.addColorStop(1, '#8e91e4');
       ctx.fillStyle = icing;
       ctx.beginPath();
-      ctx.ellipse(0, top, halfWidth, 24, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, top, halfWidth, surfaceHeight, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       ctx.save();
+      // Mép kem và đốm sáng bám theo cung elip đều trên từng tầng bánh.
       ctx.beginPath();
-      ctx.ellipse(0, top, halfWidth * .8, 15, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255,245,223,.8)';
-      ctx.lineWidth = 2;
-      ctx.shadowColor = '#ffd8f2';
-      ctx.shadowBlur = 13;
+      ctx.ellipse(0, top, halfWidth, surfaceHeight, 0, Math.PI, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,241,226,.78)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#ffe4d2';
+      ctx.shadowBlur = 3;
       ctx.stroke();
+
+      if (!lowerTier) {
+        ctx.beginPath();
+        ctx.ellipse(0, baseCenterY, halfWidth, baseRadiusY, 0, 0, Math.PI);
+        const contactShade = ctx.createLinearGradient(0, baseCenterY - baseRadiusY, 0, baseCenterY + baseRadiusY);
+        contactShade.addColorStop(0, 'rgba(50,38,99,.34)');
+        contactShade.addColorStop(.55, 'rgba(108,79,141,.24)');
+        contactShade.addColorStop(1, 'rgba(221,185,225,.12)');
+        ctx.strokeStyle = contactShade;
+        ctx.lineWidth = 5;
+        ctx.shadowColor = 'rgba(67,49,115,.24)';
+        ctx.shadowBlur = 7;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(235,211,245,.16)';
+        ctx.lineWidth = 1.25;
+        ctx.shadowColor = 'rgba(210,179,241,.12)';
+        ctx.shadowBlur = 3;
+        ctx.stroke();
+      }
+
+      // Ngọc kem phân bố đều quanh mặt bánh và cung trước của đáy.
+      drawPearls(halfWidth, surfaceHeight, top, 0, Math.PI * 2, 18, lowerTier ? 2.3 : 2.1, true);
+      drawPearls(halfWidth, baseRadiusY, baseCenterY, 0, Math.PI, 17, 2, false, .68);
+      ctx.restore();
+    }
+
+    function drawCandleWash() {
+      const { upperHalfWidth, upperTop, upperSurfaceHeight } = birthdayContent.cake;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, upperTop, upperHalfWidth * .97, upperSurfaceHeight * .94, 0, 0, Math.PI * 2);
+      ctx.clip();
+      // Ánh nến phủ nhẹ mặt kem, gom vàng ấm quanh chân bốn ngọn lửa.
+      const warmWash = ctx.createRadialGradient(0, upperTop - 2, 1, 0, upperTop - 2, upperHalfWidth * 1.15);
+      warmWash.addColorStop(0, 'rgba(255,220,154,.35)');
+      warmWash.addColorStop(.42, 'rgba(255,198,168,.17)');
+      warmWash.addColorStop(1, 'rgba(245,174,197,0)');
+      ctx.fillStyle = warmWash;
+      ctx.fillRect(-upperHalfWidth, upperTop - upperSurfaceHeight, upperHalfWidth * 2, upperSurfaceHeight * 2);
+      ctx.restore();
+    }
+
+    function drawCake(cx, cy, scale, time) {
+      const cake = birthdayContent.cake;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      ctx.save();
+      ctx.translate(0, cake.lowerBottom + 12);
+      ctx.scale(1, .28);
+      const footGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, cake.lowerHalfWidth + 24);
+      footGlow.addColorStop(0, 'rgba(97,92,181,.24)');
+      footGlow.addColorStop(.42, 'rgba(105,111,225,.12)');
+      footGlow.addColorStop(1, 'rgba(105,111,225,0)');
+      ctx.fillStyle = footGlow;
+      ctx.fillRect(-cake.lowerHalfWidth - 48, -cake.lowerHalfWidth - 48,
+        (cake.lowerHalfWidth + 48) * 2, (cake.lowerHalfWidth + 48) * 2);
       ctx.restore();
 
-      cakeHaloDust.forEach((dust) => {
-        const x = Math.cos(dust.angle) * dust.radiusX;
-        const y = Math.sin(dust.angle) * dust.radiusY;
-        if (y < -112) return;
-        const twinkle = reduceMotion ? .58 : .38 + .36 * (.5 + .5 * Math.sin(time * .0019 + dust.phase));
-        ctx.beginPath();
-        ctx.arc(x, y, dust.size, 0, Math.PI * 2);
-        ctx.fillStyle = dust.color === 0
-          ? `rgba(184,211,255,${twinkle})`
-          : dust.color === 1
-            ? `rgba(217,168,255,${twinkle})`
-            : `rgba(255,198,225,${twinkle})`;
-        ctx.shadowColor = dust.color === 0 ? '#86cfff' : '#dba3ff';
-        ctx.shadowBlur = dust.size > 1 ? 7 : 3;
-        ctx.fill();
-      });
+      // Chỉ giữ quầng sáng dưới đáy; không vẽ đế/elip rời tách khỏi tầng bánh.
 
-      const candleXs = [-78, -26, 26, 78];
+      drawCakeTier({
+        halfWidth: cake.lowerHalfWidth,
+        top: cake.lowerTop,
+        bottom: cake.lowerBottom,
+        surfaceHeight: cake.lowerSurfaceHeight,
+        baseCenterY: cake.lowerBottom - 9,
+        baseRadiusY: 9
+      }, time, true);
+      drawCakeTier({
+        halfWidth: cake.upperHalfWidth,
+        top: cake.upperTop,
+        bottom: cake.upperBottom,
+        surfaceHeight: cake.upperSurfaceHeight,
+        baseRadiusY: cake.upperHalfWidth * cake.lowerSurfaceHeight / cake.lowerHalfWidth
+      }, time, false);
+      drawCandleWash();
+      ctx.restore();
+    }
+
+    function drawCandles(cx, cy, scale, time) {
+      const { upperHalfWidth, upperTop, upperSurfaceHeight } = birthdayContent.cake;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      const candleXs = [-47, -16, 16, 47];
       candleXs.forEach((x, i) => {
-        const ellipseY = top + 24 * (1 - Math.sqrt(Math.max(0, 1 - (x / halfWidth) ** 2)));
-        const candleHeight = 19;
+        const ellipseY = upperTop
+          + upperSurfaceHeight * (1 - Math.sqrt(Math.max(0, 1 - (x / upperHalfWidth) ** 2)));
+        const candleHeight = 16;
         ctx.save();
         ctx.shadowColor = 'rgba(255,222,167,.52)';
         ctx.shadowBlur = 9;
-        const candle = ctx.createLinearGradient(x - 5, ellipseY - candleHeight, x + 5, ellipseY);
+        const candle = ctx.createLinearGradient(x - 4, ellipseY - candleHeight, x + 4, ellipseY);
         candle.addColorStop(0, '#fff1be');
         candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
         candle.addColorStop(1, '#d98775');
-        drawRoundedRect(x - 5, ellipseY - candleHeight, 10, candleHeight, 4);
+        drawRoundedRect(x - 4, ellipseY - candleHeight, 8, candleHeight, 3);
         ctx.fillStyle = candle;
         ctx.fill();
         ctx.restore();
@@ -897,6 +1324,14 @@
         const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
         ctx.save();
         ctx.translate(x, ellipseY - candleHeight - 3);
+        const halo = ctx.createRadialGradient(0, -9, 1, 0, -9, birthdayContent.cake.flameHaloRadius);
+        halo.addColorStop(0, 'rgba(255,239,191,.3)');
+        halo.addColorStop(.45, 'rgba(255,222,159,.14)');
+        halo.addColorStop(1, 'rgba(255,222,159,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, -9, birthdayContent.cake.flameHaloRadius, 0, Math.PI * 2);
+        ctx.fill();
         ctx.scale(.42, flicker * .42);
         const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 11);
         flame.addColorStop(0, '#fffbe6');
@@ -905,7 +1340,7 @@
         flame.addColorStop(1, 'rgba(255,111,72,0)');
         ctx.fillStyle = flame;
         ctx.shadowColor = '#ffbf73';
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = birthdayContent.cake.flameGlow;
         ctx.beginPath();
         ctx.moveTo(0, 7);
         ctx.bezierCurveTo(-8, -4, -4, -14, 1, -20);
@@ -918,7 +1353,6 @@
         ctx.fill();
         ctx.restore();
       });
-
       ctx.restore();
     }
 
@@ -983,13 +1417,11 @@
         ctx.restore();
       });
 
-      drawOrbit(cx, cy, scale, time, 0, false);
-      drawOrbit(cx, cy, scale, time, 1, false);
-      drawOrbit(cx, cy, scale, time, 2, false);
+      drawNebulaAura(cx, cy, scale, time);
+      drawHaloDust(cx, cy, scale, time);
+      drawCakeSparkles(cx, cy, scale, time);
       drawCake(cx, cy, scale, time);
-      drawOrbit(cx, cy, scale, time, 0, true);
-      drawOrbit(cx, cy, scale, time, 1, true);
-      drawOrbit(cx, cy, scale, time, 2, true);
+      drawCandles(cx, cy, scale, time);
 
       ctx.save();
       ctx.textAlign = 'center';
@@ -1029,19 +1461,10 @@
     window.addEventListener('resize', () => {
       resizeGalaxy();
       if (!sceneTwo.hidden) startGalaxy();
-      if (!sceneOne.hidden && sceneOne.classList.contains('is-open')) {
-        const wasReady = heartField.dataset.phase === 'ready';
-        buildHeart();
-        if (wasReady) {
-          heartField.querySelectorAll('.wish-card').forEach(card => card.classList.add('is-visible'));
-          heartField.dataset.phase = 'ready';
-          continueOne.disabled = false;
-          continueOne.classList.add('is-ready');
-        } else {
-          revealInSequence();
-        }
-      }
+      reflowHeart();
     });
+    window.addEventListener('orientationchange', reflowHeart);
+    new ResizeObserver(reflowHeart).observe(heartField);
     }
   </script>
 </body>
