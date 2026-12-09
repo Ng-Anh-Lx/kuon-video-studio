@@ -107,13 +107,18 @@
       transition:opacity .48s ease, transform .68s cubic-bezier(.18,.86,.24,1.16);
       will-change:transform,opacity;
     }
+    .wish-card.heart-card {
+      border-color:rgba(204,121,170,.5);
+      background:linear-gradient(145deg,rgba(255,255,255,.99),rgba(255,245,251,.98));
+      box-shadow:0 9px 22px rgba(118,78,108,.16),0 0 12px rgba(204,121,170,.12);
+    }
     .wish-card.is-visible {
       opacity:1;
       transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(var(--s, 1));
     }
     .wish-card.edge-card.is-visible {
-      opacity:.96;
-      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.86);
+      opacity:.52;
+      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.78);
     }
     .wish-card.edge-card { overflow:hidden; line-height:1.05; }
     .wish-card.feature {
@@ -126,7 +131,7 @@
       width:var(--card-w, 52px); min-height:var(--card-h, 38px); background:#fff8df;
     }
     .wish-card.scatter.is-visible {
-      opacity:.96; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.86);
+      opacity:.52; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.78);
     }
     @media (orientation: landscape) and (max-height: 520px) {
       .wish-card.heart-card { padding:2px; font-size:7px; line-height:1.05; }
@@ -611,6 +616,12 @@
       if (width) card.style.setProperty('--card-w', `${width}px`);
       if (height) card.style.setProperty('--card-h', `${height}px`);
       if (color) card.style.setProperty('--paper', color);
+      if (className.split(' ').includes('heart-card')) {
+        card.style.height = `${height}px`;
+        card.style.minHeight = `${height}px`;
+        card.style.padding = `${Math.max(2, Math.min(4, width * .07))}px`;
+        card.style.fontSize = `${Math.max(7, Math.min(9.5, width * .16, height * .22))}px`;
+      }
       if (className.split(' ').includes('edge-card')) {
         card.style.height = `${height}px`;
         card.style.minHeight = `${height}px`;
@@ -620,14 +631,17 @@
       return card;
     }
 
-    function getHeartOutline(count, width, height) {
+    function getHeartOutline(count, width, height, preserveNotchAndTip = false) {
       const samples = 360;
-      const halfCount = Math.floor(count / 2);
+      const hasCenterTip = preserveNotchAndTip && count % 2 === 1;
+      const halfCount = hasCenterTip ? (count - 1) / 2 : Math.floor(count / 2);
+      const startAngle = preserveNotchAndTip ? .52 : 0;
+      const endAngle = preserveNotchAndTip ? Math.PI - .52 : Math.PI;
       const rightSide = [];
       let totalLength = 0;
       let previous;
       for (let i = 0; i <= samples; i++) {
-        const angle = i / samples * Math.PI;
+        const angle = startAngle + i / samples * (endAngle - startAngle);
         const normalizedX = Math.sin(angle) ** 3;
         const normalizedY = -(13 * Math.cos(angle) - 5 * Math.cos(2 * angle)
           - 2 * Math.cos(3 * angle) - Math.cos(4 * angle));
@@ -655,6 +669,7 @@
         });
       }
       const leftPoints = rightPoints.slice().reverse().map(point => ({ x: -point.x, y: point.y }));
+      if (hasCenterTip) return [...rightPoints, { x: 0, y: height / 2 }, ...leftPoints];
       return [...rightPoints, ...leftPoints].slice(0, count);
     }
 
@@ -740,6 +755,48 @@
       return { slots: [], width: 1, height: 1 };
     }
 
+    function makeSideGridSlots(count, cardWidth, cardHeight, occupied, safeBounds, heartWidth, heartCardWidth, margin = 52) {
+      if (count <= 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const pairLimit = count - (count % 2);
+      if (pairLimit === 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const gap = 8;
+      const halfWidth = cardWidth / 2 + 1;
+      const halfHeight = cardHeight / 2 + 1;
+      const availableHeight = safeBounds.bottom - safeBounds.top - halfHeight * 2;
+      const leftMinimum = safeBounds.left + halfWidth;
+      const leftMaximum = -heartWidth / 2 - heartCardWidth / 2 - margin - halfWidth;
+      const sideWidth = leftMaximum - leftMinimum;
+      if (sideWidth < 0 || availableHeight < 0) return { slots: [], width: cardWidth, height: cardHeight };
+
+      const stepX = halfWidth * 2 + gap;
+      const stepY = halfHeight * 2 + gap;
+      const columns = Math.floor(sideWidth / stepX) + 1;
+      const rows = Math.floor(availableHeight / stepY) + 1;
+      const firstX = leftMinimum + (sideWidth - (columns - 1) * stepX) / 2;
+      const firstY = safeBounds.top + halfHeight + (availableHeight - (rows - 1) * stepY) / 2;
+      const slots = [];
+      const placed = occupied.map(bounds => ({ ...bounds }));
+
+      for (let row = 0; row < rows; row++) {
+        const y = firstY + row * stepY;
+        for (let column = 0; column < columns; column++) {
+          const x = firstX + column * stepX;
+          const pair = [{ x: -x, y }, { x, y }];
+          const pairBounds = pair.map(point => ({
+            left: point.x - halfWidth,
+            right: point.x + halfWidth,
+            top: point.y - halfHeight,
+            bottom: point.y + halfHeight
+          }));
+          if (pairBounds.some(bounds => placed.some(other => overlaps(bounds, other)))) continue;
+          slots.push(...pair);
+          placed.push(...pairBounds);
+          if (slots.length >= pairLimit) return { slots: slots.slice(0, pairLimit), width: cardWidth, height: cardHeight };
+        }
+      }
+      return { slots, width: cardWidth, height: cardHeight };
+    }
+
     function buildHeart() {
       heartField.replaceChildren();
       const rect = heartField.getBoundingClientRect();
@@ -758,13 +815,20 @@
       const safeHeight = safeBounds.bottom - safeBounds.top;
       const safeCenterY = (safeBounds.top + safeBounds.bottom) / 2;
       const compactLandscape = mobile && rect.width > rect.height;
-      const cardWidth = compactLandscape ? 30 : mobile ? Math.max(30, Math.min(42, safeWidth * .105)) : 52;
-      const cardHeight = compactLandscape ? 24 : mobile ? Math.max(26, Math.min(34, cardWidth * .88)) : 38;
+      const cardWidth = compactLandscape ? 30 : mobile ? Math.max(30, Math.min(42, safeWidth * .105)) : 58;
+      const cardHeight = compactLandscape ? 24 : mobile ? Math.max(26, Math.min(34, cardWidth * .88)) : 42;
+      const requestedEdgeCardWidth = mobile ? Math.max(30, Math.min(38, safeWidth * .095)) : 48;
+      const requestedEdgeCardHeight = mobile ? Math.max(24, Math.min(30, requestedEdgeCardWidth * .82)) : 34;
       const maxHeartHeight = Math.max(80, (safeHeight - cardHeight - 14) / 1.205);
-      const heartWidth = Math.min(safeWidth * (compactLandscape ? .7 : mobile ? .72 : .75), maxHeartHeight * 1.16);
+      const desktopHeartWidthLimit = Math.min(safeWidth * .88,
+        safeWidth - 2 * (cardWidth / 2 + 52 + requestedEdgeCardWidth + 6));
+      const heartWidth = Math.min(
+        mobile ? safeWidth * (compactLandscape ? .7 : .72) : desktopHeartWidthLimit,
+        maxHeartHeight * 1.16
+      );
       const heartHeight = Math.min(heartWidth, maxHeartHeight);
       const centerY = safeCenterY;
-      const heartCardCount = mobile ? 16 : 24;
+      const heartCardCount = mobile ? 16 : 19;
       const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
       const featureWidth = mobile ? Math.min(150, Math.max(124, safeWidth * .42)) : 178;
       const featureHeight = mobile ? Math.min(108, Math.max(88, safeHeight * .18)) : 116;
@@ -775,14 +839,14 @@
         bottom: centerY + featureHeight / 2 + 8
       };
       // Tâm đường cong được tính theo chu vi thật, tạo viền tim rỗng quanh tấm thiệp trung tâm.
-      const outline = getHeartOutline(heartCardCount, heartWidth, heartHeight);
+      const outline = getHeartOutline(heartCardCount, heartWidth, heartHeight, !mobile);
       const heartCards = [];
       const occupiedHeartBounds = [featureBounds];
       const halfHeartCardCount = Math.floor(heartCardCount / 2);
       for (let pairIndex = 0; pairIndex < halfHeartCardCount; pairIndex++) {
         const rightPoint = outline[pairIndex];
         const leftPoint = outline[heartCardCount - 1 - pairIndex];
-        const endpointGap = pairIndex === 0 || pairIndex === halfHeartCardCount - 1
+        const endpointGap = mobile && (pairIndex === 0 || pairIndex === halfHeartCardCount - 1)
           ? cardWidth * .7
           : 0;
         const pairX = Math.max(endpointGap, Math.abs(rightPoint.x), Math.abs(leftPoint.x));
@@ -796,8 +860,8 @@
             'heart-card',
             side * pairX,
             rightPoint.y + centerY,
-            rotation,
-            .94 + (pairIndex % 3) * .025,
+            rotation * side,
+            mobile ? .94 + (pairIndex % 3) * .025 : 1,
             papers[pairIndex % papers.length],
             cardWidth,
             cardHeight
@@ -807,7 +871,7 @@
           return { card, index, side };
         });
         const halfCardExtent = Math.max(...pair.map(({ card }) => Math.max(card.offsetWidth, card.offsetHeight) / 2 + 3));
-        const maxOutward = Math.max(0, Math.min(96, safeBounds.right - pairX - halfCardExtent));
+        const maxOutward = mobile ? Math.max(0, Math.min(96, safeBounds.right - pairX - halfCardExtent)) : 0;
         let pairBounds = [];
         for (let outward = 0; outward <= maxOutward; outward += 4) {
           const bounds = pair.map(({ card, side }) => {
@@ -826,7 +890,7 @@
             break;
           }
         }
-        if (pairBounds.length === 0) {
+        if (pairBounds.length === 0 && mobile) {
           const baseY = rightPoint.y + centerY;
           const preferredDirection = Math.sign(rightPoint.y) || 1;
           for (let vertical = 4; vertical <= 96 && pairBounds.length === 0; vertical += 4) {
@@ -875,21 +939,35 @@
         occupiedHeartBounds.push(...pairBounds);
       }
 
+      if (!mobile && heartCardCount % 2 === 1) {
+        const tipIndex = halfHeartCardCount;
+        const tip = outline[tipIndex];
+        const card = makeCard(wishes[tipIndex], 'heart-card', 0, tip.y + centerY, 0, 1,
+          papers[tipIndex % papers.length], cardWidth, cardHeight);
+        card.dataset.sequence = String(tipIndex);
+        heartField.appendChild(card);
+        const bounds = heartCardBounds({ x: 0, y: tip.y + centerY }, card.offsetWidth, card.offsetHeight, 0);
+        const insideSafeArea = bounds.left >= safeBounds.left && bounds.right <= safeBounds.right
+          && bounds.top >= safeBounds.top && bounds.bottom <= safeBounds.bottom;
+        const clearOfCards = occupiedHeartBounds.every(other => !overlaps(bounds, other));
+        if (insideSafeArea && clearOfCards) {
+          heartCards.push({ card, bounds });
+          occupiedHeartBounds.push(bounds);
+        } else {
+          card.remove();
+        }
+      }
+
       const occupied = occupiedHeartBounds;
-      const edgeWishCount = mobile ? Math.min(8, wishes.length - heartCardCount) : wishes.length - heartCardCount;
+      const edgeWishCount = mobile ? Math.min(4, wishes.length - heartCardCount) : wishes.length - heartCardCount;
       const edgeWishes = wishes.slice(heartCardCount, heartCardCount + edgeWishCount);
       const allScatterWishes = birthdayContent.copy.scatterWishes;
-      const scatterWishes = mobile ? allScatterWishes.slice(0, 8) : allScatterWishes;
-      const requestedEdgeCardWidth = mobile ? Math.max(30, Math.min(38, safeWidth * .095)) : 52;
-      const requestedEdgeCardHeight = mobile ? Math.max(24, Math.min(30, requestedEdgeCardWidth * .82)) : 38;
-      const edgeLayout = makeEdgeSlots(
-        rect,
-        edgeWishCount + scatterWishes.length,
-        requestedEdgeCardWidth,
-        requestedEdgeCardHeight,
-        occupied,
-        safeBounds
-      );
+      const scatterWishes = mobile ? allScatterWishes.slice(0, 4) : allScatterWishes;
+      const edgeCount = edgeWishCount + scatterWishes.length;
+      const edgeLayout = mobile
+        ? makeEdgeSlots(rect, edgeCount, requestedEdgeCardWidth, requestedEdgeCardHeight, occupied, safeBounds)
+        : makeSideGridSlots(edgeCount, requestedEdgeCardWidth, requestedEdgeCardHeight,
+          occupied, safeBounds, heartWidth, cardWidth, 52);
       const { slots: edgeSlots, width: edgeCardWidth, height: edgeCardHeight } = edgeLayout;
       heartField.dataset.layout = 'responsive-heart-outline';
       heartField.dataset.heartCardCount = String(heartCards.length);
