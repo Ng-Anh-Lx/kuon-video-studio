@@ -934,21 +934,25 @@
     const cakeDust = Array.from({length: 32}, (_, i) => ({
       x: ((i * 47 + 13) % 169) - 84,
       y: ((i * 71 + 29) % 284) - 138,
-      radius: i % 9 === 0 ? 1.8 : .7 + (i % 3) * .3,
+      radius: .5 + (i % 6) * .2,
       phase: i * .61,
+      driftSpeed: .00016 + (i % 6) * .000035,
+      twinkleSpeed: .0015 + (i % 5) * .00042,
       color: i % 5
     }));
     const cakeDustColors = ['255,250,241', '255,230,177', '129,224,220', '207,198,255', '239,177,220'];
     const cakeDustGlows = ['#fffaf1', '#ffe6b1', '#81e0dc', '#cfc6ff', '#efb1dc'];
     const cakeHaloDust = Array.from({length: birthdayContent.cake.haloDustCount}, (_, i) => ({
       angle: i * Math.PI * 2 / birthdayContent.cake.haloDustCount + (i % 4) * .11,
-      radiusX: 112 + (i * 43 % 76),
-      radiusY: 58 + (i * 31 % 98),
+      radiusX: 140 + (i * 43 % 82),
+      radiusY: 60 + (i * 31 % 55),
       size: birthdayContent.cake.haloDustRadiusMin
         + (i % 4) * ((birthdayContent.cake.haloDustRadiusMax - birthdayContent.cake.haloDustRadiusMin) / 3),
       phase: i * .47,
-      angularVelocity: (i % 2 === 0 ? 1 : -1) * (.000012 + (i % 5) * .000004),
-      color: i % 4
+      angularVelocity: (i % 2 === 0 ? 1 : -1) * (.00001 + (i % 6) * .000004),
+      driftSpeed: .00012 + (i % 7) * .000028,
+      twinkleSpeed: .0017 + (i % 5) * .0004,
+      color: i % 5
     }));
 
     function resizeGalaxy() {
@@ -1034,20 +1038,15 @@
       ctx.scale(scale, scale);
       cakeHaloDust.forEach((dust) => {
         const angle = dust.angle + (reduceMotion ? 0 : time * dust.angularVelocity);
-        const spiral = reduceMotion ? 0 : Math.sin(time * .0006 + dust.phase) * 5;
-        const x = Math.cos(angle) * (dust.radiusX + spiral);
-        const y = Math.sin(angle) * dust.radiusY - 20 + (reduceMotion ? 0 : Math.cos(time * .00045 + dust.phase) * 4);
-        const twinkle = reduceMotion ? .62 : .28 + .62 * (.5 + .5 * Math.sin(time * .0027 + dust.phase));
+        const driftX = reduceMotion ? 0 : Math.sin(time * dust.driftSpeed + dust.phase) * 4;
+        const driftY = reduceMotion ? 0 : Math.cos(time * dust.driftSpeed * .73 + dust.phase) * 3;
+        const x = Math.cos(angle) * dust.radiusX + driftX;
+        const y = Math.sin(angle) * dust.radiusY - 64 + driftY;
+        const twinkle = reduceMotion ? .62 : .28 + .62 * (.5 + .5 * Math.sin(time * dust.twinkleSpeed + dust.phase));
         ctx.beginPath();
-        ctx.arc(x, y, dust.size / scale, 0, Math.PI * 2);
-        ctx.fillStyle = dust.color === 0
-          ? `rgba(255,244,218,${twinkle})`
-          : dust.color === 1
-            ? `rgba(129,224,220,${twinkle})`
-            : dust.color === 2
-              ? `rgba(207,198,255,${twinkle})`
-              : `rgba(239,177,220,${twinkle})`;
-        ctx.shadowColor = ['#fff0c8', '#8ee2dd', '#c8baff', '#e9a9dc'][dust.color];
+        ctx.arc(x, y, dust.size / (2 * scale), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cakeDustColors[dust.color]},${twinkle})`;
+        ctx.shadowColor = cakeDustGlows[dust.color];
         ctx.shadowBlur = 6;
         ctx.fill();
       });
@@ -1056,12 +1055,14 @@
 
     const cakeSparkles = Array.from({length: 12}, (_, i) => ({
       angle: i * Math.PI * 2 / 12 + (i % 3) * .18,
-      radiusX: 145 + (i % 4) * 17,
-      radiusY: 92 + (i % 5) * 14,
-      size: 3.8 + (i % 3) * 1,
+      radiusX: 150 + (i % 4) * 22,
+      radiusY: 64 + (i % 5) * 12,
+      size: .65 + (i % 5) * .18,
       phase: i * .83,
-      speed: (i % 2 === 0 ? 1 : -1) * (.000006 + (i % 3) * .000002),
-      color: i % 4
+      speed: (i % 2 === 0 ? 1 : -1) * (.000009 + (i % 5) * .000004),
+      driftSpeed: .00013 + (i % 6) * .00003,
+      twinkleSpeed: .0022 + (i % 5) * .00038,
+      color: i % 5
     }));
 
     function drawCakeSparkles(cx, cy, scale, time) {
@@ -1073,16 +1074,16 @@
         const drift = reduceMotion ? 0 : time * sparkle.speed;
         const angle = sparkle.angle + drift;
         const x = Math.cos(angle) * (sparkle.radiusX + (reduceMotion ? 0 : Math.sin(time * .0008 + sparkle.phase) * 3));
-        const y = Math.sin(angle) * sparkle.radiusY - 25
-          + (reduceMotion ? 0 : Math.sin(time * .0007 + sparkle.phase) * 4);
-        const pulse = reduceMotion ? .72 : .3 + .64 * (.5 + .5 * Math.sin(time * .003 + sparkle.phase));
-        const shades = ['#fff3c9', '#91ece5', '#d7c9ff', '#efb7df'];
+        const y = Math.sin(angle) * sparkle.radiusY - 62
+          + (reduceMotion ? 0 : Math.sin(time * sparkle.driftSpeed + sparkle.phase) * 3);
+        const pulse = reduceMotion ? .72 : .3 + .64 * (.5 + .5 * Math.sin(time * sparkle.twinkleSpeed + sparkle.phase));
+        const shades = ['#fffaf1', '#ffe6b1', '#91ece5', '#d7c9ff', '#efb7df'];
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(reduceMotion ? .3 : time * .00011 + sparkle.phase);
         ctx.fillStyle = shades[sparkle.color];
         ctx.shadowColor = shades[sparkle.color];
-        ctx.shadowBlur = 10;
+        ctx.shadowBlur = 7;
         ctx.globalAlpha = pulse;
         ctx.beginPath();
         ctx.moveTo(0, -sparkle.size);
@@ -1183,10 +1184,12 @@
       ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
 
       cakeDust.forEach((dust) => {
-        const twinkle = reduceMotion ? .72 : .48 + .42 * (.5 + .5 * Math.sin(time * .0021 + dust.phase + tierPhase));
+        const driftX = reduceMotion ? 0 : Math.sin(time * dust.driftSpeed + dust.phase + tierPhase) * 1.8;
+        const driftY = reduceMotion ? 0 : Math.cos(time * dust.driftSpeed * .8 + dust.phase + tierPhase) * 1.5;
+        const twinkle = reduceMotion ? .72 : .38 + .5 * (.5 + .5 * Math.sin(time * dust.twinkleSpeed + dust.phase + tierPhase));
         ctx.beginPath();
-        const x = dust.x * (lowerTier ? 1 : .82);
-        const y = dust.y * (lowerTier ? 1 : .72) + (lowerTier ? 0 : -14);
+        const x = dust.x * (lowerTier ? 1 : .82) + driftX;
+        const y = dust.y * (lowerTier ? 1 : .72) + (lowerTier ? 0 : -14) + driftY;
         ctx.arc(x, y, dust.radius * (lowerTier ? 1 : .8), 0, Math.PI * 2);
         ctx.fillStyle = `rgba(${cakeDustColors[dust.color]},${twinkle})`;
         ctx.shadowColor = cakeDustGlows[dust.color];
