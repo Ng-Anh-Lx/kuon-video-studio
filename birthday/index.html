@@ -28,6 +28,7 @@
     button { font: inherit; }
     button, a { -webkit-tap-highlight-color: transparent; }
     :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
+    #scene-two-title:focus { outline: none; }
     .scene {
       position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh;
       overflow: hidden; opacity: 0; pointer-events: none;
@@ -1245,11 +1246,7 @@
       ctx.beginPath();
       ctx.moveTo(-halfWidth, top + 2);
       ctx.lineTo(-halfWidth, baseCenterY);
-      ctx.bezierCurveTo(
-        -halfWidth, baseCenterY + baseRadiusY,
-        halfWidth, baseCenterY + baseRadiusY,
-        halfWidth, baseCenterY
-      );
+      ctx.ellipse(0, baseCenterY, halfWidth, baseRadiusY, 0, Math.PI, 0, true);
       ctx.lineTo(halfWidth, top + 2);
       ctx.closePath();
       ctx.shadowColor = 'rgba(138,109,255,.48)';
