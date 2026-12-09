@@ -1388,8 +1388,8 @@
         top: cake.lowerTop,
         bottom: cake.lowerBottom,
         surfaceHeight: cake.lowerSurfaceHeight,
-        baseCenterY: cake.lowerBottom - 9,
-        baseRadiusY: 9
+        baseCenterY: cake.lowerBottom - cake.lowerSurfaceHeight,
+        baseRadiusY: cake.lowerSurfaceHeight
       }, time, true);
       drawCakeTier({
         halfWidth: cake.upperHalfWidth,
