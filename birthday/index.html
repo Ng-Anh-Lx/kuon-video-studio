@@ -30,7 +30,7 @@
     :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
     #scene-two-title:focus { outline: none; }
     .scene {
-      position: fixed; inset: 0; z-index: 0; width: 100vw; height: 100vh;
+      position: fixed; inset: 0; z-index: 0; width: 100%; height: 100vh; height: 100dvh;
       overflow: hidden; opacity: 0; pointer-events: none;
       transition: opacity .78s ease, transform .78s cubic-bezier(.2,.8,.2,1);
     }
@@ -55,7 +55,7 @@
     }
     #scene-one::before { left: -16vw; top: -15vw; box-shadow: 0 0 0 28px rgba(255,255,255,.09), 0 0 0 58px rgba(255,255,255,.06); }
     #scene-one::after { right: -12vw; bottom: -20vw; box-shadow: 0 0 0 38px rgba(255,255,255,.08); }
-    .scene-one-shell { position: absolute; inset: 0; z-index: 2; width: 100vw; height: 100vh; }
+    .scene-one-shell { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; }
     .one-top {
       position: absolute; z-index: 10; left: 6%; right: 6%; top: 7%;
       display: flex; justify-content: space-between; align-items: center;
@@ -95,7 +95,7 @@
     #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); pointer-events:none; }
     #scene-one.is-open .heart-stage { opacity:1; }
     .heart-field {
-      position:relative; width:100vw; height:100vh;
+      position:relative; width:100%; height:100%;
     }
     .wish-card {
       position:absolute; width:var(--card-w, 58px); min-height:var(--card-h, 40px); left:50%; top:50%;
@@ -154,16 +154,16 @@
       background:linear-gradient(115deg, transparent 0 62%, rgba(184,160,207,.06) 62.2%, transparent 63%);
     }
     .cosmos-shell {
-      position:absolute; inset:0; z-index:2; width:100vw; height:100vh; padding:8vh 9vw;
+      position:absolute; inset:0; z-index:4; width:100%; height:100vh; height:100dvh; padding:8vh 9vw;
       display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:5vw; align-items:center;
     }
     .cosmos-copy { position:relative; z-index:4; max-width:460px; }
     .cosmos-kicker { font-family:var(--sans); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:#bd9fc9; }
     .cosmos-copy h2 {
-      margin:18px 0 22px; max-width:420px; font-size:clamp(50px,6.2vw,78px); line-height:.92;
+      margin:18px 0 22px; max-width:420px; font-size:clamp(42px,5vw,72px); line-height:.92;
       letter-spacing:-.055em; font-weight:400;
     }
-    .cosmos-copy h2 em { display:block; color:#dfaec0; font-weight:400; }
+    .cosmos-copy h2 em { display:block; color:#dfaec0; font-size:.78em; font-weight:400; }
     .cosmos-copy p { max-width:390px; color:#bbb1c9; font-size:15px; line-height:1.8; }
     .wish-button {
       margin-top:22px; border:1px solid rgba(238,201,215,.38); border-radius:999px;
@@ -177,14 +177,25 @@
       padding:8px 0; cursor:pointer; font-family:var(--sans); font-size:11px;
     }
     .back-button span { color:#dfaec0; margin-right:8px; }
-    #galaxy-canvas { position:absolute; inset:0; z-index:1; width:100vw; height:100vh; display:block; }
+    #galaxy-canvas { position:absolute; inset:0; z-index:1; width:100%; height:100%; display:block; }
+    #cake-effects-canvas {
+      position:absolute; inset:0; z-index:3; width:100%; height:100%; display:block; pointer-events:none;
+    }
+    .galaxy-cake-image {
+      position:absolute; z-index:2; left:72%; top:61%; width:min(36vw, 450px); max-height:56vh;
+      display:block; object-fit:contain; object-position:center; transform:translate(-50%, -50%);
+      filter:drop-shadow(0 22px 30px rgba(0,0,0,.48)) drop-shadow(0 0 30px rgba(137,116,225,.2));
+      opacity:0; visibility:hidden; pointer-events:none;
+      transition:opacity .65s ease, visibility .65s ease;
+    }
+    #scene-two.is-cake-ready .galaxy-cake-image { opacity:1; visibility:visible; }
     .scene-two-top {
       position:absolute; z-index:5; right:6%; top:7%; color:#9f96b2;
       font-family:var(--sans); font-size:10px; letter-spacing:.16em;
     }
 
-    @media (max-width: 760px) {
-      .scene-one-shell { height:100vh; }
+    @media (max-width: 767px) {
+      .scene-one-shell { height:100vh; height:100dvh; }
       .one-top { top:3.5%; left:5%; right:5%; font-size:8px; letter-spacing:.1em; }
       .one-top em { font-size:12px; }
       .letter-wrap { inset:10% 0 8%; }
@@ -197,24 +208,34 @@
       .wish-card.feature { width:142px; min-height:94px; font-size:13px; }
       .continue-one { bottom:2.5%; }
       .cosmos-shell {
-        padding:7svh 7vw 4svh; grid-template-columns:1fr;
-        grid-template-rows:48% 52%; row-gap:0; align-items:start;
+        height:100vh; height:100dvh; padding:max(50px,6svh) 6vw 2.5svh;
+        grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,44%) minmax(0,56%);
+        row-gap:0; align-items:stretch;
       }
-      .cosmos-copy { align-self:start; padding-top:2svh; max-width:330px; }
-      .cosmos-copy h2 { margin:10px 0 12px; font-size:clamp(42px,13vw,58px); }
-      .cosmos-copy p { max-width:310px; font-size:13px; line-height:1.55; }
+      .cosmos-copy {
+        grid-column:1; grid-row:2; justify-self:center; align-self:start;
+        width:100%; max-width:460px; min-width:0; padding-top:1svh; text-align:center;
+      }
+      .cosmos-kicker { font-size:9px; }
+      .cosmos-copy h2 { max-width:440px; margin:8px auto 10px; font-size:clamp(36px,10.5vw,54px); }
+      .cosmos-copy h2 em { font-size:.9em; }
+      .cosmos-copy p { max-width:440px; margin:0 auto; font-size:clamp(12px,3.5vw,14px); line-height:1.45; }
       .wish-button { margin-top:10px; padding:11px 14px; }
-      .wish-status { min-height:20px; margin-top:8px; max-width:250px; font-size:12px; }
-      .back-button { margin-top:10px; }
+      .wish-status { min-height:18px; margin:8px auto 0; max-width:440px; font-size:12px; }
+      .back-button { margin:8px auto 0; }
       .scene-two-top { top:3.5%; right:5%; font-size:8px; letter-spacing:.1em; }
+      .galaxy-cake-image { left:50%; top:28.5%; width:min(84vw, 420px); max-height:34svh; }
     }
     @media (max-width: 370px), (max-height: 650px) {
       .letter { height:58svh; }
       .letter h1 { font-size:44px; }
       .letter-flourish { margin:18px auto 16px; }
-      .cosmos-copy { padding-top:1svh; }
-      .cosmos-copy h2 { font-size:40px; }
-      .cosmos-copy p { font-size:12px; }
+      .cosmos-copy { padding-top:0; }
+      .cosmos-copy h2 { margin:6px auto 8px; font-size:clamp(34px,10vw,40px); }
+      .cosmos-copy p { font-size:12px; line-height:1.38; }
+      .wish-button { margin-top:8px; padding:9px 13px; }
+      .wish-status { min-height:16px; margin-top:6px; font-size:11px; }
+      .back-button { margin-top:5px; padding:6px 0; }
     }
     @media (orientation: landscape) and (max-height: 450px) {
       .cosmos-shell {
@@ -228,6 +249,23 @@
       .wish-status { min-height:16px; margin-top:5px; font-size:11px; line-height:1.35; }
       .back-button { margin-top:4px; padding:6px 0; }
       .scene-two-top { top:10px; font-size:8px; }
+      .galaxy-cake-image { left:72%; top:61%; width:min(34vw, 350px); max-height:64vh; }
+    }
+    @media (max-width: 767px) and (orientation: landscape) {
+      .cosmos-shell {
+        padding:clamp(38px,8vh,54px) 6vw 10px; grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+        grid-template-rows:minmax(0,1fr); column-gap:4vw; align-items:center;
+      }
+      .cosmos-copy {
+        grid-column:1; grid-row:1; justify-self:start; align-self:center; width:100%;
+        max-width:400px; padding-top:0; text-align:left;
+      }
+      .cosmos-copy h2 { margin:6px 0 8px; font-size:clamp(28px,6vw,42px); }
+      .cosmos-copy p { margin:0; font-size:11px; line-height:1.35; }
+      .wish-button { margin-top:8px; padding:9px 12px; }
+      .wish-status { min-height:16px; margin:5px 0 0; font-size:10px; }
+      .back-button { margin:3px 0 0; padding:5px 0; }
+      .galaxy-cake-image { left:72%; top:52%; width:min(38vw, 320px); max-height:70svh; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation:none !important; transition-duration:.01ms !important; }
@@ -705,7 +743,7 @@
     function buildHeart() {
       heartField.replaceChildren();
       const rect = heartField.getBoundingClientRect();
-      const mobile = rect.width <= 760 || rect.height <= 520;
+      const mobile = rect.width < 768;
       heartField.dataset.layoutViewportWidth = String(rect.width);
       heartField.dataset.layoutViewportHeight = String(rect.height);
       const header = sceneOne.querySelector('.one-top').getBoundingClientRect();
@@ -720,16 +758,16 @@
       const safeHeight = safeBounds.bottom - safeBounds.top;
       const safeCenterY = (safeBounds.top + safeBounds.bottom) / 2;
       const compactLandscape = mobile && rect.width > rect.height;
-      const cardWidth = compactLandscape ? 30 : mobile ? 42 : 52;
-      const cardHeight = compactLandscape ? 24 : mobile ? 34 : 38;
+      const cardWidth = compactLandscape ? 30 : mobile ? Math.max(30, Math.min(42, safeWidth * .105)) : 52;
+      const cardHeight = compactLandscape ? 24 : mobile ? Math.max(26, Math.min(34, cardWidth * .88)) : 38;
       const maxHeartHeight = Math.max(80, (safeHeight - cardHeight - 14) / 1.205);
-      const heartWidth = Math.min(safeWidth * (compactLandscape ? .78 : mobile ? .84 : .75), maxHeartHeight * 1.16);
+      const heartWidth = Math.min(safeWidth * (compactLandscape ? .7 : mobile ? .72 : .75), maxHeartHeight * 1.16);
       const heartHeight = Math.min(heartWidth, maxHeartHeight);
       const centerY = safeCenterY;
       const heartCardCount = mobile ? 16 : 24;
       const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
-      const featureWidth = mobile ? 150 : 178;
-      const featureHeight = mobile ? 108 : 116;
+      const featureWidth = mobile ? Math.min(150, Math.max(124, safeWidth * .42)) : 178;
+      const featureHeight = mobile ? Math.min(108, Math.max(88, safeHeight * .18)) : 116;
       const featureBounds = {
         left: -featureWidth / 2 - 8,
         right: featureWidth / 2 + 8,
@@ -789,6 +827,39 @@
           }
         }
         if (pairBounds.length === 0) {
+          const baseY = rightPoint.y + centerY;
+          const preferredDirection = Math.sign(rightPoint.y) || 1;
+          for (let vertical = 4; vertical <= 96 && pairBounds.length === 0; vertical += 4) {
+            for (const direction of [preferredDirection, -preferredDirection]) {
+              const maxVertical = direction > 0
+                ? safeBounds.bottom - baseY - halfCardExtent
+                : baseY - safeBounds.top - halfCardExtent;
+              if (vertical > maxVertical) continue;
+              for (let outward = 0; outward <= maxOutward; outward += 4) {
+                const bounds = pair.map(({ card, side }) => {
+                  const point = {
+                    x: side * (pairX + outward),
+                    y: baseY + direction * vertical
+                  };
+                  card.style.setProperty('--x', `${point.x}px`);
+                  card.style.setProperty('--y', `${point.y}px`);
+                  return heartCardBounds(point, card.offsetWidth, card.offsetHeight, rotation);
+                });
+                const insideSafeArea = bounds.every(box => box.left >= safeBounds.left
+                  && box.right <= safeBounds.right
+                  && box.top >= safeBounds.top
+                  && box.bottom <= safeBounds.bottom);
+                const clearOfCards = bounds.every(box => occupiedHeartBounds.every(other => !overlaps(box, other)));
+                if (insideSafeArea && clearOfCards && !overlaps(bounds[0], bounds[1])) {
+                  pairBounds = bounds;
+                  break;
+                }
+              }
+              if (pairBounds.length > 0) break;
+            }
+          }
+        }
+        if (pairBounds.length === 0 && !mobile) {
           pairBounds = pair.map(({ card, side }) => {
             const point = { x: side * pairX, y: rightPoint.y + centerY };
             card.style.setProperty('--x', `${point.x}px`);
@@ -796,24 +867,32 @@
             return heartCardBounds(point, card.offsetWidth, card.offsetHeight, rotation);
           });
         }
+        if (pairBounds.length === 0) {
+          pair.forEach(({ card }) => card.remove());
+          continue;
+        }
         pair.forEach((item, index) => heartCards.push({ card: item.card, bounds: pairBounds[index] }));
         occupiedHeartBounds.push(...pairBounds);
       }
 
       const occupied = occupiedHeartBounds;
-      const edgeWishCount = wishes.length - heartCardCount;
-      const scatterWishes = birthdayContent.copy.scatterWishes;
+      const edgeWishCount = mobile ? Math.min(8, wishes.length - heartCardCount) : wishes.length - heartCardCount;
+      const edgeWishes = wishes.slice(heartCardCount, heartCardCount + edgeWishCount);
+      const allScatterWishes = birthdayContent.copy.scatterWishes;
+      const scatterWishes = mobile ? allScatterWishes.slice(0, 8) : allScatterWishes;
+      const requestedEdgeCardWidth = mobile ? Math.max(30, Math.min(38, safeWidth * .095)) : 52;
+      const requestedEdgeCardHeight = mobile ? Math.max(24, Math.min(30, requestedEdgeCardWidth * .82)) : 38;
       const edgeLayout = makeEdgeSlots(
         rect,
         edgeWishCount + scatterWishes.length,
-        mobile ? 42 : 52,
-        mobile ? 32 : 38,
+        requestedEdgeCardWidth,
+        requestedEdgeCardHeight,
         occupied,
         safeBounds
       );
       const { slots: edgeSlots, width: edgeCardWidth, height: edgeCardHeight } = edgeLayout;
       heartField.dataset.layout = 'responsive-heart-outline';
-      heartField.dataset.heartCardCount = String(heartCardCount);
+      heartField.dataset.heartCardCount = String(heartCards.length);
       heartField.dataset.heartWidth = String(heartWidth);
       heartField.dataset.heartHeight = String(heartHeight);
       heartField.dataset.safeTop = String(safeBounds.top + rect.height / 2);
@@ -823,12 +902,14 @@
       let edgeIndex = 0;
       scatterWishes.forEach((wish, index) => {
         const point = edgeSlots[edgeIndex++];
+        if (!point) return;
         heartField.appendChild(makeCard(wish, 'scatter edge-card', point.x, point.y,
           ((index % 5) - 2) * 3, .86, index % 2 ? '#fff7dd' : '#fff3f4',
           edgeCardWidth, edgeCardHeight));
       });
-      wishes.slice(heartCardCount).forEach((wish, index) => {
+      edgeWishes.forEach((wish, index) => {
         const point = edgeSlots[edgeIndex++];
+        if (!point) return;
         const card = makeCard(wish, 'edge-card overflow-card', point.x, point.y,
           ((index % 5) - 2) * 3, .86, papers[index % papers.length], edgeCardWidth, edgeCardHeight);
         card.dataset.sequence = String(heartCardCount + index);
@@ -1462,11 +1543,13 @@
     function drawGalaxy(time) {
       if (!galaxyRunning) return;
       ctx.clearRect(0, 0, canvasWidth, canvasHeight);
-      const mobile = window.matchMedia('(max-width: 760px)').matches;
-      const cx = canvasWidth * (mobile ? .7 : .72);
-      const cy = canvasHeight * (mobile ? .76 : .61);
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const portraitMobile = mobile && window.matchMedia('(orientation: portrait)').matches;
+      const cx = canvasWidth * (portraitMobile ? .5 : .72);
+      const cy = canvasHeight * (portraitMobile ? .285 : mobile ? .52 : .61);
+      const portraitScaleLimit = Math.max(.38, (cy - 56) / birthdayContent.cake.titleOffset);
       const scale = mobile
-        ? Math.min(canvasWidth / 560, canvasHeight / 800, .78)
+        ? Math.min(canvasWidth / 560, canvasHeight / 800, .78, portraitMobile ? portraitScaleLimit : .78)
         : Math.min(canvasWidth / 470, canvasHeight / 650, 1.12);
       const seconds = reduceMotion ? 0 : time / 1000;
 
