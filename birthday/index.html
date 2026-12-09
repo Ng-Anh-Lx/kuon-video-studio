@@ -579,33 +579,41 @@
     }
 
     function getHeartOutline(count, width, height) {
-      const points = [];
-      const samples = 720;
+      const samples = 360;
+      const halfCount = Math.floor(count / 2);
+      const rightSide = [];
       let totalLength = 0;
       let previous;
       for (let i = 0; i <= samples; i++) {
-        const angle = i / samples * Math.PI * 2;
-        const normalizedX = 16 * Math.sin(angle) ** 3 / 16;
+        const angle = i / samples * Math.PI;
+        const normalizedX = Math.sin(angle) ** 3;
         const normalizedY = -(13 * Math.cos(angle) - 5 * Math.cos(2 * angle)
           - 2 * Math.cos(3 * angle) - Math.cos(4 * angle));
         const point = {
           x: normalizedX * width / 2,
-          y: (normalizedY - 5) * height / 24
+          y: (normalizedY - 6) * height / 22
         };
         if (previous) totalLength += Math.hypot(point.x - previous.x, point.y - previous.y);
-        points.push({ ...point, length: totalLength });
+        rightSide.push({ ...point, length: totalLength });
         previous = point;
       }
 
-      const outline = [];
+      const rightPoints = [];
       let sampleIndex = 0;
-      for (let i = 0; i < count; i++) {
-        const target = totalLength * i / count;
-        while (sampleIndex < points.length - 1 && points[sampleIndex].length < target) sampleIndex++;
-        const point = points[sampleIndex];
-        outline.push({ x: point.x, y: point.y });
+      for (let i = 0; i < halfCount; i++) {
+        const target = totalLength * (i + .5) / halfCount;
+        while (sampleIndex < rightSide.length - 1 && rightSide[sampleIndex].length < target) sampleIndex++;
+        const end = rightSide[sampleIndex];
+        const start = rightSide[Math.max(0, sampleIndex - 1)];
+        const segmentLength = end.length - start.length || 1;
+        const progress = (target - start.length) / segmentLength;
+        rightPoints.push({
+          x: start.x + (end.x - start.x) * progress,
+          y: start.y + (end.y - start.y) * progress
+        });
       }
-      return outline;
+      const leftPoints = rightPoints.slice().reverse().map(point => ({ x: -point.x, y: point.y }));
+      return [...rightPoints, ...leftPoints].slice(0, count);
     }
 
     function heartCardBounds(point, width, height, rotation) {
@@ -706,17 +714,12 @@
       const safeHeight = safeBounds.bottom - safeBounds.top;
       const safeCenterY = (safeBounds.top + safeBounds.bottom) / 2;
       const compactLandscape = mobile && rect.width > rect.height;
-      const cardWidth = compactLandscape ? 30 : mobile ? 38 : 58;
-      const cardHeight = compactLandscape ? 24 : mobile ? 30 : 40;
+      const cardWidth = compactLandscape ? 30 : mobile ? 38 : 52;
+      const cardHeight = compactLandscape ? 24 : mobile ? 30 : 38;
       const maxHeartHeight = Math.max(80, (safeHeight - cardHeight - 14) / 1.205);
-      const heartWidth = mobile
-        ? Math.min(rect.width * .7, rect.height * 1.1)
-        : Math.min(rect.width * .49, rect.height * .76);
-      const heartHeight = mobile
-        ? Math.min(rect.height * .62, heartWidth * 1.6, maxHeartHeight)
-        : Math.min(rect.height * .76, heartWidth * .78, maxHeartHeight);
-      // Đường tim lệch đáy tự nhiên; dịch tâm theo hệ số biên để giữ đủ khoảng an toàn hai đầu.
-      const centerY = safeCenterY + heartHeight * .1026;
+      const heartWidth = Math.min(safeWidth * (compactLandscape ? .78 : mobile ? .84 : .75), maxHeartHeight * 1.16);
+      const heartHeight = Math.min(heartWidth, maxHeartHeight);
+      const centerY = safeCenterY;
       const heartCardCount = mobile ? 16 : 24;
       const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
       const featureWidth = mobile ? 150 : 178;
@@ -730,7 +733,8 @@
       // Tâm đường cong được tính theo chu vi thật, tạo viền tim rỗng quanh tấm thiệp trung tâm.
       const outline = getHeartOutline(heartCardCount, heartWidth, heartHeight);
       const heartCards = outline.map((point, index) => {
-        const rotation = ((index % 5) - 2) * 1.8;
+        const pairIndex = Math.min(index, heartCardCount - 1 - index);
+        const rotation = ((pairIndex % 5) - 2) * 1.5;
         const placedPoint = { ...point, y: point.y + centerY };
         const card = makeCard(
           wishes[index],
@@ -738,8 +742,8 @@
           placedPoint.x,
           placedPoint.y,
           rotation,
-          .94 + (index % 3) * .025,
-          papers[index % papers.length],
+          .94 + (pairIndex % 3) * .025,
+          papers[pairIndex % papers.length],
           cardWidth,
           cardHeight
         );
