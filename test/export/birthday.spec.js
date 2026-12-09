@@ -129,30 +129,97 @@ test.describe('Web Sinh Nhật directory', () => {
     await expect(page.locator('#scene-one')).toBeVisible();
   });
 
-  test('keeps the cake body shorter and wider inside the tighter orbit', async ({ page }) => {
+  test('keeps the low-wide cake inside a soft irregular nebula aura', async ({ page }) => {
     await page.goto('/birthday/index.html');
 
     const geometry = await page.locator('#galaxy-canvas').evaluate(canvas => ({
       bodyRatio: Number(canvas.dataset.cakeBodyRatio),
-      orbitRadius: Number(canvas.dataset.orbitRadius),
-      orbitSpacing: Number(canvas.dataset.orbitSpacing),
-      orbitVerticalScale: Number(canvas.dataset.orbitVerticalScale),
+      tierCount: Number(canvas.dataset.cakeTierCount),
+      lowerHalfWidth: Number(canvas.dataset.cakeLowerHalfWidth),
+      upperHalfWidth: Number(canvas.dataset.cakeUpperHalfWidth),
+      upperWidthRatio: Number(canvas.dataset.cakeUpperWidthRatio),
+      upperTop: Number(canvas.dataset.cakeUpperTop),
+      upperBottom: Number(canvas.dataset.cakeUpperBottom),
+      upperBaseCenterY: Number(canvas.dataset.cakeUpperBaseCenterY),
+      lowerTopY: Number(canvas.dataset.cakeLowerTopY),
+      upperBaseRadiusY: Number(canvas.dataset.cakeUpperBaseRadiusY),
+      perspectiveRatio: Number(canvas.dataset.cakePerspectiveRatio),
+      lowerBottomY: Number(canvas.dataset.cakeLowerBottomY),
+      auraStyle: canvas.dataset.auraStyle,
       candleCount: Number(canvas.dataset.candleCount),
       dustCount: Number(canvas.dataset.dustCount),
+      haloDustCount: Number(canvas.dataset.haloDustCount),
+      haloDustRadiusMin: Number(canvas.dataset.haloDustRadiusMin),
+      haloDustRadiusMax: Number(canvas.dataset.haloDustRadiusMax),
+      haloDustRadiusXMin: Number(canvas.dataset.haloDustRadiusXMin),
+      haloDustRadiusXMaxExclusive: Number(canvas.dataset.haloDustRadiusXMaxExclusive),
+      haloDustRadiusYMin: Number(canvas.dataset.haloDustRadiusYMin),
+      haloDustRadiusYMaxExclusive: Number(canvas.dataset.haloDustRadiusYMaxExclusive),
+      haloDustSpreadX: Number(canvas.dataset.haloDustSpreadX),
+      haloDustSpreadYMin: Number(canvas.dataset.haloDustSpreadYMin),
+      haloDustSpreadYMax: Number(canvas.dataset.haloDustSpreadYMax),
+      sparkleCount: Number(canvas.dataset.sparkleCount),
+      glintCount: Number(canvas.dataset.glintCount),
+      creamRimTierCount: Number(canvas.dataset.creamRimTierCount),
+      topRimPearlsPerTier: Number(canvas.dataset.topRimPearlsPerTier),
+      lowerRimPearlsPerTier: Number(canvas.dataset.lowerRimPearlsPerTier),
+      bottomRimArc: canvas.dataset.bottomRimArc,
+      nebulaTextureTierCount: Number(canvas.dataset.nebulaTextureTierCount),
+      candleWash: canvas.dataset.candleWash,
       flameScale: Number(canvas.dataset.flameScale),
+      flameGlow: Number(canvas.dataset.flameGlow),
+      flameHaloRadius: Number(canvas.dataset.flameHaloRadius),
       label: canvas.getAttribute('aria-label')
     }));
+    expect(geometry.bodyRatio).toBeCloseTo(.522, 3);
     expect(geometry.bodyRatio).toBeGreaterThanOrEqual(.45);
     expect(geometry.bodyRatio).toBeLessThanOrEqual(.60);
-    expect(geometry.orbitRadius).toBeLessThanOrEqual(160);
-    expect(geometry.orbitSpacing).toBeLessThanOrEqual(10);
-    expect(geometry.orbitVerticalScale).toBeGreaterThan(0);
-    expect(geometry.orbitVerticalScale).toBeLessThan(.55);
+    expect(geometry.tierCount).toBe(2);
+    expect(geometry.lowerHalfWidth).toBeGreaterThan(geometry.upperHalfWidth);
+    expect(geometry.upperWidthRatio).toBeGreaterThanOrEqual(.62);
+    expect(geometry.upperWidthRatio).toBeLessThanOrEqual(.68);
+    expect(geometry.upperWidthRatio).toBeCloseTo(
+      geometry.upperHalfWidth / geometry.lowerHalfWidth, 5
+    );
+    expect(geometry.upperTop).toBeLessThan(geometry.upperBottom);
+    expect(geometry.upperBottom).toBeLessThan(-30);
+    expect(geometry.upperBaseCenterY).toBe(geometry.lowerTopY);
+    expect(geometry.upperBaseRadiusY / geometry.upperHalfWidth).toBeCloseTo(
+      geometry.perspectiveRatio, 5
+    );
+    expect(geometry.upperBaseRadiusY).toBeCloseTo(
+      geometry.upperHalfWidth * geometry.perspectiveRatio, 5
+    );
+    expect(geometry.auraStyle).toBe('soft-irregular');
     expect(geometry.candleCount).toBe(4);
-    expect(geometry.dustCount).toBe(60);
+    expect(geometry.dustCount).toBe(102);
+    expect(geometry.haloDustCount).toBe(70);
+    expect(geometry.haloDustRadiusMin).toBe(1.5);
+    expect(geometry.haloDustRadiusMax).toBe(3);
+    expect(geometry.haloDustRadiusXMin).toBe(170);
+    expect(geometry.haloDustRadiusXMaxExclusive).toBe(270);
+    expect(geometry.haloDustRadiusYMin).toBe(72);
+    expect(geometry.haloDustRadiusYMaxExclusive).toBe(97);
+    expect(geometry.haloDustRadiusXMin - geometry.lowerHalfWidth).toBeGreaterThanOrEqual(30);
+    expect(geometry.haloDustSpreadX - geometry.lowerHalfWidth).toBeGreaterThan(80);
+    expect(geometry.haloDustSpreadYMin).toBeLessThanOrEqual(geometry.upperTop);
+    expect(geometry.haloDustSpreadYMax).toBeGreaterThan(geometry.lowerBottomY);
+    expect(geometry.sparkleCount).toBe(12);
+    expect(geometry.glintCount).toBe(8);
     expect(geometry.flameScale).toBeGreaterThan(.4);
     expect(geometry.flameScale).toBeLessThan(.5);
+    expect(geometry.flameGlow).toBeGreaterThan(8);
+    expect(geometry.flameGlow).toBeLessThan(12);
+    expect(geometry.flameHaloRadius).toBeGreaterThan(16);
+    expect(geometry.flameHaloRadius).toBeLessThan(20);
+    expect(geometry.creamRimTierCount).toBe(2);
+    expect(geometry.topRimPearlsPerTier).toBe(18);
+    expect(geometry.lowerRimPearlsPerTier).toBe(17);
+    expect(geometry.bottomRimArc).toBe('front-half');
+    expect(geometry.nebulaTextureTierCount).toBe(2);
+    expect(geometry.candleWash).toBe('warm-soft');
     expect(geometry.label).toContain('dáng thấp rộng');
+    expect(geometry.label).toContain('quầng tinh vân mềm');
     expect(geometry.label).toContain('bốn ngọn nến');
   });
 
@@ -169,14 +236,16 @@ test.describe('Web Sinh Nhật directory', () => {
     await open.press('Enter');
 
     await expect(page.locator('#scene-one')).toHaveClass(/is-open/);
-    await expect(page.locator('.heart-card')).toHaveCount(56);
+    await expect(page.locator('.heart-card')).toHaveCount(24);
+    await expect(page.locator('.overflow-card')).toHaveCount(32);
     await expect(page.locator('.scatter')).toHaveCount(28);
     await expect(page.locator('.wish-card')).toHaveCount(85);
     await expect(continueButton).toBeDisabled();
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'heart');
     await expect(page.locator('.scatter.is-visible')).toHaveCount(0);
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'scatter', { timeout: 10_000 });
-    await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
+    await expect(page.locator('.heart-card.is-visible')).toHaveCount(24);
+    await expect(page.locator('.edge-card.is-visible')).toHaveCount(60);
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
     await expect(page.locator('.scatter.is-visible')).toHaveCount(28);
     await expect(page.locator('.wish-card.feature')).toBeVisible();
@@ -242,7 +311,7 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(canvasReady.width).toBe(Math.round(canvasReady.viewportWidth * canvasReady.dpr));
     expect(canvasReady.height).toBe(Math.round(canvasReady.viewportHeight * canvasReady.dpr));
     expect(canvasReady.pixelAlpha).toBeGreaterThan(0);
-    expect(canvasReady.label).toContain('vòng quỹ đạo');
+    expect(canvasReady.label).toContain('quầng tinh vân mềm');
     expect(canvasReady.label).toContain('bốn ngọn nến');
     if (!await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
       const firstFrame = await page.locator('#galaxy-canvas').evaluate(canvas => canvas.toDataURL());
@@ -268,6 +337,260 @@ test.describe('Web Sinh Nhật directory', () => {
     expect(reverseFade.incoming).toBeLessThan(1);
     await expect(page.locator('#scene-two')).toBeHidden();
     await expect(page.locator('#scene-two')).toHaveCSS('display', 'none');
+  });
+
+  test('opens Scene 2 from Continue at 812x375 after the heart sequence', async ({ page }) => {
+    await page.setViewportSize({ width: 812, height: 375 });
+    await page.goto('/birthday/index.html');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready', { timeout: 10_000 });
+    const continueButton = page.getByRole('button', { name: /Tiếp tục đến dải ngân hà/ });
+    await expect(continueButton).toBeVisible();
+    await expect(continueButton).toBeEnabled();
+    const decorativePointerEvents = await page.evaluate(() => [
+      getComputedStyle(document.querySelector('.heart-stage')).pointerEvents,
+      getComputedStyle(document.querySelector('#heart-field')).pointerEvents,
+      getComputedStyle(document.querySelector('.heart-card')).pointerEvents
+    ]);
+    expect(decorativePointerEvents).toEqual(['none', 'none', 'none']);
+    const hitTarget = await continueButton.evaluate(button => {
+      const bounds = button.getBoundingClientRect();
+      return document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)?.id;
+    });
+    expect(hitTarget).toBe('continue-one');
+    await continueButton.click();
+
+    await expect(page.locator('#scene-two')).toHaveClass(/is-active/);
+    const title = page.getByRole('heading', { name: /Tặng bạn cả dải ngân hà/ });
+    const wishCopy = page.locator('#cosmos-wish');
+    const wishButton = page.getByRole('button', { name: /Gửi một điều ước/ });
+    const wishStatus = page.locator('#wish-status');
+    const backButton = page.getByRole('button', { name: /Quay lại thư chúc/ });
+    await expect(title).toBeVisible();
+
+    const layout = await page.evaluate(() => {
+      const bounds = selector => {
+        const { left, right, top, bottom } = document.querySelector(selector).getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      const canvas = document.querySelector('#galaxy-canvas');
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      const scale = Math.min(width / 470, height / 650, 1.12);
+      const cakeCenterX = width * .72;
+      const cakeCenterY = height * .61;
+      return {
+        viewport: { width, height },
+        copy: bounds('.cosmos-copy'),
+        title: bounds('#scene-two-title'),
+        wishCopy: bounds('#cosmos-wish'),
+        wishButton: bounds('#wish-button'),
+        wishStatus: bounds('#wish-status'),
+        backButton: bounds('#back-one'),
+        cake: {
+          left: cakeCenterX - (Number(canvas.dataset.cakeLowerHalfWidth) + 48) * scale,
+          right: cakeCenterX + (Number(canvas.dataset.cakeLowerHalfWidth) + 48) * scale,
+          top: cakeCenterY - 180 * scale,
+          bottom: cakeCenterY + 138 * scale
+        }
+      };
+    });
+    expect(layout.viewport).toEqual({ width: 812, height: 375 });
+    for (const [name, bounds] of Object.entries(layout)) {
+      if (name === 'viewport' || name === 'cake') continue;
+      expect(bounds.top, `${name} top: ${JSON.stringify(bounds)}`).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom, `${name} bottom: ${JSON.stringify(bounds)}`).toBeLessThanOrEqual(375);
+    }
+    expect(layout.cake.top).toBeGreaterThanOrEqual(0);
+    expect(layout.cake.bottom).toBeLessThanOrEqual(375);
+    expect(layout.copy.right).toBeLessThan(layout.cake.left);
+    await wishButton.click();
+    await expect(wishStatus).toContainText('Điều ước');
+    for (const [name, locator] of [['wish status', wishStatus], ['Back control', backButton]]) {
+      const bounds = await locator.boundingBox();
+      expect(bounds.y, `${name} top: ${JSON.stringify(bounds)}`).toBeGreaterThanOrEqual(0);
+      expect(bounds.y + bounds.height, `${name} bottom: ${JSON.stringify(bounds)}`).toBeLessThanOrEqual(375);
+    }
+    await backButton.click();
+    await expect(page.locator('#scene-one')).toBeVisible();
+  });
+
+  test('reflows a bounded heart outline around the feature on desktop and rotated mobile', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/birthday/index.html');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready');
+
+    for (const viewport of [
+      { width: 1280, height: 800, outlineCount: 24 },
+      { width: 375, height: 812, outlineCount: 16 },
+      { width: 812, height: 375, outlineCount: 16 }
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.waitForTimeout(800);
+      const layout = await page.evaluate(() => {
+        const field = document.querySelector('#heart-field');
+        const feature = document.querySelector('.wish-card.feature').getBoundingClientRect();
+        const header = document.querySelector('.one-top').getBoundingClientRect();
+        const continueButton = document.querySelector('#continue-one').getBoundingClientRect();
+        const safeTop = Number(field.dataset.safeTop);
+        const safeBottom = Number(field.dataset.safeBottom);
+        const cards = [...field.querySelectorAll('.wish-card:not(.feature)')].map(element => {
+          const rect = element.getBoundingClientRect();
+          return {
+            text: element.textContent,
+            className: element.className,
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            featureOverlap: rect.left < feature.right && rect.right > feature.left
+              && rect.top < feature.bottom && rect.bottom > feature.top,
+            headerOverlap: rect.left < header.right && rect.right > header.left
+              && rect.top < header.bottom && rect.bottom > header.top,
+            continueOverlap: rect.left < continueButton.right && rect.right > continueButton.left
+              && rect.top < continueButton.bottom && rect.bottom > continueButton.top
+          };
+        });
+        const edgeCenters = [...field.querySelectorAll('.edge-card')].map(element => {
+          const rect = element.getBoundingClientRect();
+          return { x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 };
+        });
+        return {
+          width: window.innerWidth,
+          height: window.innerHeight,
+          layout: field.dataset.layout,
+          fieldWidth: field.getBoundingClientRect().width,
+          fieldHeight: field.getBoundingClientRect().height,
+          sceneOpen: document.querySelector('#scene-one').classList.contains('is-open'),
+          sceneHidden: document.querySelector('#scene-one').hidden,
+          outlineCount: Number(field.dataset.heartCardCount),
+          edgeCount: Number(field.dataset.edgeCardCount),
+          safeTop,
+          safeBottom,
+          safeInset: Number(field.dataset.safeInset),
+          edgeCenters,
+          cards
+        };
+      });
+
+      expect(layout.layout).toBe('responsive-heart-outline');
+      expect(layout.outlineCount, JSON.stringify(layout)).toBe(viewport.outlineCount);
+      expect(layout.edgeCount).toBe(85 - viewport.outlineCount - 1);
+      expect(layout.cards).toHaveLength(84);
+      for (const card of layout.cards) {
+        const label = `${layout.width}x${layout.height}: ${card.className} "${card.text}" ${JSON.stringify(card)}`;
+        expect(card.left, label).toBeGreaterThanOrEqual(0);
+        expect(card.right, label).toBeLessThanOrEqual(layout.width);
+        expect(card.top, label).toBeGreaterThanOrEqual(0);
+        expect(card.bottom, label).toBeLessThanOrEqual(layout.height);
+        expect(card.featureOverlap, `${layout.width}x${layout.height}: ${card.className} "${card.text}" ${JSON.stringify(card)}`)
+          .toBe(false);
+      }
+      expect(layout.safeInset).toBe(12);
+      expect(layout.safeTop).toBeGreaterThan(0);
+      expect(layout.safeBottom).toBeLessThan(layout.height);
+      for (const card of layout.cards) {
+        expect(card.headerOverlap, `${viewport.width}x${viewport.height}: header overlap ${JSON.stringify(card)}`)
+          .toBe(false);
+        expect(card.continueOverlap, `${viewport.width}x${viewport.height}: Continue overlap ${JSON.stringify(card)}`)
+          .toBe(false);
+      }
+      const symmetryCenterY = (layout.safeTop + layout.safeBottom) / 2;
+      for (const center of layout.edgeCenters) {
+        const reflected = layout.edgeCenters.find(candidate =>
+          Math.abs(candidate.x - (layout.width - center.x)) < 1.5
+          && Math.abs(candidate.y - (2 * symmetryCenterY - center.y)) < 1.5
+        );
+        expect(reflected, `${viewport.width}x${viewport.height}: unpaired overflow card`)
+          .toBeDefined();
+      }
+      const overlaps = [];
+      for (let i = 0; i < layout.cards.length; i++) {
+        for (let j = i + 1; j < layout.cards.length; j++) {
+          const a = layout.cards[i];
+          const b = layout.cards[j];
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
+            overlaps.push([a, b]);
+          }
+        }
+      }
+      expect(overlaps, `${viewport.width}x${viewport.height}: ${JSON.stringify(overlaps.slice(0, 4))}`)
+        .toEqual([]);
+    }
+  });
+
+  test('keeps all wish cards positioned through mobile resize and rotation', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto('/birthday/index.html');
+    await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
+    await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready');
+
+    for (const viewport of [
+      { width: 320, height: 568 },
+      { width: 568, height: 320 }
+    ]) {
+      await page.setViewportSize(viewport);
+      await page.evaluate(() => window.dispatchEvent(new Event('orientationchange')));
+      const field = page.locator('#heart-field');
+      await expect(field).toHaveAttribute('data-layout-viewport-width', String(viewport.width));
+      await expect(field).toHaveAttribute('data-layout-viewport-height', String(viewport.height));
+      await expect(field).toHaveAttribute('data-phase', 'ready');
+      await page.waitForTimeout(750);
+
+      const layout = await page.evaluate(() => {
+        const field = document.querySelector('#heart-field');
+        const feature = field.querySelector('.wish-card.feature').getBoundingClientRect();
+        const cards = [...field.querySelectorAll('.wish-card')].map(element => {
+          const rect = element.getBoundingClientRect();
+          return {
+            className: element.className,
+            text: element.textContent,
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            featureOverlap: !element.classList.contains('feature')
+              && rect.left < feature.right && rect.right > feature.left
+              && rect.top < feature.bottom && rect.bottom > feature.top
+          };
+        });
+        const outlineElements = [...field.querySelectorAll('.wish-card.heart-card')];
+        const outline = outlineElements.map(element => element.getBoundingClientRect());
+        return {
+          cards,
+          outlineCount: outline.length,
+          outlineWidth: Math.max(...outline.map(rect => rect.right))
+            - Math.min(...outline.map(rect => rect.left)),
+          outlineHeight: Math.max(...outline.map(rect => rect.bottom))
+            - Math.min(...outline.map(rect => rect.top)),
+          edgeCount: Number(field.dataset.edgeCardCount)
+        };
+      });
+
+      expect(layout.cards).toHaveLength(85);
+      expect(layout.outlineCount).toBe(16);
+      expect(layout.edgeCount).toBe(68);
+      const outlineLabel = `${viewport.width}x${viewport.height}: heart outline ${layout.outlineWidth}x${layout.outlineHeight}`;
+      expect(layout.outlineWidth, outlineLabel).toBeGreaterThan(100);
+      expect(layout.outlineHeight, outlineLabel).toBeGreaterThan(100);
+      for (const card of layout.cards) {
+        const label = `${viewport.width}x${viewport.height}: ${card.className} "${card.text}" ${JSON.stringify(card)}`;
+        expect(card.left, label).toBeGreaterThanOrEqual(0);
+        expect(card.right, label).toBeLessThanOrEqual(viewport.width);
+        expect(card.top, label).toBeGreaterThanOrEqual(0);
+        expect(card.bottom, label).toBeLessThanOrEqual(viewport.height);
+        expect(card.featureOverlap, `${viewport.width}x${viewport.height}: feature overlap ${JSON.stringify(card)}`)
+          .toBe(false);
+      }
+    }
+
+    expect(pageErrors).toEqual([]);
   });
 
   test('keeps every opened wish card inside a 375px viewport', async ({ page }) => {
@@ -361,7 +684,7 @@ test.describe('Web Sinh Nhật directory', () => {
     await page.getByRole('button', { name: /Chạm nhẹ để mở thư chúc/ }).click();
 
     await expect(page.locator('#heart-field')).toHaveAttribute('data-phase', 'ready');
-    await expect(page.locator('.heart-card.is-visible')).toHaveCount(56);
+    await expect(page.locator('.heart-card.is-visible')).toHaveCount(24);
     await expect(page.locator('.scatter.is-visible')).toHaveCount(28);
     await expect(page.locator('.wish-card.feature')).toHaveClass(/is-visible/);
     await expect(page.locator('#continue-one')).toBeEnabled();
