@@ -203,10 +203,11 @@
     .send-wish { border:1px solid rgba(255,238,201,.45); border-radius:999px; padding:11px 19px; background:rgba(154,121,202,.24); backdrop-filter:blur(12px); cursor:pointer; font-size:12px; transition:background .2s,transform .2s; }
     .send-wish:hover { transform:translateY(-2px); background:rgba(186,144,224,.38); }
     .wish-status { position:absolute; bottom:calc(100% + 8px); left:50%; width:max-content; max-width:88vw; transform:translateX(-50%); color:#e9dbff; font-size:12px; text-align:center; text-shadow:0 2px 10px #090a1c; }
-    .shooting-star { position:absolute; z-index:3; top:18%; left:-20%; width:190px; height:2px; opacity:0; transform:rotate(-25deg); background:linear-gradient(90deg,transparent,rgba(255,231,180,.92),#fff); filter:drop-shadow(0 0 8px #fff1c7) drop-shadow(0 0 15px rgba(255,220,150,.58)); mix-blend-mode:screen; animation:shoot 7s linear infinite; pointer-events:none; }
-    .shooting-star.two { top:67%; animation-delay:1.8s; animation-duration:7.3s; width:150px; }
-    .shooting-star.three { top:43%; left:-25%; animation-delay:3.6s; animation-duration:8.2s; width:125px; }
-    .shooting-star.four { top:78%; left:-22%; animation-delay:5.4s; animation-duration:9.1s; width:165px; }
+    .shooting-star { position:absolute; z-index:3; top:calc(34vh - 24.63vw); left:calc(-35vw - 55px); width:110px; height:2px; opacity:0; transform:rotate(35deg); transform-origin:center; background:linear-gradient(90deg,transparent 0%,rgba(255,232,190,.08) 42%,rgba(255,235,191,.48) 78%,rgba(255,253,239,.98) 100%); filter:drop-shadow(0 0 4px rgba(255,244,210,.9)) drop-shadow(0 0 11px rgba(255,218,153,.56)); mix-blend-mode:screen; animation:shoot 8s linear infinite; pointer-events:none; }
+    .shooting-star::after { content:""; position:absolute; top:50%; right:0; width:5px; height:5px; transform:translate(50%,-50%); border-radius:50%; background:#fffdf4; box-shadow:0 0 5px 2px rgba(255,250,222,.95),0 0 14px 5px rgba(255,220,155,.7); }
+    .shooting-star.two { top:calc(40vh - 24.63vw); animation-delay:1.8s; animation-duration:8.7s; }
+    .shooting-star.three { top:calc(46vh - 24.63vw); animation-delay:3.6s; animation-duration:9.4s; }
+    .shooting-star.four { top:calc(52vh - 24.63vw); animation-delay:5.4s; animation-duration:10.1s; }
     .expired-screen { position:absolute; z-index:100; inset:0; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at 50% 35%,rgba(170,145,233,.16),transparent 26%),linear-gradient(145deg,#111326,#080a19); text-align:center; }
     .expired-screen[hidden] { display:none !important; }
     .expired-card { max-width:500px; }
@@ -217,7 +218,13 @@
     @keyframes starDrift { to { transform:translate3d(4%,2%,0); } }
     @keyframes nebulaPulse { to { opacity:.55; transform:scale(1.08); } }
     @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
-    @keyframes shoot { 0%,48%,100% { opacity:0; transform:translate(0,0) rotate(-25deg); } 52% { opacity:1; } 66% { opacity:.9; transform:translate(78vw,28vh) rotate(-25deg); } 76% { opacity:0; transform:translate(145vw,52vh) rotate(-25deg); } }
+    @keyframes shoot { 0% { opacity:0; transform:translate(0,0) rotate(35deg); } 8% { opacity:1; } 88% { opacity:1; transform:translate(135vw,95vw) rotate(35deg); } 100% { opacity:0; transform:translate(135vw,95vw) rotate(35deg); } }
+    @media (orientation:portrait) {
+      .shooting-star { top:calc(-20vh - 24.63vw); }
+      .shooting-star.two { top:calc(-16vh - 24.63vw); }
+      .shooting-star.three { top:calc(-12vh - 24.63vw); }
+      .shooting-star.four { top:calc(-8vh - 24.63vw); }
+    }
     @media (max-width:720px) and (orientation:portrait) {
       .unlock-card { grid-template-columns:minmax(0,1fr); width:min(470px,100%); }
       .avatar-panel { min-height:0; height:148px; flex-direction:row; justify-content:center; gap:10px; padding:12px 24px; }
