@@ -180,7 +180,7 @@
     .orbit-cards { position:absolute; inset:0; z-index:5; pointer-events:none; }
     .orbit-card {
       position:absolute; left:50%; top:50%; display:flex; flex-direction:column; gap:7px; width:clamp(102px,14vw,148px); height:126px;
-      transform:translate(-50%,-50%); padding:7px; border:1px solid rgba(237,225,255,.62); border-radius:15px;
+      z-index:1; transform:translate(-50%,-50%); padding:7px; border:1px solid rgba(237,225,255,.62); border-radius:15px;
       background:linear-gradient(145deg,rgba(50,44,87,.96),rgba(21,26,55,.97));
       box-shadow:0 14px 30px rgba(0,0,0,.42),0 0 22px rgba(183,160,255,.2),inset 0 1px rgba(255,255,255,.15); cursor:pointer; pointer-events:auto;
       text-align:left; transition:left .9s ease,top .9s ease,transform .45s cubic-bezier(.18,.85,.22,1.2),box-shadow .35s,border-color .35s;
@@ -190,7 +190,7 @@
     .orbit-image { position:absolute; z-index:0; inset:0; width:100%; height:100%; object-fit:cover; opacity:.7; }
     .orbit-art::before { content:""; position:absolute; z-index:1; inset:-30%; background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.64) 0 1px,transparent 2px); background-size:22px 19px; opacity:.55; transform:rotate(-14deg); pointer-events:none; }
     .orbit-art::after { content:attr(data-mark); position:relative; z-index:2; color:rgba(255,250,244,.92); font:italic 25px var(--serif); text-shadow:0 0 22px rgba(255,255,255,.8); pointer-events:none; }
-    .orbit-caption { display:block; flex:0 0 auto; overflow:hidden; color:#fff8ff; font-size:10px; font-weight:600; line-height:1.25; text-align:center; text-overflow:ellipsis; text-shadow:0 1px 8px rgba(10,8,28,.8); white-space:nowrap; }
+    .orbit-caption { position:relative; z-index:2; display:block; flex:0 0 auto; overflow:hidden; color:#fff8ff; font-size:10px; font-weight:600; line-height:1.25; text-align:center; text-overflow:ellipsis; text-shadow:0 1px 8px rgba(10,8,28,.8); white-space:nowrap; }
     .orbit-card.is-selected { position:fixed; z-index:25; left:50% !important; top:50% !important; width:min(78vw,360px); height:min(54dvh,410px); transform:translate(-50%,-50%); padding:13px; border-color:rgba(255,231,177,.82); box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 48px rgba(201,163,255,.4); }
     .orbit-card.is-selected .orbit-art { min-height:0; }
     .orbit-card.is-selected .orbit-art::after { font-size:68px; }
@@ -203,9 +203,10 @@
     .send-wish { border:1px solid rgba(255,238,201,.45); border-radius:999px; padding:11px 19px; background:rgba(154,121,202,.24); backdrop-filter:blur(12px); cursor:pointer; font-size:12px; transition:background .2s,transform .2s; }
     .send-wish:hover { transform:translateY(-2px); background:rgba(186,144,224,.38); }
     .wish-status { position:absolute; bottom:calc(100% + 8px); left:50%; width:max-content; max-width:88vw; transform:translateX(-50%); color:#e9dbff; font-size:12px; text-align:center; text-shadow:0 2px 10px #090a1c; }
-    .shooting-star { position:absolute; z-index:1; top:18%; left:-20%; width:190px; height:2px; opacity:0; transform:rotate(-25deg); background:linear-gradient(90deg,transparent,rgba(199,218,255,.9),#fff); filter:drop-shadow(0 0 8px #ded2ff) drop-shadow(0 0 15px rgba(160,190,255,.55)); animation:shoot 7s ease-in-out infinite; pointer-events:none; }
-    .shooting-star.two { top:67%; animation-delay:2.8s; animation-duration:8s; width:135px; }
-    .shooting-star.three { top:43%; animation-delay:5.2s; animation-duration:10s; width:110px; opacity:0; }
+    .shooting-star { position:absolute; z-index:3; top:18%; left:-20%; width:190px; height:2px; opacity:0; transform:rotate(-25deg); background:linear-gradient(90deg,transparent,rgba(255,231,180,.92),#fff); filter:drop-shadow(0 0 8px #fff1c7) drop-shadow(0 0 15px rgba(255,220,150,.58)); mix-blend-mode:screen; animation:shoot 7s linear infinite; pointer-events:none; }
+    .shooting-star.two { top:67%; animation-delay:1.8s; animation-duration:7.3s; width:150px; }
+    .shooting-star.three { top:43%; left:-25%; animation-delay:3.6s; animation-duration:8.2s; width:125px; }
+    .shooting-star.four { top:78%; left:-22%; animation-delay:5.4s; animation-duration:9.1s; width:165px; }
     .expired-screen { position:absolute; z-index:100; inset:0; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at 50% 35%,rgba(170,145,233,.16),transparent 26%),linear-gradient(145deg,#111326,#080a19); text-align:center; }
     .expired-screen[hidden] { display:none !important; }
     .expired-card { max-width:500px; }
@@ -216,7 +217,7 @@
     @keyframes starDrift { to { transform:translate3d(4%,2%,0); } }
     @keyframes nebulaPulse { to { opacity:.55; transform:scale(1.08); } }
     @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
-    @keyframes shoot { 0%,64%,100% { opacity:0; transform:translate(0,0) rotate(-25deg); } 69% { opacity:1; } 82% { opacity:0; transform:translate(145vw,52vh) rotate(-25deg); } }
+    @keyframes shoot { 0%,48%,100% { opacity:0; transform:translate(0,0) rotate(-25deg); } 52% { opacity:1; } 66% { opacity:.9; transform:translate(78vw,28vh) rotate(-25deg); } 76% { opacity:0; transform:translate(145vw,52vh) rotate(-25deg); } }
     @media (max-width:720px) and (orientation:portrait) {
       .unlock-card { grid-template-columns:minmax(0,1fr); width:min(470px,100%); }
       .avatar-panel { min-height:0; height:148px; flex-direction:row; justify-content:center; gap:10px; padding:12px 24px; }
@@ -230,8 +231,8 @@
       .key-button { min-height:42px; border-radius:12px; }
       .galaxy-heading { top:max(17px,env(safe-area-inset-top)); left:16px; max-width:55vw; }
       .galaxy-heading h1 { font-size:clamp(18px,5vw,24px); }
-      .planet-system { width:min(48vw,27vh,235px); min-width:128px; }
-      .orbit-card { width:clamp(92px,27vw,116px); height:102px; padding:6px; gap:5px; }
+      .planet-system { width:min(23vw,16vh,180px); min-width:0; }
+      .orbit-card { width:clamp(82px,22vw,110px); height:84px; padding:5px; gap:4px; }
       .orbit-caption { font-size:9px; }
       .orbit-card.is-selected { width:min(82vw,340px); height:min(54dvh,400px); padding:11px; }
       .galaxy-footer { bottom:max(14px,env(safe-area-inset-bottom)); }
@@ -253,16 +254,17 @@
       .memory-reveal { width:min(340px,48vw); padding:12px; }
       .memory-photo { aspect-ratio:1.8; }
       .gift-button { margin-top:10px; padding:9px 17px; }
-      .planet-system { width:min(35vw,48vh,270px); min-width:120px; }
-      .orbit-card { width:clamp(88px,16vw,125px); height:96px; }
+      .planet-system { width:min(18vh,130px); min-width:64px; }
+      .orbit-card { width:clamp(78px,12vw,100px); height:78px; padding:5px; gap:4px; }
       .galaxy-heading { top:14px; left:16px; max-width:40vw; }
       .galaxy-footer { bottom:12px; }
     }
     @media (max-height:520px) and (orientation:landscape) {
-      .planet-system { width:min(24vh,170px); min-width:96px; }
-      .orbit-card { width:clamp(84px,12vw,108px); height:88px; padding:5px; gap:4px; }
-      .orbit-caption { font-size:9px; }
+      .planet-system { width:min(18vh,120px); min-width:54px; }
+      .orbit-card { width:clamp(72px,12vw,94px); height:clamp(60px,18vh,82px); padding:4px; gap:3px; }
+      .orbit-caption { font-size:8px; }
       .galaxy-heading { max-width:40vw; }
+      .galaxy-heading h1 { margin-top:5px; font-size:clamp(16px,4.4vh,18px); line-height:1.18; }
       .ambient-toggle { padding:7px 10px; }
       .galaxy-footer { bottom:max(8px,env(safe-area-inset-bottom)); }
       .send-wish { padding:9px 15px; }
@@ -339,7 +341,7 @@
     </section>
 
     <section class="stage" id="galaxy-step" aria-label="Dải ngân hà lời chúc">
-      <div class="shooting-star" aria-hidden="true"></div><div class="shooting-star two" aria-hidden="true"></div><div class="shooting-star three" aria-hidden="true"></div>
+      <div class="shooting-star" aria-hidden="true"></div><div class="shooting-star two" aria-hidden="true"></div><div class="shooting-star three" aria-hidden="true"></div><div class="shooting-star four" aria-hidden="true"></div>
       <header class="galaxy-heading">
         <span class="eyebrow">Galaxy pass · 03</span>
         <h1 id="galaxy-title"></h1>
@@ -441,6 +443,10 @@
       const unlockStep = document.querySelector('#unlock-step');
       const matrixStep = document.querySelector('#matrix-step');
       const galaxyStep = document.querySelector('#galaxy-step');
+      const planetSystem = document.querySelector('.planet-system');
+      const galaxyHeading = document.querySelector('.galaxy-heading');
+      const galaxyFooter = document.querySelector('.galaxy-footer');
+      const musicButton = document.querySelector('#music-toggle');
       const unlockCard = document.querySelector('#unlock-card');
       const pinDisplay = document.querySelector('#pin-display');
       const pinStatus = document.querySelector('#pin-status');
@@ -456,7 +462,6 @@
       const selectedShade = document.querySelector('#selection-shade');
       const closeCardButton = document.querySelector('#close-card');
       const orbitCards = document.querySelector('#orbit-cards');
-      const musicButton = document.querySelector('#music-toggle');
       let pin = '';
       let step = 'unlock';
       let matrixFrame = 0;
@@ -645,18 +650,57 @@
       }
       function positionOrbitCards() {
         const cards=[...orbitCards.children]; if(!cards.length) return;
+        if(selectedCard)return;
+        cards.forEach(card=>card.style.removeProperty('height'));
         const width=window.innerWidth,height=window.innerHeight;
-        const cardWidth=width<720?Math.min(116,Math.max(88,width*.27)):Math.min(148,Math.max(102,width*.14));
-        const cardHeight=width<720?102:126;
-        const sideSafe=Math.max(14,Math.min(42,width*.035));
-        const rx=Math.max(0,Math.min(width*.34,(width-cardWidth)/2-sideSafe));
-        const topSafe=Math.max(86,Math.min(130,height*.2));
-        const bottomSafe=Math.max(88,Math.min(130,height*.19));
-        const ry=Math.max(0,Math.min(height*.3,height/2-cardHeight/2-Math.max(topSafe,bottomSafe)));
+        const cardWidth=cards[0].getBoundingClientRect().width;
+        let cardHeight=cards[0].getBoundingClientRect().height;
+        const sideSafe=Math.max(12,Math.min(42,width*.035));
+        const sideGap=width<720?24:36;
+        planetSystem.style.removeProperty('width');
+        planetSystem.style.removeProperty('min-width');
+        let planetWidth=planetSystem.getBoundingClientRect().width;
+        const maxPlanetWidth=Math.max(48,width-2*sideSafe-2*cardWidth-2*sideGap);
+        if(planetWidth>maxPlanetWidth){
+          planetSystem.style.width=`${maxPlanetWidth}px`;
+          planetSystem.style.minWidth='0';
+          planetWidth=planetSystem.getBoundingClientRect().width;
+        }
+        const maxX=width/2-cardWidth/2-sideSafe;
+        const minX=Math.max(planetWidth/2+cardWidth/2+sideGap,cardWidth+sideGap);
+        const rx=Math.max(minX,Math.min(width*.42,maxX));
+        const topSafe=Math.max(galaxyHeading.getBoundingClientRect().bottom,musicButton.getBoundingClientRect().bottom);
+        const footerTop=galaxyFooter.getBoundingClientRect().top;
+        const getOuterY=currentCardHeight=>Math.max(0,Math.min(
+          height*.4,
+          height/2-topSafe-currentCardHeight/2-12,
+          footerTop-height/2-currentCardHeight/2-12
+        ));
+        let outerY=getOuterY(cardHeight);
+        let compact=height<520||outerY<cardHeight+sideGap;
+        if(compact&&2*outerY-cardHeight<sideGap){
+          cardHeight=Math.max(42,cardHeight-(sideGap-(2*outerY-cardHeight))/2);
+          cards.forEach(card=>card.style.height=`${cardHeight}px`);
+          outerY=getOuterY(cardHeight);
+          compact=height<520||outerY<cardHeight+sideGap;
+        }
+        let points;
+        if(compact){
+          points=[
+            {x:-rx,y:-outerY},{x:rx,y:-outerY},
+            {x:rx,y:0},{x:rx,y:outerY},
+            {x:-rx,y:outerY},{x:-rx,y:0}
+          ];
+        }else{
+          const sideY=outerY/2;
+          points=[
+            {x:0,y:-outerY},{x:rx,y:-sideY},{x:rx,y:sideY},
+            {x:0,y:outerY},{x:-rx,y:sideY},{x:-rx,y:-sideY}
+          ];
+        }
         cards.forEach((card,index)=>{
-          const angle=-Math.PI/2+index*Math.PI*2/cards.length;
-          card.style.left=`calc(50% + ${Math.cos(angle)*rx}px)`;
-          card.style.top=`calc(50% + ${Math.sin(angle)*ry}px)`;
+          card.style.left=`calc(50% + ${points[index].x}px)`;
+          card.style.top=`calc(50% + ${points[index].y}px)`;
           card.style.setProperty('--float-delay',`${(index%4)*-.7}s`);
         });
       }
