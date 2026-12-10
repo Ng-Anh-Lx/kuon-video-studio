@@ -129,11 +129,11 @@
     #matrix-step.is-revealed #matrix-canvas { opacity:.48; }
     .matrix-word { position:absolute; inset:0; display:grid; place-items:center; z-index:1; pointer-events:none; }
     .matrix-word canvas { width:100%; height:100%; }
-    .matrix-copy { position:absolute; top:12%; left:20px; right:20px; color:rgba(190,255,222,.9); text-align:center; font:500 12px/1.6 var(--sans); }
-    .memory-reveal { position:relative; z-index:4; width:min(440px,calc(100vw - 36px)); padding:22px; text-align:center; opacity:0; transform:translateY(18px) scale(.96); transition:opacity .9s,transform .9s; }
+    .matrix-copy { position:relative; width:100%; margin:0 auto 12px; color:rgba(210,255,226,.96); text-align:center; font:500 12px/1.55 var(--sans); }
+    .memory-reveal { position:relative; z-index:4; display:flex; flex-direction:column; align-items:center; width:min(440px,calc(100vw - 36px)); padding:22px; text-align:center; opacity:0; transform:translateY(18px) scale(.96); transition:opacity .9s,transform .9s; }
     .memory-reveal.is-ready { opacity:1; transform:translateY(0) scale(1); }
-    .memory-reveal h2 { margin:0 0 8px; font:500 clamp(28px,7vw,42px)/1.2 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.48); }
-    .memory-note { position:relative; z-index:4; max-width:390px; margin:0 auto 15px; color:#ece5ff; font:400 clamp(13px,3.5vw,16px)/1.6 var(--sans); text-shadow:0 2px 12px rgba(0,0,0,.55); }
+    .memory-reveal h2 { width:100%; margin:0 0 10px; font:500 clamp(28px,7vw,42px)/1.24 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.58); }
+    .memory-note { position:relative; z-index:4; max-width:390px; margin:0 auto 20px; color:#fff4e9; font:500 clamp(13px,3.5vw,16px)/1.65 var(--sans); text-shadow:0 2px 12px rgba(0,0,0,.72); }
     .memory-photo {
       position:relative; display:grid; place-items:center; width:100%; aspect-ratio:1.22; overflow:hidden;
       border:1px solid rgba(255,242,220,.6); border-radius:8px; padding:14px;
@@ -257,6 +257,22 @@
       .galaxy-heading { top:14px; left:16px; }
       .galaxy-footer { bottom:12px; }
     }
+    @media (max-height:650px) {
+      .memory-reveal { width:min(380px,calc(100vw - 24px)); padding:12px; }
+      .memory-reveal h2 { margin-bottom:6px; font-size:clamp(22px,6vh,32px); line-height:1.2; }
+      .matrix-copy { margin-bottom:8px; font-size:11px; }
+      .memory-note { margin-bottom:10px; font-size:clamp(11px,2.5vh,14px); line-height:1.4; }
+      .memory-photo { width:min(100%,46vh); aspect-ratio:1.45; }
+      .gift-button { margin-top:10px; }
+    }
+    @media (max-height:520px) and (orientation:landscape) {
+      .memory-reveal { width:min(380px,70vw); padding:8px 12px; }
+      .memory-reveal h2 { margin-bottom:4px; font-size:clamp(21px,6vh,29px); }
+      .matrix-copy { margin-bottom:6px; font-size:10px; }
+      .memory-note { margin-bottom:8px; font-size:11px; line-height:1.35; }
+      .memory-photo { width:min(100%,56vh); aspect-ratio:1.9; }
+      .gift-button { margin-top:8px; padding:9px 17px; }
+    }
     @media (prefers-reduced-motion:reduce) {
       *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
       .stage,.orbit-card,.memory-reveal { transition-duration:.01ms !important; }
@@ -303,9 +319,9 @@
     <section class="stage" id="matrix-step" aria-label="Mưa chữ chúc mừng">
       <canvas id="matrix-canvas" aria-hidden="true"></canvas>
       <div class="matrix-word" aria-hidden="true"><canvas id="word-canvas"></canvas></div>
-      <p class="matrix-copy">Một lời chúc đang tìm đường đến <span id="matrix-recipient">bạn</span></p>
       <div class="memory-reveal" id="memory-reveal">
         <h2 id="memory-title">Giữ lại khoảnh khắc này</h2>
+        <p class="matrix-copy">Một lời chúc đang tìm đường đến <span id="matrix-recipient">bạn</span></p>
         <p class="memory-note" id="memory-note"></p>
         <div class="memory-photo" id="memory-photo"><img class="memory-image" id="memory-image" alt="" hidden></div>
         <button class="gift-button" id="open-galaxy" type="button">Quà nè <span aria-hidden="true">✦</span></button>
@@ -523,11 +539,11 @@
         context.fillStyle='#fff'; context.fillText(greeting,width/2,height/2,width*.96);
         const pixels=context.getImageData(0,0,off.width,off.height).data;
         textParticles=[];
-        for(let y=2;y<off.height;y+=7) for(let x=2;x<off.width;x+=7) {
+        for(let y=2;y<off.height;y+=6) for(let x=2;x<off.width;x+=6) {
           if(pixels[(y*off.width+x)*4+3]>110) textParticles.push({
             x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,
             tx:(window.innerWidth-width)/2+x,ty:(window.innerHeight-height)/2+y,
-            r:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2
+            r:1.15+Math.random()*1.45,phase:Math.random()*Math.PI*2
           });
         }
       }
@@ -549,12 +565,14 @@
         if(elapsed>380){
           const p=Math.min(1,(elapsed-380)/(reduceMotion?350:1250));
           const ease=1-Math.pow(1-p,3);
+          matrixCtx.shadowColor='rgba(244,231,255,.82)'; matrixCtx.shadowBlur=3;
           textParticles.forEach(dot=>{
             dot.x+=(dot.tx-dot.x)*(.018+ease*.07); dot.y+=(dot.ty-dot.y)*(.018+ease*.07);
-            const alpha=.3+.7*(.5+.5*Math.sin(time*.004+dot.phase));
-            matrixCtx.fillStyle=`rgba(${dot.phase%2>1?'248,221,170':'224,211,255'},${alpha})`;
+            const alpha=.72+.28*(.5+.5*Math.sin(time*.004+dot.phase));
+            matrixCtx.fillStyle=`rgba(${dot.phase%2>1?'255,226,161':'255,249,255'},${alpha})`;
             matrixCtx.beginPath(); matrixCtx.arc(dot.x,dot.y,dot.r,0,Math.PI*2); matrixCtx.fill();
           });
+          matrixCtx.shadowBlur=0;
         }
         if(elapsed>900) matrixStep.classList.add('is-revealed');
         if(elapsed>=(reduceMotion?900:2900) && !matrixRevealCompleted) {
