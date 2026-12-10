@@ -38,14 +38,32 @@
   const $ = (selector) => document.querySelector(selector);
   // Danh sách mẫu đặt tại đây để dễ bổ sung hoặc đổi đường dẫn.
   const BIRTHDAY_LINKS_KEY = 'kuon-video-studio:birthday-links:v1';
+  const BIRTHDAY_RECIPIENT_ROLE_SLUGS = Object.freeze({
+    'ông': 'ong', 'bà': 'ba', 'bố': 'bo', 'mẹ': 'me',
+    'anh trai': 'anh-trai', 'chị gái': 'chi-gai',
+    'em trai': 'em-trai', 'em gái': 'em-gai', 'người yêu': 'nguoi-yeu'
+  });
+  const BIRTHDAY_TEMPLATE_PATHS = Object.freeze({
+    classic: 'birthday/index.html',
+    'pass-galaxy': 'birthday/pass-galaxy/index.html'
+  });
+  const BIRTHDAY_DEFAULT_PIN = '2406';
   const BUILT_IN_BIRTHDAY_LINKS = [
     {
       name: 'Thư & dải ngân hà',
       description: 'Hai cảnh: mở thư trái tim pastel và gửi lời ước trong vũ trụ galaxy.',
       url: './birthday/index.html'
+    },
+    {
+      name: 'Mật mã & Ngân hà xoay',
+      description: 'Mở khóa bằng PIN, xem mưa chữ chúc mừng và khám phá các thẻ ảnh trong ngân hà.',
+      url: './birthday/pass-galaxy/index.html'
     }
   ];
   let birthdayReturnView = 'library';
+  let birthdayUploadedImage = '';
+  let birthdayImagePending = false;
+  let birthdayImageLoadToken = 0;
   const MAX_PROJECT_SCENE_DURATION_SECONDS = 30;
   const elements = {
     library: $('#library'), editor: $('#editor'), templateGrid: $('#template-grid'),
@@ -53,6 +71,9 @@
     birthdayNav: $('#birthday-nav'), birthdayBack: $('#birthday-back'), birthdayFeedback: $('#birthday-feedback'),
     birthdayBuilderForm: $('#birthday-builder-form'), birthdayRecipientSelect: $('#birthday-recipient-select'),
     birthdayRecipientCustom: $('#birthday-recipient-custom'), birthdayCustomField: $('#birthday-custom-field'),
+    birthdayTemplateSelect: $('#birthday-template-select'), birthdayGalaxyFields: $('#birthday-galaxy-fields'),
+    birthdayImageUrl: $('#birthday-image-url'), birthdayImageFile: $('#birthday-image-file'),
+    birthdayImageStatus: $('#birthday-image-status'), birthdayPin: $('#birthday-pin'),
     birthdayBaseUrl: $('#birthday-base-url'), birthdayBaseNotice: $('#birthday-base-notice'),
     birthdayGenerated: $('#birthday-generated'), birthdayGeneratedUrl: $('#birthday-generated-url'),
     birthdayGeneratedCopy: $('#birthday-generated-copy'), birthdayBuilderStatus: $('#birthday-builder-status'),
@@ -1754,7 +1775,7 @@
         && !url.username && !url.password
         && !url.search && !url.hash
         && !isLocalHttpHostname(url.hostname)
-        && !/\/birthday\/index\.html\/?$/i.test(url.pathname);
+        && !/\/birthday\/(?:index\.html|pass-galaxy\/index\.html)\/?$/i.test(url.pathname);
     } catch {
       return false;
     }
@@ -1765,12 +1786,14 @@
     try {
       const url = new URL(rawUrl, window.location.href);
       if (url.username || url.password) return false;
+      const allowedPaths = new Set([
+        new URL(BIRTHDAY_TEMPLATE_PATHS.classic, window.location.href).pathname,
+        new URL(BIRTHDAY_TEMPLATE_PATHS['pass-galaxy'], window.location.href).pathname
+      ]);
       if (window.location.protocol === 'file:') {
-        if (url.protocol !== 'file:' || url.hostname) return false;
-        const siblingBirthdayUrl = new URL('birthday/index.html', window.location.href);
-        if (url.pathname !== siblingBirthdayUrl.pathname) return false;
+        if (url.protocol !== 'file:' || url.hostname || !allowedPaths.has(url.pathname)) return false;
       } else {
-        if (!['http:', 'https:'].includes(url.protocol) || !/\/birthday\/index\.html$/.test(url.pathname)) return false;
+        if (!['http:', 'https:'].includes(url.protocol) || !allowedPaths.has(url.pathname)) return false;
         if (isLocalHttpHostname(url.hostname)
           && (!isLocalHttpHostname(new URL(window.location.href).hostname) || url.origin !== window.location.origin)) return false;
       }
@@ -1892,17 +1915,23 @@
   function updateBirthdayBaseNotice() {
     const hasBaseUrl = Boolean(elements.birthdayBaseUrl.value.trim());
     const isLocal = isLocalBirthdayOrigin();
+    const templatePath = BIRTHDAY_TEMPLATE_PATHS[elements.birthdayTemplateSelect.value] || BIRTHDAY_TEMPLATE_PATHS.classic;
     elements.birthdayBaseNotice.classList.toggle('is-warning', isLocal && !hasBaseUrl);
     if (isLocal && !hasBaseUrl) {
       elements.birthdayBaseNotice.textContent =
         'Bạn đang mở trang trên máy này; link mặc định chỉ sử dụng được tại đây. Nhập Base URL công khai để chia sẻ.';
     } else if (hasBaseUrl) {
       elements.birthdayBaseNotice.textContent =
-        'Link sẽ trỏ đến /birthday/index.html bên dưới địa chỉ triển khai này.';
+        `Link sẽ trỏ đến /${templatePath} bên dưới địa chỉ triển khai này.`;
     } else {
       elements.birthdayBaseNotice.textContent =
-        'Để trống để tự dùng địa chỉ và đường dẫn kho của trang đang triển khai.';
+        `Để trống để tự dùng địa chỉ trang và đường dẫn /${templatePath}.`;
     }
+  }
+
+  function updateBirthdayTemplateFields() {
+    elements.birthdayGalaxyFields.hidden = elements.birthdayTemplateSelect.value !== 'pass-galaxy';
+    updateBirthdayBaseNotice();
   }
 
   function setBirthdayBuilderStatus(message, isError = false) {
@@ -1910,36 +1939,145 @@
     elements.birthdayBuilderStatus.classList.toggle('is-error', isError);
   }
 
-  function getBirthdayShareUrl(name, baseUrl) {
+  function setBirthdayImageStatus(message, isError = false) {
+    elements.birthdayImageStatus.textContent = message;
+    elements.birthdayImageStatus.classList.toggle('is-error', isError);
+  }
+
+  function getBirthdayImageValue() {
+    if (birthdayUploadedImage) return birthdayUploadedImage;
+    const rawImageUrl = elements.birthdayImageUrl.value.trim();
+    if (!rawImageUrl) return '';
+    try {
+      const url = new URL(rawImageUrl);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+      return url.href;
+    } catch {
+      return null;
+    }
+  }
+
+  async function compressBirthdayImage(file) {
+    if (!/^image\/(?:jpeg|png|webp|gif)$/i.test(file.type)) {
+      throw new Error('Hãy chọn ảnh JPG, PNG, WebP hoặc GIF.');
+    }
+    if (file.size > 20 * 1024 * 1024) throw new Error('Ảnh tải lên cần nhỏ hơn 20 MB.');
+
+    let source;
+    let releaseSource = () => {};
+    if (typeof createImageBitmap === 'function') {
+      source = await createImageBitmap(file);
+      releaseSource = () => source.close?.();
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      const image = new Image();
+      try {
+        await new Promise((resolve, reject) => {
+          image.onload = resolve;
+          image.onerror = () => reject(new Error('Không đọc được tệp ảnh này.'));
+          image.src = objectUrl;
+        });
+      } catch (error) {
+        URL.revokeObjectURL(objectUrl);
+        throw error;
+      }
+      source = image;
+      releaseSource = () => URL.revokeObjectURL(objectUrl);
+    }
+
+    try {
+      const sourceWidth = source.width || source.naturalWidth;
+      const sourceHeight = source.height || source.naturalHeight;
+      if (!sourceWidth || !sourceHeight) throw new Error('Ảnh không có kích thước hợp lệ.');
+      const maxSourceDimension = Math.max(sourceWidth, sourceHeight);
+      const qualities = [.78, .68, .59, .52, .46];
+      let compressedBlob = null;
+      for (let attempt = 0; attempt < qualities.length; attempt += 1) {
+        const scale = Math.min(1, 900 / maxSourceDimension) * Math.pow(.86, attempt);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+        canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+        const context = canvas.getContext('2d', { alpha: false });
+        context.fillStyle = '#17152d';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(source, 0, 0, canvas.width, canvas.height);
+        compressedBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', qualities[attempt]));
+        if (!compressedBlob || compressedBlob.type !== 'image/webp') {
+          compressedBlob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', qualities[attempt]));
+        }
+        if (compressedBlob && compressedBlob.size <= 220 * 1024) break;
+      }
+      if (!compressedBlob || compressedBlob.size > 300 * 1024) {
+        throw new Error('Ảnh vẫn còn quá nặng sau khi tối ưu. Hãy dùng ảnh nhỏ hơn hoặc dán liên kết ảnh công khai.');
+      }
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Không thể đóng gói ảnh vào liên kết.'));
+        reader.readAsDataURL(compressedBlob);
+      });
+    } finally {
+      releaseSource();
+    }
+  }
+
+  function getBirthdayShareUrl(name, baseUrl, role, template, image, pin) {
+    const templatePath = BIRTHDAY_TEMPLATE_PATHS[template] || BIRTHDAY_TEMPLATE_PATHS.classic;
     let url;
     if (baseUrl) {
       if (!isPublicBirthdayBaseUrl(baseUrl)) return null;
       const base = new URL(baseUrl.trim());
       const basePath = base.pathname.replace(/\/+$/, '');
-      url = new URL(`${basePath}/birthday/index.html`, base.origin);
+      url = new URL(`${basePath}/${templatePath}`, base.origin);
     } else {
-      url = new URL('birthday/index.html', new URL('.', window.location.href));
+      url = new URL(templatePath, new URL('.', window.location.href));
     }
     url.searchParams.set('to', name);
     url.searchParams.set('view', '1');
     url.searchParams.set('exp', String(Date.now() + 24 * 60 * 60 * 1000));
+    if (role) url.searchParams.set('role', role);
+    if (template === 'pass-galaxy') {
+      url.searchParams.set('pin', pin || BIRTHDAY_DEFAULT_PIN);
+      if (image) url.searchParams.set('img', image);
+    }
     return url;
   }
 
   function createBirthdayShareLink(event) {
     event.preventDefault();
+    const template = elements.birthdayTemplateSelect.value;
     const isCustom = elements.birthdayRecipientSelect.value === 'custom';
     const name = isCustom
       ? elements.birthdayRecipientCustom.value.trim()
       : elements.birthdayRecipientSelect.value;
+    const role = isCustom ? '' : BIRTHDAY_RECIPIENT_ROLE_SLUGS[name.trim().toLocaleLowerCase('vi')] || '';
     if (!name) {
       setBirthdayBuilderStatus('Hãy nhập tên hoặc cách xưng hô riêng.', true);
       elements.birthdayRecipientCustom.focus();
       return;
     }
 
+    if (template === 'pass-galaxy' && birthdayImagePending) {
+      setBirthdayBuilderStatus('Đợi ảnh tải lên tối ưu xong rồi tạo liên kết nhé.', true);
+      return;
+    }
+
+    const pin = elements.birthdayPin.value.trim();
+    if (template === 'pass-galaxy' && pin && !/^\d{4,6}$/.test(pin)) {
+      setBirthdayBuilderStatus('Mã PIN cần gồm 4–6 chữ số.', true);
+      elements.birthdayPin.focus();
+      return;
+    }
+
+    const image = template === 'pass-galaxy' ? getBirthdayImageValue() : '';
+    if (image === null) {
+      setBirthdayBuilderStatus('Liên kết ảnh cần là địa chỉ HTTP(S) công khai hợp lệ.', true);
+      elements.birthdayImageUrl.focus();
+      return;
+    }
+
     const baseUrl = elements.birthdayBaseUrl.value.trim();
-    const url = getBirthdayShareUrl(name, baseUrl);
+    const url = getBirthdayShareUrl(name, baseUrl, role, template, image, pin);
     if (!url) {
       setBirthdayBuilderStatus(
         'Base URL chưa hợp lệ. Hãy nhập địa chỉ HTTP(S) công khai, không kèm thông tin đăng nhập, tham số hoặc trang sinh nhật.',
@@ -1960,7 +2098,9 @@
       const expiresAt = Number(url.searchParams.get('exp'));
       entries.unshift({
         name,
-        description: `Lời chúc sinh nhật dành cho ${name}`,
+        description: template === 'pass-galaxy'
+          ? `Mẫu Mật mã & Ngân hà xoay dành cho ${name}`
+          : `Lời chúc sinh nhật dành cho ${name}`,
         url: url.href,
         expiresAt
       });
@@ -1968,7 +2108,7 @@
       renderBirthdayLinks();
       setBirthdayBuilderStatus(isLocalBirthdayOrigin() && !baseUrl
         ? 'Đã tạo và lưu link cục bộ; liên kết chỉ mở được trên máy này.'
-        : 'Đã tạo và lưu link mới. Trang sinh nhật sẽ mở trong thẻ mới.');
+        : 'Đã tạo và lưu link mới. Mở hoặc sao chép liên kết để gửi thiệp.');
     } catch (error) {
       setBirthdayBuilderStatus(
         `Đã tạo link nhưng không thể lưu: ${error instanceof Error ? error.message : String(error)}`,
@@ -7006,6 +7146,42 @@
     elements.birthdayCustomField.hidden = !isCustom;
     if (isCustom) elements.birthdayRecipientCustom.focus();
   });
+  elements.birthdayTemplateSelect.addEventListener('change', updateBirthdayTemplateFields);
+  elements.birthdayImageUrl.addEventListener('input', () => {
+    birthdayImageLoadToken += 1;
+    birthdayImagePending = false;
+    birthdayUploadedImage = '';
+    elements.birthdayImageFile.value = '';
+    setBirthdayImageStatus(elements.birthdayImageUrl.value.trim()
+      ? 'Sẽ dùng ảnh từ liên kết đã dán.'
+      : 'Ảnh minh họa mặc định sẽ dùng nếu để trống.');
+    elements.birthdayImageUrl.removeAttribute('aria-invalid');
+  });
+  elements.birthdayImageFile.addEventListener('change', async () => {
+    const file = elements.birthdayImageFile.files?.[0];
+    const requestToken = ++birthdayImageLoadToken;
+    birthdayUploadedImage = '';
+    if (!file) {
+      birthdayImagePending = false;
+      setBirthdayImageStatus(elements.birthdayImageUrl.value.trim()
+        ? 'Sẽ dùng ảnh từ liên kết đã dán.'
+        : 'Ảnh minh họa mặc định sẽ dùng nếu để trống.');
+      return;
+    }
+    birthdayImagePending = true;
+    setBirthdayImageStatus('Đang tối ưu ảnh để gửi kèm liên kết…');
+    try {
+      const dataUrl = await compressBirthdayImage(file);
+      if (requestToken !== birthdayImageLoadToken) return;
+      birthdayUploadedImage = dataUrl;
+      birthdayImagePending = false;
+      setBirthdayImageStatus('Đã tối ưu ảnh; ảnh tải lên sẽ được dùng cho màn khóa và các thẻ.');
+    } catch (error) {
+      if (requestToken !== birthdayImageLoadToken) return;
+      birthdayImagePending = false;
+      setBirthdayImageStatus(error instanceof Error ? error.message : 'Không thể tối ưu ảnh.', true);
+    }
+  });
   elements.birthdayBaseUrl.addEventListener('input', () => {
     elements.birthdayBaseUrl.removeAttribute('aria-invalid');
     updateBirthdayBaseNotice();
@@ -7019,6 +7195,7 @@
     );
   });
   updateBirthdayBaseNotice();
+  updateBirthdayTemplateFields();
   readBirthdayLinks();
   elements.birthdayDeleteAll.addEventListener('click', () => {
     try {

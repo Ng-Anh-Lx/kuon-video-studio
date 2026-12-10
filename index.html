@@ -104,6 +104,13 @@
           <p>Chọn cách xưng hô, tạo trang dành riêng cho người ấy rồi gửi liên kết.</p>
         </div>
         <form class="birthday-builder-form" id="birthday-builder-form">
+          <div class="birthday-field birthday-template-field">
+            <label for="birthday-template-select">Mẫu thiệp</label>
+            <select id="birthday-template-select" name="template">
+              <option value="classic">Thư &amp; dải ngân hà</option>
+              <option value="pass-galaxy">Mật mã &amp; Ngân hà xoay</option>
+            </select>
+          </div>
           <div class="birthday-field">
             <label for="birthday-recipient-select">Người nhận</label>
             <select id="birthday-recipient-select" name="recipient">
@@ -123,6 +130,22 @@
           <div class="birthday-field birthday-custom-field" id="birthday-custom-field" hidden>
             <label for="birthday-recipient-custom">Tên riêng</label>
             <input id="birthday-recipient-custom" name="customRecipient" type="text" autocomplete="off" maxlength="80" placeholder="Ví dụ: Chị Lan">
+          </div>
+          <div class="birthday-galaxy-fields" id="birthday-galaxy-fields" hidden>
+            <div class="birthday-field">
+              <label for="birthday-image-url">Ảnh màn khóa / thẻ ngân hà <span>(không bắt buộc)</span></label>
+              <input id="birthday-image-url" name="imageUrl" type="text" inputmode="url" autocomplete="url" placeholder="Dán liên kết ảnh https://…">
+            </div>
+            <div class="birthday-field">
+              <label for="birthday-image-file">Hoặc chọn ảnh từ thiết bị</label>
+              <input id="birthday-image-file" name="imageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+              <small class="birthday-image-status" id="birthday-image-status">Ảnh minh họa mặc định sẽ dùng nếu để trống.</small>
+            </div>
+            <div class="birthday-field birthday-pin-field">
+              <label for="birthday-pin">Mã PIN mở khóa</label>
+              <input id="birthday-pin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="6" placeholder="Mặc định: 2406" aria-describedby="birthday-pin-hint">
+              <small id="birthday-pin-hint">Nhập 4–6 chữ số. Để trống sẽ dùng mã mặc định 2406.</small>
+            </div>
           </div>
           <div class="birthday-field birthday-base-field">
             <label for="birthday-base-url">Base URL trang web sau khi đăng <span>(không bắt buộc)</span></label>

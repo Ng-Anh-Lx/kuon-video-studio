@@ -407,6 +407,17 @@
         ['em gái', 'Em gái'], ['em trai', 'Em trai'], ['anh trai', 'Anh trai'],
         ['chị gái', 'Chị gái'], ['người yêu', 'Người yêu']
       ],
+      recipientRoles: {
+        ong: { value: 'ông', address: 'ông', group: 'grandparents' },
+        ba: { value: 'bà', address: 'bà', group: 'grandparents' },
+        bo: { value: 'bố', address: 'bố', group: 'parents' },
+        me: { value: 'mẹ', address: 'mẹ', group: 'parents' },
+        'anh-trai': { value: 'anh trai', address: 'anh', group: 'olderSiblings' },
+        'chi-gai': { value: 'chị gái', address: 'chị', group: 'olderSiblings' },
+        'em-trai': { value: 'em trai', address: 'em', group: 'youngerSiblings' },
+        'em-gai': { value: 'em gái', address: 'em', group: 'youngerSiblings' },
+        'nguoi-yeu': { value: 'người yêu', address: 'người yêu', group: 'romantic' }
+      },
       customValue: 'custom',
       copy: {
         pageTitle: 'Chúc mừng sinh nhật',
@@ -430,7 +441,7 @@
         backButton: 'Quay lại thư chúc',
         sceneTop: 'Chòm sao sinh nhật / 2026',
         canvasGreeting: 'happy birthday',
-        sceneOpening: 'Thư đã mở. Năm mươi sáu lời chúc đang bay vào thành hình trái tim dành tặng {{recipient}}.',
+        sceneOpening: 'Thư đã mở. {{wishCount}} lời chúc đang bay vào thành hình trái tim dành tặng {{recipient}}.',
         sceneReady: 'Trái tim lời chúc đã thành hình. Tấm thiệp sinh nhật dành riêng cho {{recipient}} đã sẵn sàng.',
         sceneToCosmos: 'Đã chuyển đến cảnh dải ngân hà dành tặng {{recipient}}.',
         sceneToLetter: 'Đã quay lại thư chúc dành tặng {{recipient}}.',
@@ -462,6 +473,128 @@
           'Một năm đáng nhớ', 'Tâm hồn thảnh thơi', 'Gặp toàn điều lành', 'Vững vàng tiến bước',
           'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
         ]
+      },
+      recipientWishSets: {
+        grandparents: {
+          featuredWish: 'Kính chúc {{recipient}} luôn mạnh khỏe, bình an và vui vầy bên con cháu.',
+          cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để tuổi mới thật an khang, khỏe mạnh và ngày nào cũng rộn tiếng cười sum vầy.',
+          wishReplies: [
+            'Lời chúc an khang dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Mong {{recipient}} luôn khỏe mạnh, bình an và vui bên con cháu.',
+            'Một vì sao mới thắp sáng những ngày an vui của {{recipient}}.'
+          ],
+          wishes: [
+            'Thân tâm an lạc', 'Mạnh khỏe mỗi ngày', 'Bình an tuổi mới', 'Vui bên con cháu',
+            'Gia đình luôn sum vầy', 'An khang thịnh vượng', 'Tuổi mới nhiều phúc lành', 'Mỗi ngày thêm vui',
+            'Sống vui sống khỏe', 'Nụ cười an nhiên', 'Tâm hồn thảnh thơi', 'Nhà cửa luôn yên ấm',
+            '{{recipient}} luôn an vui', 'Con cháu quây quần', 'Bữa cơm thêm ấm cúng', 'Điều lành bên cạnh',
+            'Sức khỏe dồi dào', 'Niềm vui đầy nhà', 'An hưởng tuổi vàng', 'Tuổi mới bình yên',
+            'Mỗi ngày rạng rỡ', 'Vạn sự tốt lành', 'Phúc lộc đủ đầy', 'Thêm nhiều tiếng cười',
+            'Tình thân bền chặt', 'Ngày tháng thảnh thơi', 'Yên vui bên gia đình', 'Luôn được chở che',
+            'Thêm nhiều niềm vui', 'Một năm an khang'
+          ],
+          scatterWishes: [
+            'Kính chúc an khang', 'Bình an bên con cháu', 'Tuổi vàng vui khỏe', 'Phúc thọ đủ đầy',
+            'Gia đình sum vầy', 'Ngày ngày an nhiên', 'Thêm nhiều sức khỏe', 'Nụ cười rạng rỡ',
+            'Nhà luôn ấm êm', 'Niềm vui quây quần', 'Phúc lành viên mãn', 'An vui mỗi ngày'
+          ]
+        },
+        parents: {
+          featuredWish: 'Chúc {{recipient}} luôn mạnh khỏe, bình an, bớt lo toan và hạnh phúc bên gia đình.',
+          cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để mỗi ngày đều nhẹ nhõm, gia đình sum vầy và trong tim luôn có bình an.',
+          wishReplies: [
+            'Điều ước về sức khỏe và bình an dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Mong {{recipient}} bớt lo toan, luôn khỏe mạnh và hạnh phúc bên gia đình.',
+            'Một vì sao mới thắp sáng những ngày an yên của {{recipient}}.'
+          ],
+          wishes: [
+            'Mạnh khỏe mỗi ngày', 'Bình an bên gia đình', 'Bớt đi lo toan', 'Ngày ngày thảnh thơi',
+            'Nhà mình luôn vui', '{{recipient}} luôn an yên', 'Hạnh phúc đủ đầy', 'Sức khỏe dồi dào',
+            'Bữa cơm sum vầy', 'Nhiều niềm vui mới', 'Mọi điều nhẹ nhàng', 'Gia đình đầm ấm',
+            'Nụ cười luôn tươi', 'Vạn sự bình an', 'Thêm nhiều sức khỏe', 'An vui bên người thân',
+            'Ngày tháng thảnh thơi', 'Bớt điều muộn phiền', 'Tổ ấm luôn hạnh phúc', 'Niềm vui quanh nhà',
+            'Tâm trí an nhiên', 'Mọi việc hanh thông', 'Một năm yên ấm', 'Yên lòng bên gia đình',
+            'Thêm nhiều tiếng cười', 'Luôn được chở che', 'Sống vui mỗi ngày', 'Bình yên trong tim',
+            'Nhà luôn sum họp', 'Tuổi mới an lành'
+          ],
+          scatterWishes: [
+            'Khỏe mạnh an vui', 'Gia đình hạnh phúc', 'Bớt lo toan nhé', 'Bình an mỗi ngày',
+            'Nhiều niềm vui mới', 'Bữa cơm sum họp', 'Tâm hồn thảnh thơi', 'Nụ cười luôn nở',
+            'Nhà mình yên ấm', 'Sức khỏe dồi dào', 'Mọi điều suôn sẻ', 'Hạnh phúc quanh năm'
+          ]
+        },
+        olderSiblings: {
+          featuredWish: 'Chúc {{recipient}} công việc thuận lợi, thành công rực rỡ và mỗi ngày đều đầy niềm vui, may mắn.',
+          cosmosWish: 'Mong mọi dự định của {{recipient}} hanh thông, sự nghiệp thăng hoa và nhiều cơ hội tốt luôn mở ra trên mỗi chặng đường.',
+          wishReplies: [
+            'Điều ước thành công dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Chúc {{recipient}} công việc thuận lợi, may mắn và luôn có nhiều niềm vui.',
+            'Một vì sao mới soi đường cho những dự định của {{recipient}}.'
+          ],
+          wishes: [
+            'Công việc thuận lợi', 'Sự nghiệp thăng hoa', 'Thành công rực rỡ', 'May mắn đồng hành',
+            'Dự định hanh thông', 'Cơ hội rộng mở', 'Mọi kế hoạch thành công', '{{recipient}} luôn tỏa sáng',
+            'Bước tiến vững vàng', 'Nhiều niềm vui mới', 'Gặt hái thành công', 'Thăng tiến như ý',
+            'Đồng nghiệp quý mến', 'Tài năng được ghi nhận', 'Mục tiêu sớm thành', 'Tự tin dẫn lối',
+            'Công danh rạng rỡ', 'Thuận buồm xuôi gió', 'Sáng kiến nở hoa', 'May mắn quanh năm',
+            'Thêm nhiều cơ hội', 'Mỗi ngày đầy hứng khởi', 'Con đường rộng mở', 'Thành tựu đáng tự hào',
+            'Tâm trí thảnh thơi', 'Niềm vui nối tiếp', 'Tài lộc đủ đầy', 'Vững bước thành công',
+            'Năm mới bứt phá', 'Vạn điều như ý'
+          ],
+          scatterWishes: [
+            'Công việc hanh thông', 'Thành công nối tiếp', 'May mắn ghé thăm', 'Cơ hội mới mở ra',
+            'Sự nghiệp rạng danh', 'Dự định thành công', 'Nhiều niềm vui nhé', 'Thăng tiến thuận lợi',
+            'Bứt phá rực rỡ', 'Vững vàng tiến bước', 'Tài lộc dồi dào', 'Luôn gặp điều lành'
+          ]
+        },
+        youngerSiblings: {
+          featuredWish: 'Chúc {{recipient}} luôn vui tươi, tự tin, học tập tiến bộ và có thật nhiều trải nghiệm đẹp.',
+          cosmosWish: 'Mong tuổi mới của {{recipient}} luôn rạng rỡ, học tập suôn sẻ, mỗi ngày đầy niềm vui và có thêm thật nhiều trải nghiệm đáng nhớ.',
+          wishReplies: [
+            'Điều ước về một năm học tập và trải nghiệm thật vui dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Chúc {{recipient}} luôn tự tin, học tập tiến bộ và vui hết mình.',
+            'Một vì sao mới mở ra hành trình nhiều trải nghiệm đẹp cho {{recipient}}.'
+          ],
+          wishes: [
+            'Học tập tiến bộ', 'Tự tin tỏa sáng', 'Cuộc sống suôn sẻ', 'Nhiều trải nghiệm đẹp',
+            'Ngày mới rộn vui', 'Khám phá thật nhiều', 'Ước mơ bay xa', 'Tuổi mới rực rỡ',
+            '{{recipient}} luôn vui khỏe', 'Bạn bè quý mến', 'Tài năng nở rộ', 'Mỗi ngày một điều hay',
+            'Luôn tự tin nhé', 'Học hành như ý', 'Thành công từng bước', 'Tiếng cười ngân vang',
+            'Thêm nhiều khám phá', 'Niềm vui quanh năm', 'Mong ước thành công', 'Tương lai rộng mở',
+            'Vững vàng trưởng thành', 'Sức khỏe dồi dào', 'Đón nhiều tin vui', 'Một năm đáng nhớ',
+            'Thật nhiều năng lượng', 'Ngày nào cũng vui', 'Gặp toàn điều tốt', 'Mỗi bước thêm vui',
+            'Học điều mình thích', 'Tỏa sáng theo cách riêng'
+          ],
+          scatterWishes: [
+            'Tự tin tiến bước', 'Học vui mỗi ngày', 'Nhiều điều mới lạ', 'Trải nghiệm tuyệt vời',
+            'Ước mơ thành thật', 'Bạn bè quanh mình', 'Tuổi trẻ rạng ngời', 'Luôn vui khỏe nhé',
+            'Khám phá chân trời', 'Năng lượng căng tràn', 'Ngày mới thật vui', 'Thành công như ý'
+          ]
+        },
+        romantic: {
+          featuredWish: 'Mong {{recipient}} luôn được yêu thương, rạng rỡ và cùng nhau viết tiếp những ngày thật đẹp.',
+          cosmosWish: 'Mong dải ngân hà này nhắc {{recipient}} rằng mình luôn có nhau, cùng đồng hành, yêu thương và làm cho mỗi ngày thêm rạng rỡ.',
+          wishReplies: [
+            'Điều ước yêu thương dành cho {{recipient}} đã bay lên những vì sao ✦',
+            'Mong chúng ta luôn đồng hành, chở che và làm nhau hạnh phúc.',
+            'Một vì sao mới thắp sáng hành trình của hai chúng ta.'
+          ],
+          wishes: [
+            'Luôn được yêu thương', 'Mãi đồng hành bên nhau', 'Cùng nhau rạng rỡ', 'Hạnh phúc trong vòng tay',
+            'Tình yêu thêm bền chặt', 'Mãi là bình yên của nhau', '{{recipient}} luôn được trân quý', 'Nắm tay qua năm tháng',
+            'Nụ cười dành cho nhau', 'Thêm nhiều kỷ niệm đẹp', 'Cùng ngắm những vì sao', 'Một tình yêu dịu dàng',
+            'Bên nhau mỗi sớm mai', 'Ngọt ngào từng khoảnh khắc', 'Luôn lắng nghe nhau', 'Thương nhau dài lâu',
+            'Hạnh phúc giản đơn thôi', 'Cùng đi muôn nơi', 'Chung một nhịp tim', 'Rạng rỡ bên nhau',
+            'Yêu thương đầy ắp', 'Mãi chọn ở cạnh nhau', 'Bình yên trong ánh mắt', 'Năm tháng luôn có nhau',
+            'Dịu dàng nắm tay nhau', 'Chở che những giấc mơ', 'Một đời cùng bước', 'Niềm vui có đôi',
+            'Tim luôn hướng về nhau', 'Thêm nhiều ngày đáng nhớ'
+          ],
+          scatterWishes: [
+            'Mãi bên nhau nhé', 'Yêu thương đong đầy', 'Cùng nhau mơ ước', 'Hạnh phúc có đôi',
+            'Nắm tay thật lâu', 'Mãi rạng rỡ nhé', 'Luôn được yêu thương', 'Chung một hành trình',
+            'Thêm nhiều kỷ niệm', 'Bình yên cạnh nhau', 'Cùng nhau trưởng thành', 'Thương nhau mỗi ngày'
+          ]
+        }
       },
       cake: {
         lowerHalfWidth: 136,
@@ -502,38 +635,41 @@
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduceMotion = motionPreference.matches;
     let recipient = birthdayContent.defaultRecipient;
+    let activeCopy = birthdayContent.copy;
     let currentSceneStatus = '';
     let currentWishReply = -1;
 
     function personalize(copy) {
-      return copy.replaceAll('{{recipient}}', recipient);
+      return copy
+        .replaceAll('{{recipient}}', recipient)
+        .replaceAll('{{wishCount}}', String(activeCopy.wishes.length));
     }
 
     function setRecipientText() {
-      document.title = birthdayContent.copy.pageTitle;
-      document.querySelector('.one-top').setAttribute('aria-label', personalize(birthdayContent.copy.openingAria));
-      document.querySelector('#one-top-label').textContent = birthdayContent.copy.openingLabel;
-      document.querySelector('#one-top-note').textContent = personalize(birthdayContent.copy.openingNote);
-      document.querySelector('#letter-kicker').textContent = personalize(birthdayContent.copy.letterKicker);
+      document.title = activeCopy.pageTitle;
+      document.querySelector('.one-top').setAttribute('aria-label', personalize(activeCopy.openingAria));
+      document.querySelector('#one-top-label').textContent = activeCopy.openingLabel;
+      document.querySelector('#one-top-note').textContent = personalize(activeCopy.openingNote);
+      document.querySelector('#letter-kicker').textContent = personalize(activeCopy.letterKicker);
       const subtitle = document.createElement('span');
-      subtitle.textContent = birthdayContent.copy.birthdaySubheading;
-      letterTitle.replaceChildren(document.createTextNode(birthdayContent.copy.birthdayHeading), subtitle);
-      document.querySelector('#open-letter').textContent = birthdayContent.copy.openLetter;
-      heartField.setAttribute('aria-label', personalize(birthdayContent.copy.heartFieldAria));
-      continueOne.textContent = birthdayContent.copy.continue;
-      canvas.setAttribute('aria-label', personalize(birthdayContent.copy.canvasAria));
+      subtitle.textContent = activeCopy.birthdaySubheading;
+      letterTitle.replaceChildren(document.createTextNode(activeCopy.birthdayHeading), subtitle);
+      document.querySelector('#open-letter').textContent = activeCopy.openLetter;
+      heartField.setAttribute('aria-label', personalize(activeCopy.heartFieldAria));
+      continueOne.textContent = activeCopy.continue;
+      canvas.setAttribute('aria-label', personalize(activeCopy.canvasAria));
       const titleEnding = document.createElement('em');
-      titleEnding.textContent = birthdayContent.copy.cosmosTitleEnding;
-      cosmosTitle.replaceChildren(document.createTextNode(personalize(birthdayContent.copy.cosmosTitle) + ' '), titleEnding);
-      document.querySelector('#cosmos-kicker').textContent = personalize(birthdayContent.copy.cosmosKicker);
-      document.querySelector('#cosmos-wish').textContent = personalize(birthdayContent.copy.cosmosWish);
-      wishButton.textContent = birthdayContent.copy.wishButton;
-      backOne.replaceChildren(document.createElement('span'), document.createTextNode(birthdayContent.copy.backButton));
+      titleEnding.textContent = activeCopy.cosmosTitleEnding;
+      cosmosTitle.replaceChildren(document.createTextNode(personalize(activeCopy.cosmosTitle) + ' '), titleEnding);
+      document.querySelector('#cosmos-kicker').textContent = personalize(activeCopy.cosmosKicker);
+      document.querySelector('#cosmos-wish').textContent = personalize(activeCopy.cosmosWish);
+      wishButton.textContent = activeCopy.wishButton;
+      backOne.replaceChildren(document.createElement('span'), document.createTextNode(activeCopy.backButton));
       backOne.firstElementChild.setAttribute('aria-hidden', 'true');
       backOne.firstElementChild.textContent = '←';
-      document.querySelector('#scene-two-top').textContent = birthdayContent.copy.sceneTop;
-      if (currentSceneStatus) sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
-      if (currentWishReply >= 0) wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
+      document.querySelector('#scene-two-top').textContent = activeCopy.sceneTop;
+      if (currentSceneStatus) sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
+      if (currentWishReply >= 0) wishStatus.textContent = personalize(activeCopy.wishReplies[currentWishReply]);
       canvas.dataset.cakeBodyRatio = String(
         (birthdayContent.cake.lowerBottom + 18 - (birthdayContent.cake.lowerTop - 24))
           / (birthdayContent.cake.lowerHalfWidth * 2)
@@ -582,19 +718,32 @@
       canvas.dataset.glintCount = '8';
       canvas.dataset.flameScale = '.42';
       const feature = heartField.querySelector('.feature');
-      if (feature) feature.textContent = personalize(birthdayContent.copy.featuredWish);
+      if (feature) feature.textContent = personalize(activeCopy.featuredWish);
     }
 
     function syncRecipientFromLocation() {
-      const requested = new URLSearchParams(window.location.search).get('to');
-      const preset = birthdayContent.recipients.find(([value]) => requested && value.toLocaleLowerCase('vi') === requested.trim().toLocaleLowerCase('vi'));
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get('to');
+      const normalizedRequested = requested?.trim().toLocaleLowerCase('vi') || '';
+      const preset = birthdayContent.recipients.find(([value]) =>
+        normalizedRequested && value.toLocaleLowerCase('vi') === normalizedRequested);
+      const recipientRole = Object.entries(birthdayContent.recipientRoles)
+        .find(([, role]) => role.value.toLocaleLowerCase('vi') === normalizedRequested);
+      const roleSlug = params.get('role') || '';
+      const explicitRole = Object.prototype.hasOwnProperty.call(birthdayContent.recipientRoles, roleSlug)
+        ? birthdayContent.recipientRoles[roleSlug]
+        : null;
+      const role = recipientRole?.[1] || explicitRole;
       if (preset) {
-        recipient = preset[0];
+        recipient = role ? role.address : preset[0];
       } else if (requested && requested.trim()) {
         recipient = requested.trim();
       } else {
         recipient = birthdayContent.defaultRecipient;
       }
+      activeCopy = role
+        ? { ...birthdayContent.copy, ...birthdayContent.recipientWishSets[role.group] }
+        : birthdayContent.copy;
     }
 
     syncRecipientFromLocation();
@@ -604,7 +753,7 @@
     style.textContent = '.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}';
     document.head.appendChild(style);
 
-    const wishes = birthdayContent.copy.wishes;
+    const wishes = activeCopy.wishes.map(personalize);
     function makeCard(text, className, x, y, rotation, scale, color, width, height) {
       const card = document.createElement('div');
       card.className = `wish-card ${className}`;
@@ -961,7 +1110,7 @@
       const occupied = occupiedHeartBounds;
       const edgeWishCount = mobile ? Math.min(4, wishes.length - heartCardCount) : wishes.length - heartCardCount;
       const edgeWishes = wishes.slice(heartCardCount, heartCardCount + edgeWishCount);
-      const allScatterWishes = birthdayContent.copy.scatterWishes;
+      const allScatterWishes = activeCopy.scatterWishes.map(personalize);
       const scatterWishes = mobile ? allScatterWishes.slice(0, 4) : allScatterWishes;
       const edgeCount = edgeWishCount + scatterWishes.length;
       const edgeLayout = mobile
@@ -995,7 +1144,7 @@
       });
 
       const feature = makeCard(
-        personalize(birthdayContent.copy.featuredWish),
+        personalize(activeCopy.featuredWish),
         'feature',
         0,
         centerY,
@@ -1049,7 +1198,7 @@
           continueOne.disabled = false;
           continueOne.classList.add('is-ready');
           currentSceneStatus = 'sceneReady';
-          sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
+          sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
           continueOne.focus({ preventScroll: true });
         }, reduceMotion ? 0 : 680));
       }, featureStart));
@@ -1078,7 +1227,7 @@
       openLetter.setAttribute('aria-expanded', 'true');
       openLetter.disabled = true;
       currentSceneStatus = 'sceneOpening';
-      sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
+      sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
       revealInSequence();
     });
 
@@ -1099,7 +1248,7 @@
         outgoing.classList.remove('is-active');
       });
       currentSceneStatus = status;
-      sceneStatus.textContent = personalize(birthdayContent.copy[currentSceneStatus]);
+      sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
       if (target === sceneTwo) {
         resizeGalaxy();
         startGalaxy();
@@ -1134,8 +1283,8 @@
 
     let wishIndex = 0;
     wishButton.addEventListener('click', () => {
-      currentWishReply = wishIndex % birthdayContent.copy.wishReplies.length;
-      wishStatus.textContent = personalize(birthdayContent.copy.wishReplies[currentWishReply]);
+      currentWishReply = wishIndex % activeCopy.wishReplies.length;
+      wishStatus.textContent = personalize(activeCopy.wishReplies[currentWishReply]);
       wishIndex++;
     });
 
