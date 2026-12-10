@@ -155,14 +155,16 @@
     /* Step 3: a quiet orbital gallery */
     #galaxy-step {
       background:
-        radial-gradient(ellipse at 18% 33%,rgba(99,75,194,.24),transparent 34%),
-        radial-gradient(ellipse at 84% 69%,rgba(61,132,165,.19),transparent 36%),
-        radial-gradient(circle at 52% 48%,rgba(46,43,112,.26),transparent 35%),
+        radial-gradient(ellipse at 18% 33%,rgba(99,75,194,.29),transparent 38%),
+        radial-gradient(ellipse at 84% 69%,rgba(61,132,165,.23),transparent 39%),
+        radial-gradient(ellipse at 67% 23%,rgba(201,123,190,.10),transparent 32%),
+        radial-gradient(circle at 52% 48%,rgba(46,43,112,.3),transparent 38%),
         linear-gradient(145deg,#070916,#0e1128 52%,#080b1b);
     }
     #galaxy-step::before, #galaxy-step::after { content:""; position:absolute; inset:-20%; pointer-events:none; }
     #galaxy-step::before { z-index:0; background-image:radial-gradient(1px 1px at 9% 22%,#fff 55%,transparent),radial-gradient(1px 1px at 72% 12%,#dfd5ff 55%,transparent),radial-gradient(1.5px 1.5px at 42% 65%,#fff0cc 55%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 55%,transparent),radial-gradient(1px 1px at 31% 89%,#c7efff 55%,transparent); background-size:280px 230px; opacity:.68; animation:starDrift 70s linear infinite,starTwinkle 5.2s ease-in-out 1s infinite alternate; }
-    #galaxy-step::after { z-index:1; background:radial-gradient(ellipse at 34% 48%,rgba(155,118,239,.15),transparent 35%),radial-gradient(ellipse at 63% 56%,rgba(96,169,224,.13),transparent 39%),radial-gradient(ellipse at 52% 50%,rgba(239,151,209,.095),transparent 46%),linear-gradient(132deg,transparent 25%,rgba(145,114,222,.025) 37%,rgba(140,169,231,.1) 48%,rgba(227,150,215,.075) 54%,transparent 68%); filter:blur(17px); opacity:.72; mix-blend-mode:screen; animation:nebulaDrift 34s ease-in-out infinite alternate; }
+    #galaxy-step::after { z-index:1; background:radial-gradient(ellipse at 34% 48%,rgba(155,118,239,.18),transparent 35%),radial-gradient(ellipse at 63% 56%,rgba(96,169,224,.16),transparent 39%),radial-gradient(ellipse at 52% 50%,rgba(239,151,209,.12),transparent 46%),linear-gradient(132deg,transparent 22%,rgba(145,114,222,.045) 35%,rgba(140,169,231,.14) 48%,rgba(227,150,215,.105) 56%,transparent 71%); filter:blur(19px); opacity:.74; mix-blend-mode:screen; animation:nebulaDrift 34s ease-in-out infinite alternate; }
+    .nebula-ribbon { position:absolute; z-index:1; inset:-42% -30%; pointer-events:none; mix-blend-mode:screen; filter:blur(25px); opacity:.56; background:linear-gradient(137deg,transparent 25%,rgba(119,99,218,.015) 34%,rgba(141,126,235,.12) 42%,rgba(117,194,222,.14) 49%,rgba(232,164,214,.105) 56%,rgba(141,126,235,.045) 62%,transparent 72%),radial-gradient(ellipse at 34% 43%,rgba(149,110,231,.14),transparent 37%),radial-gradient(ellipse at 65% 59%,rgba(101,189,217,.12),transparent 39%); transform:rotate(-5deg); animation:nebulaRibbonDrift 46s ease-in-out infinite alternate; }
     .twinkle-stars { position:absolute; z-index:1; inset:-18%; pointer-events:none; background-repeat:repeat; mix-blend-mode:screen; }
     .twinkle-stars.one { background-image:radial-gradient(circle at 12% 18%,rgba(255,255,255,.95) 0 1px,transparent 1.8px),radial-gradient(circle at 68% 34%,rgba(255,238,196,.9) 0 .8px,transparent 1.8px),radial-gradient(circle at 38% 76%,rgba(202,222,255,.9) 0 1px,transparent 1.9px),radial-gradient(circle at 89% 84%,rgba(255,215,239,.88) 0 .8px,transparent 1.8px); background-size:310px 270px; opacity:.5; animation:starLayerDrift 92s linear infinite alternate,starLayerTwinkle 3.8s ease-in-out -.8s infinite alternate; }
     .twinkle-stars.two { background-image:radial-gradient(circle at 23% 63%,rgba(218,255,252,.88) 0 .8px,transparent 1.8px),radial-gradient(circle at 76% 13%,rgba(255,255,255,.95) 0 1px,transparent 2px),radial-gradient(circle at 54% 48%,rgba(255,216,245,.9) 0 .8px,transparent 1.8px); background-size:430px 360px; opacity:.34; animation:starLayerDrift 118s linear -31s infinite alternate,starLayerTwinkle 5.4s ease-in-out -2.1s infinite alternate; }
@@ -170,11 +172,11 @@
     .galaxy-heading .eyebrow { color:#c6b8ff; }
     .galaxy-heading h1 { margin:8px 0 0; font:500 clamp(20px,3vw,32px)/1.24 var(--serif); }
     .planet-system { position:absolute; left:50%; top:50%; width:min(30vw,34vh,340px); min-width:150px; aspect-ratio:1; transform:translate(-50%,-50%); z-index:2; }
-    .planet-glow { position:absolute; inset:-40%; border-radius:50%; background:radial-gradient(circle,rgba(228,180,255,.23),rgba(117,117,248,.12) 31%,rgba(84,148,212,.03) 55%,transparent 69%); filter:blur(8px); animation:planetBreathe 5s ease-in-out infinite alternate; }
-    .planet-orbit { position:absolute; left:50%; top:50%; width:150%; height:48%; border:1px solid rgba(235,226,255,.62); border-radius:50%; transform:translate(-50%,-50%) rotate(-22deg); box-shadow:0 0 20px rgba(193,174,255,.28); animation:orbitRevolve 38s linear infinite; }
-    .planet-orbit::after { content:""; position:absolute; top:5%; left:13%; width:7px; height:7px; border:1px solid rgba(255,255,255,.75); border-radius:50%; background:#ffe6ad; box-shadow:0 0 13px 4px rgba(255,224,159,.82); }
-    .planet-orbit.back { width:138%; height:40%; transform:translate(-50%,-50%) rotate(28deg); border-color:rgba(160,245,241,.48); box-shadow:0 0 18px rgba(145,231,228,.2); animation:orbitRevolveBack 51s linear infinite; }
-    .planet-orbit.back::after { top:74%; left:78%; width:5px; height:5px; background:#b6fff0; box-shadow:0 0 10px 3px rgba(136,255,235,.76); }
+    .planet-glow { position:absolute; inset:-40%; border-radius:50%; background:radial-gradient(circle,rgba(228,180,255,.27),rgba(117,117,248,.15) 31%,rgba(84,148,212,.045) 55%,transparent 69%),radial-gradient(ellipse at 68% 39%,rgba(105,236,223,.12),transparent 43%),radial-gradient(ellipse at 27% 68%,rgba(247,168,218,.12),transparent 46%); filter:blur(9px); animation:planetBreathe 5.6s ease-in-out infinite alternate; }
+    .planet-orbit { position:absolute; left:50%; top:50%; width:150%; height:48%; border:1px solid rgba(243,237,255,.76); border-radius:50%; transform:translate(-50%,-50%) rotate(-22deg); box-shadow:0 0 22px rgba(193,174,255,.38),inset 0 0 8px rgba(237,224,255,.11); animation:orbitRevolve 38s linear infinite; }
+    .planet-orbit::after { content:""; position:absolute; top:5%; left:13%; width:7px; height:7px; border:1px solid rgba(255,255,255,.9); border-radius:50%; background:#fff0c7; box-shadow:0 0 14px 4px rgba(255,224,159,.9),0 0 24px 8px rgba(237,198,255,.25); }
+    .planet-orbit.back { width:138%; height:40%; transform:translate(-50%,-50%) rotate(28deg); border-color:rgba(171,250,241,.62); box-shadow:0 0 20px rgba(145,231,228,.28),inset 0 0 8px rgba(155,245,235,.1); animation:orbitRevolveBack 51s linear infinite; }
+    .planet-orbit.back::after { top:74%; left:78%; width:5px; height:5px; background:#c8fff4; box-shadow:0 0 12px 4px rgba(136,255,235,.86),0 0 22px 7px rgba(136,255,235,.23); }
     .planet-core { position:absolute; left:50%; top:50%; width:59%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden;
       background:radial-gradient(circle at 33% 26%,#f8d6ec 0 3%,#b8a1ec 18%,#6068bb 46%,#292e65 72%,#111a38 100%);
       box-shadow:inset -20px -22px 38px rgba(4,8,25,.7),inset 12px 10px 25px rgba(255,228,255,.45),0 0 35px rgba(167,153,255,.55),0 0 90px rgba(124,113,247,.26);
@@ -220,10 +222,11 @@
     @keyframes twinkle { from { opacity:.48; transform:scale(.82); } to { opacity:1; transform:scale(1.13); } }
     @keyframes shake { 20%,60% { transform:translateX(-5px); } 40%,80% { transform:translateX(5px); } }
     @keyframes starDrift { to { transform:translate3d(4%,2%,0); } }
-    @keyframes starTwinkle { from { opacity:.52; } to { opacity:.78; } }
+    @keyframes starTwinkle { from { opacity:.48; } to { opacity:.86; } }
     @keyframes starLayerDrift { from { transform:translate3d(-1%,.5%,0); } to { transform:translate3d(2%,-1.5%,0); } }
-    @keyframes starLayerTwinkle { 0%,100% { opacity:.28; } 50% { opacity:.72; } }
+    @keyframes starLayerTwinkle { 0%,100% { opacity:.24; } 50% { opacity:.78; } }
     @keyframes nebulaDrift { from { opacity:.48; transform:translate3d(-1.5%,1%,0) scale(.98); } to { opacity:.82; transform:translate3d(2%,-1.5%,0) scale(1.06); } }
+    @keyframes nebulaRibbonDrift { 0% { opacity:.34; transform:translate3d(-2%,1.5%,0) rotate(-8deg) scale(.98); } 55% { opacity:.72; } 100% { opacity:.48; transform:translate3d(2%,-1.5%,0) rotate(-3deg) scale(1.06); } }
     @keyframes orbitRevolve { from { transform:translate(-50%,-50%) rotate(-22deg); } to { transform:translate(-50%,-50%) rotate(338deg); } }
     @keyframes orbitRevolveBack { from { transform:translate(-50%,-50%) rotate(28deg); } to { transform:translate(-50%,-50%) rotate(-332deg); } }
     @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
@@ -360,6 +363,7 @@
     </section>
 
     <section class="stage" id="galaxy-step" aria-label="Dải ngân hà lời chúc">
+      <div class="nebula-ribbon" aria-hidden="true"></div>
       <div class="twinkle-stars one" aria-hidden="true"></div><div class="twinkle-stars two" aria-hidden="true"></div>
       <div class="shooting-star" aria-hidden="true"></div><div class="shooting-star two" aria-hidden="true"></div><div class="shooting-star three" aria-hidden="true"></div><div class="shooting-star four" aria-hidden="true"></div>
       <header class="galaxy-heading">
