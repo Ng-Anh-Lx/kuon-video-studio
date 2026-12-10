@@ -126,13 +126,14 @@
     #matrix-step { display:grid; place-items:center; background:#060914; }
     #matrix-step::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse,transparent 5%,rgba(5,7,18,.4) 63%,rgba(4,6,15,.9)); pointer-events:none; }
     #matrix-canvas { position:absolute; inset:0; width:100%; height:100%; opacity:.9; transition:opacity 1.2s ease; }
-    #matrix-step.is-revealed #matrix-canvas { opacity:.18; }
+    #matrix-step.is-revealed #matrix-canvas { opacity:.48; }
     .matrix-word { position:absolute; inset:0; display:grid; place-items:center; z-index:1; pointer-events:none; }
     .matrix-word canvas { width:100%; height:100%; }
     .matrix-copy { position:absolute; top:12%; left:20px; right:20px; color:rgba(190,255,222,.9); text-align:center; font:500 12px/1.6 var(--sans); }
     .memory-reveal { position:relative; z-index:4; width:min(440px,calc(100vw - 36px)); padding:22px; text-align:center; opacity:0; transform:translateY(18px) scale(.96); transition:opacity .9s,transform .9s; }
     .memory-reveal.is-ready { opacity:1; transform:translateY(0) scale(1); }
-    .memory-reveal h2 { margin:0 0 18px; font:400 clamp(28px,7vw,42px)/1.1 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.48); }
+    .memory-reveal h2 { margin:0 0 8px; font:500 clamp(28px,7vw,42px)/1.2 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.48); }
+    .memory-note { position:relative; z-index:4; max-width:390px; margin:0 auto 15px; color:#ece5ff; font:400 clamp(13px,3.5vw,16px)/1.6 var(--sans); text-shadow:0 2px 12px rgba(0,0,0,.55); }
     .memory-photo {
       position:relative; display:grid; place-items:center; width:100%; aspect-ratio:1.22; overflow:hidden;
       border:1px solid rgba(255,242,220,.6); border-radius:8px; padding:14px;
@@ -148,7 +149,6 @@
     .memory-photo.has-custom-image::after { z-index:1; }
     .memory-photo::before { content:""; position:absolute; z-index:1; inset:10%; border:1px solid rgba(255,255,255,.2); pointer-events:none; }
     .memory-photo::after { content:"✦"; position:absolute; top:16%; right:19%; color:#fff2bd; font-size:20px; text-shadow:0 0 20px #fff2bd; pointer-events:none; }
-    .photo-note { position:relative; z-index:2; max-width:270px; padding:8px 12px; border-radius:8px; color:#fff9ef; background:rgba(10,12,29,.42); font:500 italic clamp(17px,4vw,22px)/1.55 var(--serif); text-shadow:0 2px 12px rgba(0,0,0,.5); }
     .gift-button { margin-top:20px; padding:13px 24px; border:1px solid rgba(255,244,221,.45); border-radius:999px; background:linear-gradient(110deg,#ac7fc3,#d08ea9); box-shadow:0 8px 30px rgba(194,135,184,.25); cursor:pointer; font-size:13px; transition:transform .2s,filter .2s; }
     .gift-button:hover { transform:translateY(-2px); filter:brightness(1.1); }
 
@@ -306,7 +306,8 @@
       <p class="matrix-copy">Một lời chúc đang tìm đường đến <span id="matrix-recipient">bạn</span></p>
       <div class="memory-reveal" id="memory-reveal">
         <h2 id="memory-title">Giữ lại khoảnh khắc này</h2>
-        <div class="memory-photo" id="memory-photo"><img class="memory-image" id="memory-image" alt="" hidden><p class="photo-note" id="memory-note"></p></div>
+        <p class="memory-note" id="memory-note"></p>
+        <div class="memory-photo" id="memory-photo"><img class="memory-image" id="memory-image" alt="" hidden></div>
         <button class="gift-button" id="open-galaxy" type="button">Quà nè <span aria-hidden="true">✦</span></button>
       </div>
     </section>
@@ -402,7 +403,13 @@
         subtitle:`Chỉ dành riêng cho ${recipient}`
       };
       const customTitle = (params.get('title') || '').trim().slice(0,80);
-      const customImage = safeImageSource(params.get('img') || params.get('image') || '');
+      const imageId = params.get('g') || '';
+      let storedImage = '';
+      if (/^[a-f0-9]{10}$/i.test(imageId)) {
+        try { storedImage = localStorage.getItem(`kuon-video-studio:birthday-image:v1:${imageId}`) || ''; }
+        catch { storedImage = ''; }
+      }
+      const customImage = safeImageSource(storedImage || params.get('img') || params.get('image') || '');
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const app = document.querySelector('#app');
       const unlockStep = document.querySelector('#unlock-step');
@@ -427,8 +434,8 @@
       let pin = '';
       let step = 'unlock';
       let matrixFrame = 0;
-      let matrixTimer = 0;
       let matrixStart = 0;
+      let matrixRevealCompleted = false;
       let matrixDrops = [];
       let matrixColumns = 0;
       let matrixFontSize = 18;
@@ -527,16 +534,18 @@
       function drawMatrix(time) {
         if (step !== 'matrix') return;
         const width=window.innerWidth,height=window.innerHeight,elapsed=time-matrixStart;
-        matrixCtx.fillStyle='rgba(4,7,17,.14)'; matrixCtx.fillRect(0,0,width,height);
-        matrixCtx.font=`${matrixFontSize}px ui-monospace,monospace`;
-        const glyphs='01✦星光夢願永遠∞☆';
+        matrixCtx.fillStyle='rgba(4,7,17,.24)'; matrixCtx.fillRect(0,0,width,height);
+        matrixCtx.font=`600 ${matrixFontSize}px "Noto Sans SC","Microsoft YaHei","PingFang SC","Yu Gothic",sans-serif`;
+        matrixCtx.shadowColor='rgba(99,255,162,.55)'; matrixCtx.shadowBlur=2;
+        const glyphs='生日快乐星河星光愿望幸福平安永远光辉';
         matrixDrops.forEach((drop,i)=>{
           const char=glyphs[Math.floor(Math.random()*glyphs.length)];
-          matrixCtx.fillStyle=i%7===0?'rgba(184,255,223,.92)':'rgba(79,218,145,.52)';
+          matrixCtx.fillStyle=i%7===0?'rgba(218,255,226,.98)':'rgba(92,239,153,.76)';
           matrixCtx.fillText(char,i*matrixFontSize,drop.y*matrixFontSize);
           drop.y+=drop.speed;
-          if(drop.y*matrixFontSize>height && Math.random()>.97) drop.y=0;
+          if(drop.y*matrixFontSize>height) drop.y=-Math.random()*8;
         });
+        matrixCtx.shadowBlur=0;
         if(elapsed>380){
           const p=Math.min(1,(elapsed-380)/(reduceMotion?350:1250));
           const ease=1-Math.pow(1-p,3);
@@ -548,15 +557,15 @@
           });
         }
         if(elapsed>900) matrixStep.classList.add('is-revealed');
-        if(elapsed<(reduceMotion?900:2900)) matrixFrame=requestAnimationFrame(drawMatrix);
-        else {
+        if(elapsed>=(reduceMotion?900:2900) && !matrixRevealCompleted) {
+          matrixRevealCompleted=true;
           matrixStep.classList.add('is-revealed'); memoryReveal.classList.add('is-ready');
-          matrixTimer=window.setTimeout(()=>memoryReveal.classList.add('is-ready'),reduceMotion?0:180);
         }
+        matrixFrame=requestAnimationFrame(drawMatrix);
       }
       function beginMatrixTransition() {
         if(step!=='unlock') return;
-        window.clearTimeout(matrixTimer);
+        matrixRevealCompleted=false;
         matrixStep.classList.remove('is-revealed'); memoryReveal.classList.remove('is-ready');
         setStep('matrix'); resizeMatrix(); matrixCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
         matrixStart=performance.now(); cancelAnimationFrame(matrixFrame); matrixFrame=requestAnimationFrame(drawMatrix);
@@ -565,12 +574,20 @@
 
       function createOrbitCards() {
         orbitCards.replaceChildren();
-        const galleryWishes=wishes.slice(0,8);
+        const galleryWishes=wishes.slice(0,6);
+        const imageVariants=[
+          {position:'18% 22%',filter:'saturate(.82) hue-rotate(-12deg)'},
+          {position:'82% 18%',filter:'saturate(1.24) hue-rotate(24deg) contrast(1.04)'},
+          {position:'50% 50%',filter:'saturate(.9) hue-rotate(68deg) brightness(.92)'},
+          {position:'20% 82%',filter:'saturate(1.15) hue-rotate(142deg) contrast(1.05)'},
+          {position:'80% 78%',filter:'saturate(.78) hue-rotate(205deg) brightness(1.08)'},
+          {position:'50% 28%',filter:'saturate(1.28) hue-rotate(292deg) contrast(.96)'}
+        ];
         galleryWishes.forEach((wish,index)=>{
           const card=document.createElement('button'); card.type='button'; card.className='orbit-card';
           card.setAttribute('aria-expanded','false'); card.setAttribute('aria-label',`Mở thẻ: ${wish}`);
-          const art=document.createElement('span'); art.className='orbit-art'; art.dataset.mark=['✦','☾','✧','∞','✺','♡','⋆','✶'][index%8];
-          if(customImage){const image=document.createElement('img');image.className='orbit-image';image.alt='';image.src=customImage;image.addEventListener('error',disableCustomImages,{once:true});art.append(image);}
+          const art=document.createElement('span'); art.className='orbit-art'; art.dataset.mark=['✦','☾','✧','∞','✺','♡'][index];
+          if(customImage){const image=document.createElement('img');image.className='orbit-image';image.alt='';image.src=customImage;image.style.objectPosition=imageVariants[index].position;image.style.filter=imageVariants[index].filter;image.addEventListener('error',disableCustomImages,{once:true});art.append(image);}
           art.style.setProperty('--card-art',[
             'linear-gradient(145deg,#7969bd,#292750 70%,#e7b6d5)',
             'linear-gradient(145deg,#d49aaf,#574d8e 60%,#1a2146)',
@@ -580,7 +597,7 @@
             'linear-gradient(145deg,#cf9a78,#59417f 60%,#212747)',
             'linear-gradient(145deg,#8787cb,#39355f 60%,#deb0bf)',
             'linear-gradient(145deg,#567fa6,#25264f 55%,#e8cb90)'
-          ][index%8]);
+          ][index%6]);
           const caption=document.createElement('span'); caption.className='orbit-caption'; caption.textContent=wish;
           card.append(art,caption); card.addEventListener('click',()=>toggleCard(card)); orbitCards.append(card);
         });
