@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080a19">
+  <title>Một món quà dành riêng cho bạn</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --night:#080a19;
+      --deep:#10132b;
+      --lavender:#bda9ff;
+      --rose:#f1b8d6;
+      --gold:#f3d28a;
+      --mint:#9de8da;
+      --paper:#fff8f1;
+      --muted:#aaa9c2;
+      --sans: "Segoe UI", "Be Vietnam Pro", sans-serif;
+      --serif: Georgia, "Times New Roman", serif;
+      font-family:var(--sans);
+      background:var(--night);
+    }
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; min-height:100%; margin:0; overflow:hidden; }
+    body { color:#f9f5ff; background:var(--night); }
+    button { font:inherit; color:inherit; }
+    button, input { -webkit-tap-highlight-color:transparent; }
+    button:focus-visible { outline:2px solid var(--gold); outline-offset:4px; }
+    [hidden] { display:none !important; }
+    #app {
+      position:fixed; inset:0; width:100%; height:100vh; height:100dvh; min-height:100svh;
+      overflow:hidden; isolation:isolate; background:var(--night);
+    }
+    .stage {
+      position:absolute; inset:0; width:100%; height:100%; overflow:hidden;
+      opacity:0; visibility:hidden; pointer-events:none;
+      transition:opacity .8s ease, visibility .8s ease;
+    }
+    .stage.is-active { opacity:1; visibility:visible; pointer-events:auto; }
+    .eyebrow { color:var(--gold); font-size:10px; letter-spacing:.22em; text-transform:uppercase; }
+    .ambient-toggle {
+      position:absolute; z-index:50; top:max(18px,env(safe-area-inset-top)); right:max(18px,env(safe-area-inset-right));
+      display:flex; align-items:center; gap:8px; border:1px solid rgba(224,212,255,.2); border-radius:999px;
+      padding:9px 13px; color:#eee9ff; background:rgba(18,18,42,.66); backdrop-filter:blur(12px);
+      cursor:pointer; font-size:11px; letter-spacing:.04em; transition:background .25s,border-color .25s;
+    }
+    .ambient-toggle:hover, .ambient-toggle[aria-pressed="true"] { background:rgba(99,76,153,.4); border-color:rgba(226,207,255,.5); }
+    .ambient-toggle .sound-icon { color:var(--mint); font-size:15px; }
+
+    /* Step 1: the invitation and number pad */
+    #unlock-step {
+      display:grid; place-items:center; padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));
+      background:
+        radial-gradient(ellipse at 16% 82%,rgba(116,80,183,.2),transparent 37%),
+        radial-gradient(ellipse at 83% 16%,rgba(229,157,205,.12),transparent 34%),
+        linear-gradient(145deg,#0a0d20,#15132f 58%,#090b1b);
+    }
+    #unlock-step::before, #unlock-step::after {
+      content:""; position:absolute; width:min(56vw,620px); aspect-ratio:1; border:1px solid rgba(197,174,255,.08);
+      border-radius:50%; pointer-events:none;
+    }
+    #unlock-step::before { left:-26vw; top:-34vw; box-shadow:0 0 0 44px rgba(197,174,255,.025),0 0 0 90px rgba(197,174,255,.018); }
+    #unlock-step::after { right:-30vw; bottom:-42vw; }
+    .unlock-card {
+      position:relative; z-index:1; display:grid; grid-template-columns:minmax(220px,.78fr) minmax(320px,1.22fr);
+      width:min(860px,100%); max-height:calc(100dvh - 36px); overflow:auto;
+      border:1px solid rgba(231,218,255,.18); border-radius:28px;
+      background:linear-gradient(135deg,rgba(30,29,61,.96),rgba(15,17,39,.96));
+      box-shadow:0 32px 100px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.07); backdrop-filter:blur(18px);
+    }
+    .avatar-panel {
+      position:relative; display:flex; flex-direction:column; justify-content:space-between; align-items:center;
+      min-height:510px; padding:36px 24px 30px; overflow:hidden; text-align:center;
+      background:
+        radial-gradient(circle at 50% 43%,rgba(254,225,177,.18),transparent 27%),
+        radial-gradient(ellipse at 50% 100%,rgba(167,133,255,.35),transparent 58%),
+        linear-gradient(155deg,rgba(84,66,133,.68),rgba(40,36,78,.32));
+    }
+    .avatar-panel::before, .avatar-panel::after { content:""; position:absolute; border:1px solid rgba(255,255,255,.12); border-radius:50%; pointer-events:none; }
+    .avatar-panel::before { width:300px; aspect-ratio:1; top:21%; left:50%; transform:translateX(-50%) rotate(-28deg) scaleY(.42); }
+    .avatar-panel::after { width:380px; aspect-ratio:1; top:15%; left:50%; transform:translateX(-50%) rotate(22deg) scaleY(.43); }
+    .avatar-caption { position:relative; z-index:1; max-width:220px; color:#ded8f4; font:italic 15px/1.65 var(--serif); }
+    .avatar-scene { position:relative; z-index:1; display:grid; place-items:center; width:205px; height:250px; }
+    .avatar-aura { position:absolute; width:190px; height:190px; border-radius:50%; background:radial-gradient(circle,rgba(237,194,255,.5),rgba(151,122,242,.19) 38%,transparent 72%); filter:blur(4px); }
+    .avatar-portrait {
+      position:absolute; bottom:17px; width:126px; height:154px; overflow:hidden; border:1px solid rgba(255,255,255,.38);
+      border-radius:64px 64px 30px 30px; background:linear-gradient(160deg,#f6d5d2 0%,#a979a4 50%,#494878 100%);
+      box-shadow:0 0 42px rgba(230,190,255,.28),inset 0 0 24px rgba(255,255,255,.16);
+    }
+    .avatar-hair { position:absolute; left:27px; top:18px; width:73px; height:87px; border-radius:48% 48% 39% 39%; background:linear-gradient(130deg,#28233f,#76516d); }
+    .avatar-face { position:absolute; left:36px; top:30px; width:56px; height:69px; border-radius:46% 46% 48% 48%; background:linear-gradient(135deg,#ffe0c4,#e8b6ae); box-shadow:inset -8px -5px 14px rgba(151,88,111,.18); }
+    .avatar-face::before { content:""; position:absolute; left:12px; top:28px; width:5px; height:3px; border-radius:50%; background:#554356; box-shadow:27px 0 #554356; }
+    .avatar-face::after { content:""; position:absolute; left:22px; top:43px; width:13px; height:5px; border-bottom:1px solid #ad6579; border-radius:50%; }
+    .avatar-body { position:absolute; left:17px; bottom:-33px; width:92px; height:78px; border-radius:45% 45% 0 0; background:linear-gradient(145deg,#f6c9df,#9179c2); }
+    .avatar-star { position:absolute; z-index:2; color:#fff3c9; text-shadow:0 0 16px #f8db9d; animation:twinkle 2.8s ease-in-out infinite alternate; }
+    .avatar-star.one { top:22px; left:19px; font-size:17px; }
+    .avatar-star.two { top:58px; right:11px; font-size:11px; animation-delay:.8s; }
+    .unlock-panel { padding:42px clamp(24px,5vw,48px) 30px; }
+    .unlock-panel h1 { margin:13px 0 8px; font:400 clamp(28px,4vw,40px)/1.08 var(--serif); letter-spacing:-.035em; }
+    .unlock-copy { margin:0; max-width:390px; color:var(--muted); font-size:13px; line-height:1.65; }
+    .pin-display { display:flex; justify-content:center; gap:13px; margin:25px 0 14px; }
+    .pin-dot { width:12px; height:12px; border:1px solid rgba(238,224,255,.45); border-radius:50%; background:transparent; transition:transform .16s,background .16s; }
+    .pin-dot.is-filled { transform:scale(1.08); border-color:var(--gold); background:var(--gold); box-shadow:0 0 14px rgba(243,210,138,.62); }
+    .keypad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; width:min(310px,100%); margin:0 auto; }
+    .key-button {
+      min-height:48px; border:1px solid rgba(221,212,255,.13); border-radius:14px; background:rgba(255,255,255,.045);
+      color:#f4efff; cursor:pointer; font-size:17px; transition:transform .15s,background .2s,border-color .2s;
+    }
+    .key-button:hover { transform:translateY(-1px); border-color:rgba(230,214,255,.36); background:rgba(196,176,255,.12); }
+    .key-button:active { transform:scale(.96); }
+    .key-button.action { color:#d6c9fa; font-size:12px; }
+    .key-button.confirm { border-color:rgba(157,232,218,.25); background:rgba(108,180,165,.14); color:#c4f3e8; font-size:14px; }
+    .pin-status { min-height:22px; margin:12px 0 0; color:#f0ccdd; text-align:center; font-size:12px; }
+    .pin-status.is-error { color:#ffacba; }
+    .skip-unlock { display:block; margin:2px auto 0; padding:8px 12px; border:0; background:transparent; color:#aba7c4; cursor:pointer; font-size:11px; }
+    .skip-unlock:hover { color:white; }
+    .unlock-card.is-shaking { animation:shake .35s ease; }
+
+    /* Step 2: falling glyphs turn into a birthday message and a framed memory */
+    #matrix-step { display:grid; place-items:center; background:#060914; }
+    #matrix-step::after { content:""; position:absolute; inset:0; background:radial-gradient(ellipse,transparent 5%,rgba(5,7,18,.4) 63%,rgba(4,6,15,.9)); pointer-events:none; }
+    #matrix-canvas { position:absolute; inset:0; width:100%; height:100%; opacity:.9; transition:opacity 1.2s ease; }
+    #matrix-step.is-revealed #matrix-canvas { opacity:.18; }
+    .matrix-word { position:absolute; inset:0; display:grid; place-items:center; z-index:1; pointer-events:none; }
+    .matrix-word canvas { width:100%; height:100%; }
+    .matrix-copy { position:absolute; top:12%; left:20px; right:20px; color:rgba(162,255,205,.8); text-align:center; font:11px/1.5 ui-monospace,monospace; letter-spacing:.14em; text-transform:uppercase; }
+    .memory-reveal { position:relative; z-index:4; width:min(440px,calc(100vw - 36px)); padding:22px; text-align:center; opacity:0; transform:translateY(18px) scale(.96); transition:opacity .9s,transform .9s; }
+    .memory-reveal.is-ready { opacity:1; transform:translateY(0) scale(1); }
+    .memory-reveal h2 { margin:0 0 18px; font:400 clamp(28px,7vw,42px)/1.1 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.48); }
+    .memory-photo {
+      position:relative; display:grid; place-items:center; width:100%; aspect-ratio:1.22; overflow:hidden;
+      border:1px solid rgba(255,242,220,.6); border-radius:8px; padding:14px;
+      background:
+        radial-gradient(circle at 54% 40%,rgba(255,222,171,.9) 0 2%,rgba(255,188,203,.55) 3%,transparent 18%),
+        radial-gradient(ellipse at 48% 92%,rgba(102,173,219,.75),transparent 41%),
+        radial-gradient(ellipse at 24% 26%,rgba(137,117,225,.9),transparent 43%),
+        linear-gradient(155deg,#27204e,#14172f 56%,#101a2f);
+      box-shadow:0 24px 60px rgba(0,0,0,.42),0 0 38px rgba(181,159,255,.2),inset 0 0 0 7px rgba(255,255,255,.08);
+    }
+    .memory-photo::before { content:""; position:absolute; inset:10%; border:1px solid rgba(255,255,255,.2); }
+    .memory-photo::after { content:"✦"; position:absolute; top:16%; right:19%; color:#fff2bd; font-size:20px; text-shadow:0 0 20px #fff2bd; }
+    .photo-note { position:relative; z-index:1; max-width:270px; color:#fff9ef; font:italic clamp(17px,4vw,22px)/1.55 var(--serif); text-shadow:0 2px 12px rgba(0,0,0,.5); }
+    .gift-button { margin-top:20px; padding:13px 24px; border:1px solid rgba(255,244,221,.45); border-radius:999px; background:linear-gradient(110deg,#ac7fc3,#d08ea9); box-shadow:0 8px 30px rgba(194,135,184,.25); cursor:pointer; font-size:13px; letter-spacing:.04em; transition:transform .2s,filter .2s; }
+    .gift-button:hover { transform:translateY(-2px); filter:brightness(1.1); }
+
+    /* Step 3: a quiet orbital gallery */
+    #galaxy-step {
+      background:
+        radial-gradient(ellipse at 18% 33%,rgba(99,75,194,.24),transparent 34%),
+        radial-gradient(ellipse at 84% 69%,rgba(61,132,165,.19),transparent 36%),
+        radial-gradient(circle at 52% 48%,rgba(46,43,112,.26),transparent 35%),
+        linear-gradient(145deg,#070916,#0e1128 52%,#080b1b);
+    }
+    #galaxy-step::before, #galaxy-step::after { content:""; position:absolute; inset:-20%; pointer-events:none; }
+    #galaxy-step::before { background-image:radial-gradient(1px 1px at 9% 22%,#fff 55%,transparent),radial-gradient(1px 1px at 72% 12%,#dfd5ff 55%,transparent),radial-gradient(1.5px 1.5px at 42% 65%,#fff0cc 55%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 55%,transparent),radial-gradient(1px 1px at 31% 89%,#c7efff 55%,transparent); background-size:280px 230px; opacity:.68; animation:starDrift 70s linear infinite; }
+    #galaxy-step::after { background:radial-gradient(ellipse at 50% 52%,transparent 16%,rgba(136,98,207,.055) 31%,transparent 55%); animation:nebulaPulse 7s ease-in-out infinite alternate; }
+    .galaxy-heading { position:absolute; z-index:4; top:max(24px,env(safe-area-inset-top)); left:24px; max-width:55vw; pointer-events:none; }
+    .galaxy-heading .eyebrow { color:#c6b8ff; }
+    .galaxy-heading h1 { margin:8px 0 0; font:400 clamp(20px,3vw,32px)/1.16 var(--serif); letter-spacing:-.02em; }
+    .planet-system { position:absolute; left:50%; top:50%; width:min(30vw,34vh,340px); min-width:150px; aspect-ratio:1; transform:translate(-50%,-50%); z-index:2; }
+    .planet-glow { position:absolute; inset:-40%; border-radius:50%; background:radial-gradient(circle,rgba(228,180,255,.23),rgba(117,117,248,.12) 31%,rgba(84,148,212,.03) 55%,transparent 69%); filter:blur(8px); animation:planetBreathe 5s ease-in-out infinite alternate; }
+    .planet-orbit { position:absolute; left:50%; top:50%; width:150%; height:48%; border:1px solid rgba(226,215,255,.38); border-radius:50%; transform:translate(-50%,-50%) rotate(-22deg); box-shadow:0 0 18px rgba(175,149,255,.17); }
+    .planet-orbit::after { content:""; position:absolute; top:5%; left:13%; width:7px; height:7px; border-radius:50%; background:#ffe6ad; box-shadow:0 0 13px 4px rgba(255,224,159,.7); }
+    .planet-orbit.back { width:138%; height:40%; transform:translate(-50%,-50%) rotate(28deg); border-color:rgba(145,231,228,.26); }
+    .planet-core { position:absolute; left:50%; top:50%; width:59%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden;
+      background:radial-gradient(circle at 33% 26%,#f8d6ec 0 3%,#b8a1ec 18%,#6068bb 46%,#292e65 72%,#111a38 100%);
+      box-shadow:inset -20px -22px 38px rgba(4,8,25,.7),inset 12px 10px 25px rgba(255,228,255,.45),0 0 35px rgba(167,153,255,.55),0 0 90px rgba(124,113,247,.26);
+    }
+    .planet-core::before { content:""; position:absolute; left:-10%; top:45%; width:125%; height:22%; transform:rotate(-31deg); border-radius:50%; background:linear-gradient(90deg,transparent,rgba(244,216,245,.22),rgba(243,207,186,.4),transparent); filter:blur(4px); }
+    .planet-core::after { content:""; position:absolute; left:14%; top:17%; width:16%; height:9%; border-radius:50%; background:rgba(255,239,255,.42); filter:blur(9px); }
+    .orbit-cards { position:absolute; inset:0; z-index:5; pointer-events:none; }
+    .orbit-card {
+      position:absolute; left:50%; top:50%; display:flex; flex-direction:column; gap:7px; width:clamp(102px,14vw,148px); height:126px;
+      transform:translate(-50%,-50%); padding:7px; border:1px solid rgba(232,221,255,.42); border-radius:13px;
+      background:linear-gradient(145deg,rgba(39,39,78,.93),rgba(19,23,50,.94));
+      box-shadow:0 12px 28px rgba(0,0,0,.35),0 0 18px rgba(154,142,242,.13); cursor:pointer; pointer-events:auto;
+      text-align:left; transition:left .9s ease,top .9s ease,transform .45s cubic-bezier(.18,.85,.22,1.2),box-shadow .35s,border-color .35s;
+    }
+    .orbit-card:hover { border-color:rgba(250,226,180,.76); box-shadow:0 15px 38px rgba(0,0,0,.45),0 0 25px rgba(213,175,255,.28); }
+    .orbit-art { position:relative; display:grid; flex:1; place-items:center; overflow:hidden; min-height:0; border-radius:8px; background:var(--card-art); }
+    .orbit-art::before { content:""; position:absolute; inset:-30%; background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.64) 0 1px,transparent 2px); background-size:22px 19px; opacity:.55; transform:rotate(-14deg); }
+    .orbit-art::after { content:attr(data-mark); position:relative; z-index:1; color:rgba(255,250,244,.92); font:italic 25px var(--serif); text-shadow:0 0 22px rgba(255,255,255,.8); }
+    .orbit-caption { display:block; flex:0 0 auto; overflow:hidden; color:#f4edf9; font-size:10px; line-height:1.2; text-align:center; text-overflow:ellipsis; white-space:nowrap; }
+    .orbit-card.is-selected { position:fixed; z-index:25; left:50% !important; top:50% !important; width:min(78vw,360px); height:min(54dvh,410px); transform:translate(-50%,-50%); padding:13px; border-color:rgba(255,231,177,.82); box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 48px rgba(201,163,255,.4); }
+    .orbit-card.is-selected .orbit-art { min-height:0; }
+    .orbit-card.is-selected .orbit-art::after { font-size:68px; }
+    .orbit-card.is-selected .orbit-caption { font:italic clamp(17px,4vw,23px)/1.35 var(--serif); white-space:normal; }
+    .orbit-card.is-selected .orbit-art { flex:1; }
+    .selection-shade { position:absolute; z-index:20; inset:0; background:rgba(3,4,15,.56); backdrop-filter:blur(3px); opacity:0; transition:opacity .35s; }
+    .selection-shade.is-visible { opacity:1; }
+    .close-card { position:absolute; z-index:30; top:max(18px,env(safe-area-inset-top)); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
+    .galaxy-footer { position:absolute; z-index:8; left:50%; bottom:max(17px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; transform:translateX(-50%); width:min(92vw,540px); justify-content:center; }
+    .send-wish { border:1px solid rgba(255,238,201,.45); border-radius:999px; padding:11px 19px; background:rgba(154,121,202,.24); backdrop-filter:blur(12px); cursor:pointer; font-size:12px; transition:background .2s,transform .2s; }
+    .send-wish:hover { transform:translateY(-2px); background:rgba(186,144,224,.38); }
+    .wish-status { position:absolute; bottom:calc(100% + 8px); left:50%; width:max-content; max-width:88vw; transform:translateX(-50%); color:#e9dbff; font-size:12px; text-align:center; text-shadow:0 2px 10px #090a1c; }
+    .shooting-star { position:absolute; z-index:1; top:18%; left:-18%; width:130px; height:1px; opacity:0; transform:rotate(-25deg); background:linear-gradient(90deg,transparent,rgba(206,218,255,.75),#fff); filter:drop-shadow(0 0 7px #ded2ff); animation:shoot 7s ease-in-out infinite; pointer-events:none; }
+    .shooting-star.two { top:67%; animation-delay:3.6s; animation-duration:9s; width:90px; }
+    .expired-screen { position:absolute; z-index:100; inset:0; display:grid; place-items:center; padding:24px; background:radial-gradient(circle at 50% 35%,rgba(170,145,233,.16),transparent 26%),linear-gradient(145deg,#111326,#080a19); text-align:center; }
+    .expired-screen[hidden] { display:none !important; }
+    .expired-card { max-width:500px; }
+    .expired-card .seal { display:grid; place-items:center; width:68px; height:68px; margin:0 auto 18px; border:1px solid rgba(244,210,138,.38); border-radius:50%; color:var(--gold); font:26px var(--serif); box-shadow:0 0 35px rgba(244,210,138,.12); }
+    .expired-card h1 { font:400 clamp(25px,6vw,40px)/1.3 var(--serif); }
+    @keyframes twinkle { from { opacity:.48; transform:scale(.82); } to { opacity:1; transform:scale(1.13); } }
+    @keyframes shake { 20%,60% { transform:translateX(-5px); } 40%,80% { transform:translateX(5px); } }
+    @keyframes starDrift { to { transform:translate3d(4%,2%,0); } }
+    @keyframes nebulaPulse { to { opacity:.55; transform:scale(1.08); } }
+    @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
+    @keyframes shoot { 0%,64%,100% { opacity:0; transform:translate(0,0) rotate(-25deg); } 69% { opacity:1; } 82% { opacity:0; transform:translate(145vw,52vh) rotate(-25deg); } }
+    @media (max-width:720px) and (orientation:portrait) {
+      .unlock-card { grid-template-columns:minmax(0,1fr); width:min(470px,100%); }
+      .avatar-panel { min-height:0; height:148px; flex-direction:row; justify-content:center; gap:10px; padding:12px 24px; }
+      .avatar-scene { width:118px; height:128px; flex:0 0 118px; transform:scale(.7); transform-origin:center; margin:-14px -4px; }
+      .avatar-caption { max-width:190px; font-size:13px; text-align:left; }
+      .unlock-panel { padding:22px 23px 20px; }
+      .unlock-panel h1 { margin-top:8px; font-size:clamp(26px,7vw,34px); }
+      .unlock-copy { font-size:12px; }
+      .pin-display { margin:16px 0 12px; }
+      .keypad { gap:7px; width:min(290px,100%); }
+      .key-button { min-height:42px; border-radius:12px; }
+      .galaxy-heading { top:max(17px,env(safe-area-inset-top)); left:16px; max-width:55vw; }
+      .galaxy-heading h1 { font-size:clamp(18px,5vw,24px); }
+      .planet-system { width:min(48vw,27vh,235px); min-width:128px; }
+      .orbit-card { width:clamp(92px,27vw,116px); height:102px; padding:6px; gap:5px; }
+      .orbit-caption { font-size:9px; }
+      .orbit-card.is-selected { width:min(82vw,340px); height:min(54dvh,400px); padding:11px; }
+      .galaxy-footer { bottom:max(14px,env(safe-area-inset-bottom)); }
+      .ambient-toggle { top:max(13px,env(safe-area-inset-top)); right:max(13px,env(safe-area-inset-right)); padding:8px 10px; }
+    }
+    @media (max-width:720px) and (orientation:landscape) {
+      .unlock-card { grid-template-columns:minmax(150px,.72fr) minmax(270px,1.28fr); width:min(820px,calc(100vw - 28px)); max-height:calc(100dvh - 20px); border-radius:20px; }
+      .avatar-panel { min-height:0; padding:20px 12px; }
+      .avatar-scene { transform:scale(.72); height:185px; margin:-20px 0; }
+      .avatar-caption { font-size:11px; }
+      .unlock-panel { padding:17px 22px 12px; }
+      .unlock-panel h1 { font-size:25px; margin:7px 0; }
+      .unlock-copy { font-size:11px; }
+      .pin-display { margin:10px 0 8px; }
+      .keypad { grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; width:100%; }
+      .key-button { min-height:37px; border-radius:10px; }
+      .pin-status { margin:5px 0 0; min-height:17px; }
+      .skip-unlock { margin-top:0; padding:5px; }
+      .memory-reveal { width:min(340px,48vw); padding:12px; }
+      .memory-photo { aspect-ratio:1.8; }
+      .gift-button { margin-top:10px; padding:9px 17px; }
+      .planet-system { width:min(35vw,48vh,270px); min-width:120px; }
+      .orbit-card { width:clamp(88px,16vw,125px); height:96px; }
+      .galaxy-heading { top:14px; left:16px; }
+      .galaxy-footer { bottom:12px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
+      .stage,.orbit-card,.memory-reveal { transition-duration:.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="app" data-step="unlock">
+    <section class="stage is-active" id="unlock-step" aria-labelledby="unlock-title">
+      <div class="unlock-card" id="unlock-card">
+        <aside class="avatar-panel" aria-label="Ảnh minh họa dải ngân hà">
+          <div class="eyebrow">Một món quà riêng</div>
+          <div class="avatar-scene" aria-hidden="true">
+            <span class="avatar-aura"></span><span class="avatar-star one">✦</span><span class="avatar-star two">✧</span>
+            <div class="avatar-portrait"><span class="avatar-hair"></span><span class="avatar-face"></span><span class="avatar-body"></span></div>
+          </div>
+          <p class="avatar-caption" id="avatar-caption">Một cánh cửa nhỏ, dành riêng cho khoảnh khắc của chúng ta.</p>
+        </aside>
+        <div class="unlock-panel">
+          <div class="eyebrow">Galaxy pass · 01</div>
+          <h1 id="unlock-title">Một bí mật đang chờ</h1>
+          <p class="unlock-copy" id="unlock-copy">Nhập mã để mở món quà sinh nhật dành riêng cho <span id="recipient-label">bạn</span>.</p>
+          <div class="pin-display" id="pin-display" aria-label="Mã PIN" aria-live="polite"></div>
+          <div class="keypad" id="keypad" aria-label="Bàn phím số">
+            <button class="key-button" type="button" data-digit="1">1</button>
+            <button class="key-button" type="button" data-digit="2">2</button>
+            <button class="key-button" type="button" data-digit="3">3</button>
+            <button class="key-button" type="button" data-digit="4">4</button>
+            <button class="key-button" type="button" data-digit="5">5</button>
+            <button class="key-button" type="button" data-digit="6">6</button>
+            <button class="key-button" type="button" data-digit="7">7</button>
+            <button class="key-button" type="button" data-digit="8">8</button>
+            <button class="key-button" type="button" data-digit="9">9</button>
+            <button class="key-button action" id="erase-pin" type="button" aria-label="Xóa số cuối">⌫ Xóa</button>
+            <button class="key-button" type="button" data-digit="0">0</button>
+            <button class="key-button confirm" id="confirm-pin" type="button">Mở khóa</button>
+          </div>
+          <p class="pin-status" id="pin-status" role="status" aria-live="polite"></p>
+          <button class="skip-unlock" id="skip-unlock" type="button">Bỏ qua · xem nhanh</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="stage" id="matrix-step" aria-label="Mưa chữ chúc mừng">
+      <canvas id="matrix-canvas" aria-hidden="true"></canvas>
+      <div class="matrix-word" aria-hidden="true"><canvas id="word-canvas"></canvas></div>
+      <p class="matrix-copy">Một lời chúc đang tìm đường đến <span id="matrix-recipient">bạn</span></p>
+      <div class="memory-reveal" id="memory-reveal">
+        <h2 id="memory-title">Giữ lại khoảnh khắc này</h2>
+        <div class="memory-photo"><p class="photo-note" id="memory-note"></p></div>
+        <button class="gift-button" id="open-galaxy" type="button">Quà nè <span aria-hidden="true">✦</span></button>
+      </div>
+    </section>
+
+    <section class="stage" id="galaxy-step" aria-label="Dải ngân hà lời chúc">
+      <div class="shooting-star" aria-hidden="true"></div><div class="shooting-star two" aria-hidden="true"></div>
+      <header class="galaxy-heading">
+        <span class="eyebrow">Galaxy pass · 03</span>
+        <h1 id="galaxy-title"></h1>
+      </header>
+      <button class="ambient-toggle" id="music-toggle" type="button" aria-pressed="false" aria-label="Bật nhạc nền">
+        <span class="sound-icon" aria-hidden="true">♫</span><span id="music-label">Bật nhạc</span>
+      </button>
+      <div class="planet-system" aria-hidden="true">
+        <div class="planet-glow"></div><div class="planet-orbit back"></div><div class="planet-core"></div><div class="planet-orbit"></div>
+      </div>
+      <div class="orbit-cards" id="orbit-cards" aria-label="Các thẻ lời chúc"></div>
+      <div class="selection-shade" id="selection-shade" hidden></div>
+      <button class="close-card" id="close-card" type="button" hidden>Đóng thẻ ×</button>
+      <footer class="galaxy-footer">
+        <p class="wish-status" id="wish-status" role="status" aria-live="polite"></p>
+        <button class="send-wish" id="send-wish" type="button">Gửi một điều ước ✦</button>
+      </footer>
+    </section>
+  </main>
+  <section class="expired-screen" id="expired-screen" role="status" aria-live="polite" hidden>
+    <div class="expired-card"><span class="seal" aria-hidden="true">24</span><h1>Liên kết này đã khép lại</h1><p>Thiệp sinh nhật đã hết hạn sau 24 giờ.</p></div>
+  </section>
+  <script>
+    (() => {
+      const params = new URLSearchParams(window.location.search);
+      const expiry = params.get('exp');
+      const expired = expiry !== null && /^\d+$/.test(expiry)
+        && Number.isSafeInteger(Number(expiry)) && Number(expiry) > 0 && Number(expiry) <= Date.now();
+      const roleInfo = {
+        ong: { value:'ông', address:'ông', wishes:['Mạnh khỏe mỗi ngày','Bình an tuổi mới','Vui bên con cháu','Gia đình sum vầy','An khang thịnh vượng','Nụ cười an nhiên','Tuổi mới phúc lành','Ngày tháng thảnh thơi'] },
+        ba: { value:'bà', address:'bà', wishes:['Mạnh khỏe mỗi ngày','Bình an tuổi mới','Vui bên con cháu','Gia đình sum vầy','An khang thịnh vượng','Nụ cười an nhiên','Tuổi mới phúc lành','Ngày tháng thảnh thơi'] },
+        bo: { value:'bố', address:'bố', wishes:['Mạnh khỏe bên nhà','Bớt đi lo toan','Bình an mỗi ngày','Bữa cơm sum vầy','Hạnh phúc đủ đầy','Nhà mình luôn vui','Nhiều niềm vui mới','Luôn được chở che'] },
+        me: { value:'mẹ', address:'mẹ', wishes:['Mạnh khỏe bên nhà','Bớt đi lo toan','Bình an mỗi ngày','Bữa cơm sum vầy','Hạnh phúc đủ đầy','Nhà mình luôn vui','Nhiều niềm vui mới','Luôn được chở che'] },
+        'anh-trai': { value:'anh trai', address:'anh', wishes:['Công việc thuận lợi','Sự nghiệp thăng hoa','May mắn đồng hành','Dự định hanh thông','Thành công rực rỡ','Cơ hội rộng mở','Niềm vui nối tiếp','Vững bước thành công'] },
+        'chi-gai': { value:'chị gái', address:'chị', wishes:['Công việc thuận lợi','Sự nghiệp thăng hoa','May mắn đồng hành','Dự định hanh thông','Thành công rực rỡ','Cơ hội rộng mở','Niềm vui nối tiếp','Vững bước thành công'] },
+        'em-trai': { value:'em trai', address:'em', wishes:['Học tập tiến bộ','Tự tin tỏa sáng','Cuộc sống suôn sẻ','Nhiều trải nghiệm đẹp','Ngày mới rộn vui','Khám phá thật nhiều','Ước mơ bay xa','Tuổi mới rực rỡ'] },
+        'em-gai': { value:'em gái', address:'em', wishes:['Học tập tiến bộ','Tự tin tỏa sáng','Cuộc sống suôn sẻ','Nhiều trải nghiệm đẹp','Ngày mới rộn vui','Khám phá thật nhiều','Ước mơ bay xa','Tuổi mới rực rỡ'] },
+        'nguoi-yeu': { value:'người yêu', address:'người yêu', wishes:['Mãi đồng hành bên nhau','Luôn được yêu thương','Cùng nhau rạng rỡ','Hạnh phúc có đôi','Nắm tay qua năm tháng','Thêm nhiều kỷ niệm đẹp','Mãi là bình yên của nhau','Một đời cùng bước'] }
+      };
+      const roleByValue = Object.fromEntries(Object.entries(roleInfo).map(([slug, role]) => [role.value.toLocaleLowerCase('vi'), slug]));
+      const requestedTo = (params.get('to') || '').trim();
+      const normalizedTo = requestedTo.toLocaleLowerCase('vi');
+      const explicitRole = Object.prototype.hasOwnProperty.call(roleInfo, params.get('role') || '') ? params.get('role') : '';
+      const inferredRole = roleByValue[normalizedTo] || '';
+      const role = explicitRole || inferredRole;
+      const roleCopy = role ? roleInfo[role] : null;
+      const recipient = roleCopy && normalizedTo === roleCopy.value.toLocaleLowerCase('vi')
+        ? roleCopy.address
+        : requestedTo || 'bạn';
+      const wishes = roleCopy?.wishes || [
+        'Bình an mỗi ngày','Rực rỡ theo cách riêng','Nhiều niềm vui mới','Luôn mạnh khỏe',
+        'May mắn đồng hành','Ước mơ thành hình','Ngày an lành','Tâm hồn vui','Tự tin tỏa sáng','Hạnh phúc đủ đầy'
+      ];
+      const config = { pin:'2406', defaultTitle:`Một bí mật dành cho ${recipient}`, subtitle:`Chỉ dành riêng cho ${recipient}` };
+      const customTitle = (params.get('title') || '').trim().slice(0,80);
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const app = document.querySelector('#app');
+      const unlockStep = document.querySelector('#unlock-step');
+      const matrixStep = document.querySelector('#matrix-step');
+      const galaxyStep = document.querySelector('#galaxy-step');
+      const unlockCard = document.querySelector('#unlock-card');
+      const pinDisplay = document.querySelector('#pin-display');
+      const pinStatus = document.querySelector('#pin-status');
+      const matrixCanvas = document.querySelector('#matrix-canvas');
+      const wordCanvas = document.querySelector('#word-canvas');
+      const matrixCtx = matrixCanvas.getContext('2d');
+      const wordCtx = wordCanvas.getContext('2d');
+      const memoryReveal = document.querySelector('#memory-reveal');
+      const selectedShade = document.querySelector('#selection-shade');
+      const closeCardButton = document.querySelector('#close-card');
+      const orbitCards = document.querySelector('#orbit-cards');
+      const musicButton = document.querySelector('#music-toggle');
+      let pin = '';
+      let step = 'unlock';
+      let matrixFrame = 0;
+      let matrixTimer = 0;
+      let matrixStart = 0;
+      let matrixDrops = [];
+      let matrixColumns = 0;
+      let matrixFontSize = 18;
+      let textParticles = [];
+      let selectedCard = null;
+      let wishIndex = 0;
+      let audioContext = null;
+      let musicNodes = [];
+      let musicOn = false;
+
+      function setStep(next) {
+        step = next;
+        app.dataset.step = next;
+        [unlockStep,matrixStep,galaxyStep].forEach(stage => stage.classList.toggle('is-active', stage.id === `${next}-step`));
+        if (next === 'galaxy') positionOrbitCards();
+      }
+      function renderPin() {
+        pinDisplay.replaceChildren();
+        const length = Math.max(4, Math.min(6, config.pin.length || 4));
+        for (let i=0; i<length; i++) {
+          const dot = document.createElement('span');
+          dot.className = `pin-dot${i < pin.length ? ' is-filled' : ''}`;
+          dot.setAttribute('aria-hidden','true');
+          pinDisplay.append(dot);
+        }
+        pinDisplay.setAttribute('aria-label', `${pin.length} trên ${length} số đã nhập`);
+      }
+      function addDigit(digit) {
+        if (step !== 'unlock' || pin.length >= Math.max(4, Math.min(6, config.pin.length || 4))) return;
+        pin += digit;
+        pinStatus.textContent = '';
+        pinStatus.classList.remove('is-error');
+        renderPin();
+      }
+      function confirmPin() {
+        if (step !== 'unlock') return;
+        if (!config.pin || pin === config.pin) {
+          pinStatus.classList.remove('is-error');
+          pinStatus.textContent = 'Đã mở khóa. Món quà đang hiện ra…';
+          beginMatrixTransition();
+          return;
+        }
+        pinStatus.textContent = 'Mã chưa đúng. Thử lại hoặc chọn xem nhanh nhé.';
+        pinStatus.classList.add('is-error');
+        unlockCard.classList.remove('is-shaking');
+        void unlockCard.offsetWidth;
+        unlockCard.classList.add('is-shaking');
+        pin = '';
+        renderPin();
+      }
+      document.querySelector('#keypad').addEventListener('click', event => {
+        const button = event.target.closest('[data-digit]');
+        if (button) addDigit(button.dataset.digit);
+      });
+      document.querySelector('#erase-pin').addEventListener('click', () => { pin=pin.slice(0,-1); pinStatus.textContent=''; renderPin(); });
+      document.querySelector('#confirm-pin').addEventListener('click', confirmPin);
+      document.querySelector('#skip-unlock').addEventListener('click', beginMatrixTransition);
+      window.addEventListener('keydown', event => {
+        if (step !== 'unlock') return;
+        if (/^\d$/.test(event.key)) addDigit(event.key);
+        else if (event.key === 'Backspace') { pin=pin.slice(0,-1); renderPin(); }
+        else if (event.key === 'Enter') confirmPin();
+      });
+
+      function resizeMatrix() {
+        const dpr = Math.min(window.devicePixelRatio || 1,2);
+        const width = window.innerWidth, height = window.innerHeight;
+        [matrixCanvas,wordCanvas].forEach(canvas => {
+          canvas.width=Math.max(1,Math.round(width*dpr)); canvas.height=Math.max(1,Math.round(height*dpr));
+          canvas.style.width=`${width}px`; canvas.style.height=`${height}px`;
+          canvas.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
+        });
+        matrixFontSize = width < 600 ? 15 : 18;
+        matrixColumns=Math.ceil(width/matrixFontSize);
+        matrixDrops=Array.from({length:matrixColumns},(_,i)=>({y:Math.random()*height/matrixFontSize,speed:.65+Math.random()*1.1,phase:i%9}));
+        buildTextParticles();
+      }
+      function buildTextParticles() {
+        const width=Math.min(window.innerWidth*.9,1040), height=Math.min(220,window.innerHeight*.26);
+        const off=document.createElement('canvas'); off.width=Math.max(1,Math.round(width)); off.height=Math.max(1,Math.round(height));
+        const context=off.getContext('2d'); context.clearRect(0,0,off.width,off.height);
+        const greeting=`Chúc mừng sinh nhật ${recipient}`;
+        const size=Math.min(window.innerWidth<600?38:72,width/(greeting.length*.54));
+        context.font=`600 ${size}px Georgia,serif`; context.textAlign='center'; context.textBaseline='middle';
+        context.fillStyle='#fff'; context.fillText(greeting,width/2,height/2,width*.96);
+        const pixels=context.getImageData(0,0,off.width,off.height).data;
+        textParticles=[];
+        for(let y=2;y<off.height;y+=7) for(let x=2;x<off.width;x+=7) {
+          if(pixels[(y*off.width+x)*4+3]>110) textParticles.push({
+            x:Math.random()*window.innerWidth,y:Math.random()*window.innerHeight,
+            tx:(window.innerWidth-width)/2+x,ty:(window.innerHeight-height)/2+y,
+            r:.7+Math.random()*1.2,phase:Math.random()*Math.PI*2
+          });
+        }
+      }
+      function drawMatrix(time) {
+        if (step !== 'matrix') return;
+        const width=window.innerWidth,height=window.innerHeight,elapsed=time-matrixStart;
+        matrixCtx.fillStyle='rgba(4,7,17,.14)'; matrixCtx.fillRect(0,0,width,height);
+        matrixCtx.font=`${matrixFontSize}px ui-monospace,monospace`;
+        const glyphs='01✦星光夢願永遠∞☆';
+        matrixDrops.forEach((drop,i)=>{
+          const char=glyphs[Math.floor(Math.random()*glyphs.length)];
+          matrixCtx.fillStyle=i%7===0?'rgba(184,255,223,.92)':'rgba(79,218,145,.52)';
+          matrixCtx.fillText(char,i*matrixFontSize,drop.y*matrixFontSize);
+          drop.y+=drop.speed;
+          if(drop.y*matrixFontSize>height && Math.random()>.97) drop.y=0;
+        });
+        if(elapsed>380){
+          const p=Math.min(1,(elapsed-380)/(reduceMotion?350:1250));
+          const ease=1-Math.pow(1-p,3);
+          textParticles.forEach(dot=>{
+            dot.x+=(dot.tx-dot.x)*(.018+ease*.07); dot.y+=(dot.ty-dot.y)*(.018+ease*.07);
+            const alpha=.3+.7*(.5+.5*Math.sin(time*.004+dot.phase));
+            matrixCtx.fillStyle=`rgba(${dot.phase%2>1?'248,221,170':'224,211,255'},${alpha})`;
+            matrixCtx.beginPath(); matrixCtx.arc(dot.x,dot.y,dot.r,0,Math.PI*2); matrixCtx.fill();
+          });
+        }
+        if(elapsed>900) matrixStep.classList.add('is-revealed');
+        if(elapsed<(reduceMotion?900:2900)) matrixFrame=requestAnimationFrame(drawMatrix);
+        else {
+          matrixStep.classList.add('is-revealed'); memoryReveal.classList.add('is-ready');
+          matrixTimer=window.setTimeout(()=>memoryReveal.classList.add('is-ready'),reduceMotion?0:180);
+        }
+      }
+      function beginMatrixTransition() {
+        if(step!=='unlock') return;
+        window.clearTimeout(matrixTimer);
+        matrixStep.classList.remove('is-revealed'); memoryReveal.classList.remove('is-ready');
+        setStep('matrix'); resizeMatrix(); matrixCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+        matrixStart=performance.now(); cancelAnimationFrame(matrixFrame); matrixFrame=requestAnimationFrame(drawMatrix);
+      }
+      document.querySelector('#open-galaxy').addEventListener('click',()=>{ cancelAnimationFrame(matrixFrame); setStep('galaxy'); });
+
+      function createOrbitCards() {
+        orbitCards.replaceChildren();
+        const galleryWishes=wishes.slice(0,8);
+        galleryWishes.forEach((wish,index)=>{
+          const card=document.createElement('button'); card.type='button'; card.className='orbit-card';
+          card.setAttribute('aria-expanded','false'); card.setAttribute('aria-label',`Mở thẻ: ${wish}`);
+          const art=document.createElement('span'); art.className='orbit-art'; art.dataset.mark=['✦','☾','✧','∞','✺','♡','⋆','✶'][index%8];
+          art.style.setProperty('--card-art',[
+            'linear-gradient(145deg,#7969bd,#292750 70%,#e7b6d5)',
+            'linear-gradient(145deg,#d49aaf,#574d8e 60%,#1a2146)',
+            'linear-gradient(145deg,#577fb4,#272657 55%,#d5b28b)',
+            'linear-gradient(145deg,#9172bd,#353369 58%,#ecb9ce)',
+            'linear-gradient(145deg,#5ca79f,#293d71 60%,#ddb4d0)',
+            'linear-gradient(145deg,#cf9a78,#59417f 60%,#212747)',
+            'linear-gradient(145deg,#8787cb,#39355f 60%,#deb0bf)',
+            'linear-gradient(145deg,#567fa6,#25264f 55%,#e8cb90)'
+          ][index%8]);
+          const caption=document.createElement('span'); caption.className='orbit-caption'; caption.textContent=wish;
+          card.append(art,caption); card.addEventListener('click',()=>toggleCard(card)); orbitCards.append(card);
+        });
+        positionOrbitCards();
+      }
+      function positionOrbitCards() {
+        const cards=[...orbitCards.children]; if(!cards.length) return;
+        const width=window.innerWidth,height=window.innerHeight;
+        const cardWidth=width<720?Math.min(116,Math.max(88,width*.27)):Math.min(148,Math.max(102,width*.14));
+        const cardHeight=width<720?102:126;
+        const rx=Math.max(0,Math.min(width*.36,(width-cardWidth)/2-8));
+        const ry=Math.max(40,Math.min(height*.3,(height-cardHeight)/2-16));
+        cards.forEach((card,index)=>{
+          const angle=-Math.PI/2+index*Math.PI*2/cards.length;
+          card.style.left=`calc(50% + ${Math.cos(angle)*rx}px)`;
+          card.style.top=`calc(50% + ${Math.sin(angle)*ry}px)`;
+          card.style.setProperty('--float-delay',`${(index%4)*-.7}s`);
+        });
+      }
+      function toggleCard(card) {
+        if(selectedCard===card){closeSelectedCard();return;}
+        closeSelectedCard(); selectedCard=card; card.classList.add('is-selected'); card.setAttribute('aria-expanded','true');
+        selectedShade.hidden=false; requestAnimationFrame(()=>selectedShade.classList.add('is-visible'));
+        closeCardButton.hidden=false;
+      }
+      function closeSelectedCard() {
+        if(selectedCard){selectedCard.classList.remove('is-selected');selectedCard.setAttribute('aria-expanded','false');selectedCard=null;}
+        selectedShade.classList.remove('is-visible'); closeCardButton.hidden=true;
+        window.setTimeout(()=>{if(!selectedCard)selectedShade.hidden=true;},360);
+      }
+      selectedShade.addEventListener('click',closeSelectedCard);
+      closeCardButton.addEventListener('click',closeSelectedCard);
+      window.addEventListener('keydown',event=>{if(event.key==='Escape')closeSelectedCard();});
+
+      function sendWish() {
+        const reply=[
+          `Điều ước dành cho ${recipient} đã bay lên dải ngân hà ✦`,
+          'Mong điều đẹp đẽ nhất sẽ tìm đến thật dịu dàng.',
+          `Một vì sao mới vừa sáng lên trong bầu trời của ${recipient}.`
+        ];
+        document.querySelector('#wish-status').textContent=reply[wishIndex%reply.length]; wishIndex++;
+      }
+      document.querySelector('#send-wish').addEventListener('click',sendWish);
+
+      async function toggleMusic() {
+        if(musicOn){
+          musicNodes.forEach(node=>{try{node.stop();}catch{}}); musicNodes=[]; musicOn=false;
+          musicButton.setAttribute('aria-pressed','false'); musicButton.setAttribute('aria-label','Bật nhạc nền'); document.querySelector('#music-label').textContent='Bật nhạc'; return;
+        }
+        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+        if(!AudioContextClass){musicButton.setAttribute('aria-label','Âm thanh không được hỗ trợ');return;}
+        audioContext=audioContext||new AudioContextClass(); await audioContext.resume();
+        [130.81,164.81,196].forEach((frequency,index)=>{
+          const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
+          oscillator.type=index===1?'triangle':'sine'; oscillator.frequency.value=frequency;
+          gain.gain.value=.009/(index+1); oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(); musicNodes.push(oscillator);
+        });
+        musicOn=true; musicButton.setAttribute('aria-pressed','true'); musicButton.setAttribute('aria-label','Tắt nhạc nền'); document.querySelector('#music-label').textContent='Tắt nhạc';
+      }
+      musicButton.addEventListener('click',toggleMusic);
+
+      document.querySelector('#recipient-label').textContent=recipient;
+      document.querySelector('#matrix-recipient').textContent=recipient;
+      document.querySelector('#unlock-title').textContent=customTitle||config.defaultTitle;
+      document.querySelector('#unlock-copy').lastElementChild.textContent=recipient;
+      document.querySelector('#avatar-caption').textContent=`Một cánh cửa nhỏ đang chờ ${recipient}.`;
+      document.querySelector('#memory-title').textContent=`Chúc mừng sinh nhật, ${recipient}`;
+      document.querySelector('#memory-note').textContent=`Mong tuổi mới của ${recipient} có thật nhiều khoảnh khắc đẹp.`;
+      document.querySelector('#galaxy-title').textContent=`Tặng ${recipient} cả dải ngân hà`;
+      document.title=customTitle||`Một món quà dành riêng cho ${recipient}`;
+      renderPin(); createOrbitCards();
+      if(expired){app.hidden=true;document.querySelector('#expired-screen').hidden=false;document.body.classList.add('is-expired');}
+      else if(params.get('skip')==='1'||!config.pin) beginMatrixTransition();
+      window.addEventListener('resize',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
+      window.addEventListener('orientationchange',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
+      document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(matrixFrame);if(musicOn)audioContext?.suspend();}else if(step==='matrix'){audioContext?.resume();matrixStart=performance.now();matrixFrame=requestAnimationFrame(drawMatrix);}});
+    })();
+  </script>
+</body>
+</html>
