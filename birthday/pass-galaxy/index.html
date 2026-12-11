@@ -162,6 +162,10 @@
         radial-gradient(circle at 52% 48%,rgba(46,43,112,.3),transparent 38%),
         linear-gradient(145deg,#070916,#0e1128 52%,#080b1b);
     }
+    .galaxy-drag-surface { position:absolute; z-index:4; inset:0; touch-action:none; cursor:grab; pointer-events:none; }
+    #galaxy-step.has-3d .galaxy-drag-surface { pointer-events:auto; }
+    #galaxy-step.is-dragging .galaxy-drag-surface { cursor:grabbing; }
+    #galaxy-step button { touch-action:manipulation; }
     .galaxy-3d-canvas { position:absolute; z-index:2; inset:0; display:block; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .9s ease; }
     #galaxy-step.has-3d .galaxy-3d-canvas { opacity:1; }
     #galaxy-step.has-3d .planet-system, #galaxy-step.has-3d .shooting-star { visibility:hidden; }
@@ -372,6 +376,7 @@
 
     <section class="stage" id="galaxy-step" aria-label="Dải ngân hà lời chúc">
       <canvas class="galaxy-3d-canvas" id="galaxy-3d-canvas" aria-hidden="true"></canvas>
+      <div class="galaxy-drag-surface" id="galaxy-drag-surface" aria-hidden="true"></div>
       <div class="nebula-ribbon" aria-hidden="true"></div>
       <div class="twinkle-stars one" aria-hidden="true"></div><div class="twinkle-stars two" aria-hidden="true"></div>
       <div class="shooting-star" aria-hidden="true"></div><div class="shooting-star two" aria-hidden="true"></div><div class="shooting-star three" aria-hidden="true"></div><div class="shooting-star four" aria-hidden="true"></div>
@@ -801,13 +806,15 @@
     (() => {
       const galaxy=document.querySelector('#galaxy-step');
       const canvas=document.querySelector('#galaxy-3d-canvas');
+      const dragSurface=document.querySelector('#galaxy-drag-surface');
       const cardPlane=document.querySelector('#orbit-cards');
       const planetSystem=document.querySelector('.planet-system');
-      if(!galaxy||!canvas||!cardPlane||!planetSystem)return;
+      if(!galaxy||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
 
       let initialized=false,loading=false,failed=false,THREE_MODULE=null,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
       let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,meteors=[];
-      let pointerX=0,pointerY=0;
+      let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
+      let isDragging=false,activePointerId=null,lastPointerX=0,lastPointerY=0,lastPointerTime=0;
       const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       function startFrame(){
@@ -949,18 +956,20 @@
         planetGroup.add(glow);
 
         orbitA=new THREE.Group(); orbitA.rotation.set(1.04,.2,-.24); world.add(orbitA);
-        const ringA=new THREE.Mesh(new THREE.TorusGeometry(1.78,.008,8,160),new THREE.MeshBasicMaterial({color:0xe3d8ff,transparent:true,opacity:.69,blending:THREE.AdditiveBlending,depthWrite:false}));
+        const orbitARadius=1.78,orbitAPhase=0;
+        const ringA=new THREE.Mesh(new THREE.TorusGeometry(orbitARadius,.008,8,160),new THREE.MeshBasicMaterial({color:0xe3d8ff,transparent:true,opacity:.69,blending:THREE.AdditiveBlending,depthWrite:false}));
         orbitA.add(ringA);
         const satelliteA=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xfff1c9,emissive:0xffd88a,emissiveIntensity:1.8,roughness:.3,metalness:.1}));
-        satelliteA.position.x=1.78; orbitA.add(satelliteA);
+        satelliteA.position.set(Math.cos(orbitAPhase)*orbitARadius,Math.sin(orbitAPhase)*orbitARadius,0); orbitA.add(satelliteA);
         const satelliteGlowA=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshBasicMaterial({color:0xffe7b2,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));
         satelliteGlowA.position.copy(satelliteA.position); orbitA.add(satelliteGlowA);
 
         orbitB=new THREE.Group(); orbitB.rotation.set(.68,-.34,.38); world.add(orbitB);
-        const ringB=new THREE.Mesh(new THREE.TorusGeometry(2.06,.006,8,160),new THREE.MeshBasicMaterial({color:0x9af2e9,transparent:true,opacity:.49,blending:THREE.AdditiveBlending,depthWrite:false}));
+        const orbitBRadius=2.06,orbitBPhase=2.3;
+        const ringB=new THREE.Mesh(new THREE.TorusGeometry(orbitBRadius,.006,8,160),new THREE.MeshBasicMaterial({color:0x9af2e9,transparent:true,opacity:.49,blending:THREE.AdditiveBlending,depthWrite:false}));
         orbitB.add(ringB);
         const satelliteB=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),new THREE.MeshStandardMaterial({color:0xb9fff3,emissive:0x75efdb,emissiveIntensity:1.7,roughness:.28}));
-        satelliteB.position.set(-1.53,.75,0); orbitB.add(satelliteB);
+        satelliteB.position.set(Math.cos(orbitBPhase)*orbitBRadius,Math.sin(orbitBPhase)*orbitBRadius,0); orbitB.add(satelliteB);
         const satelliteGlowB=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0x8affeb,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));
         satelliteGlowB.position.copy(satelliteB.position); orbitB.add(satelliteGlowB);
 
@@ -987,10 +996,10 @@
         frameId=0;
         if(!renderer||document.hidden||!galaxy.classList.contains('is-active'))return;
         if(prefersReducedMotion){
-          world.rotation.y=THREE_MODULE.MathUtils.clamp(pointerX*.095,-.095,.095);
-          world.rotation.x=THREE_MODULE.MathUtils.clamp(-pointerY*.065,-.065,.065);
-          cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.48).toFixed(2)}deg`);
-          cardPlane.style.setProperty('--orbit-tilt-y',`${(world.rotation.y*180/Math.PI*.48).toFixed(2)}deg`);
+          world.rotation.y=dragYaw+(isDragging?0:pointerX*.018);
+          world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+(isDragging?0:-pointerY*.014),-.35,.35);
+          cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
+          cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
           renderer.render(scene,camera);
           return;
         }
@@ -998,12 +1007,20 @@
         const rawDelta=lastFrame?Math.min((now-lastFrame)/1000,.05):0;
         lastFrame=now;
         const dt=rawDelta,time=now*.001;
-        const wantedYaw=Math.sin(time*.16)*.035+pointerX*.095;
-        const wantedPitch=Math.sin(time*.12)*.018-pointerY*.065;
-        world.rotation.y+=(THREE_MODULE.MathUtils.clamp(wantedYaw,-.14,.14)-world.rotation.y)*Math.min(1,dt*2.1);
-        world.rotation.x+=(THREE_MODULE.MathUtils.clamp(wantedPitch,-.1,.1)-world.rotation.x)*Math.min(1,dt*2.1);
-        cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.48).toFixed(2)}deg`);
-        cardPlane.style.setProperty('--orbit-tilt-y',`${(world.rotation.y*180/Math.PI*.48).toFixed(2)}deg`);
+        if(!isDragging){
+          dragYaw+=dragVelocityYaw*dt;
+          dragPitch=THREE_MODULE.MathUtils.clamp(dragPitch+dragVelocityPitch*dt,-.35,.35);
+          const damping=Math.exp(-4.4*dt);
+          dragVelocityYaw*=damping; dragVelocityPitch*=damping;
+          if(Math.abs(dragVelocityYaw)<.002)dragVelocityYaw=0;
+          if(Math.abs(dragVelocityPitch)<.002)dragVelocityPitch=0;
+        }
+        const hoverYaw=!isDragging?pointerX*.018:0;
+        const hoverPitch=!isDragging?-pointerY*.014:0;
+        world.rotation.y=dragYaw+Math.sin(time*.16)*.018+hoverYaw;
+        world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012+hoverPitch,-.35,.35);
+        cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
+        cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
         starLayers.forEach(layer=>{
           layer.points.rotation.y+=dt*layer.speed;
           layer.points.rotation.x+=dt*layer.speed*.24;
@@ -1045,20 +1062,50 @@
         }finally{loading=false;}
       }
 
+      dragSurface.addEventListener('pointerdown',event=>{
+        if(!event.isPrimary||(event.pointerType==='mouse'&&event.button!==0))return;
+        isDragging=true; activePointerId=event.pointerId;
+        lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
+        dragVelocityYaw=0; dragVelocityPitch=0;
+        galaxy.classList.add('is-dragging');
+        try{dragSurface.setPointerCapture(event.pointerId);}catch{}
+      });
       galaxy.addEventListener('pointermove',event=>{
+        if(isDragging&&event.pointerId===activePointerId){
+          const elapsed=Math.max(1/120,(event.timeStamp-lastPointerTime)/1000);
+          const deltaYaw=-(event.clientX-lastPointerX)*.0065;
+          const previousPitch=dragPitch;
+          dragYaw+=deltaYaw;
+          dragPitch=THREE_MODULE?THREE_MODULE.MathUtils.clamp(dragPitch+(event.clientY-lastPointerY)*.0045,-.35,.35):Math.max(-.35,Math.min(.35,dragPitch+(event.clientY-lastPointerY)*.0045));
+          dragVelocityYaw=Math.max(-5,Math.min(5,deltaYaw/elapsed));
+          dragVelocityPitch=Math.max(-2.4,Math.min(2.4,(dragPitch-previousPitch)/elapsed));
+          lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
+          if(prefersReducedMotion&&renderer)renderFrame(performance.now());
+          return;
+        }
+        if(event.pointerType!=='mouse')return;
         const bounds=galaxy.getBoundingClientRect();
         pointerX=Math.max(-1,Math.min(1,((event.clientX-bounds.left)/bounds.width-.5)*2));
         pointerY=Math.max(-1,Math.min(1,((event.clientY-bounds.top)/bounds.height-.5)*2));
-        if(prefersReducedMotion)renderFrame(performance.now());
+        if(prefersReducedMotion&&renderer)renderFrame(performance.now());
       },{passive:true});
-      galaxy.addEventListener('pointerleave',()=>{pointerX=0;pointerY=0;if(prefersReducedMotion)renderFrame(performance.now());},{passive:true});
-      const resetTouchTilt=event=>{
-        if(event.pointerType!=='touch')return;
-        pointerX=0; pointerY=0;
-        if(prefersReducedMotion)renderFrame(performance.now());
-      };
-      window.addEventListener('pointerup',resetTouchTilt,{passive:true});
-      window.addEventListener('pointercancel',resetTouchTilt,{passive:true});
+      function finishOrbitDrag(event){
+        if(!isDragging||event.pointerId!==activePointerId)return;
+        isDragging=false; activePointerId=null;
+        galaxy.classList.remove('is-dragging');
+        if(event.pointerType==='touch'){pointerX=0;pointerY=0;}
+        else{
+          const bounds=galaxy.getBoundingClientRect();
+          pointerX=Math.max(-1,Math.min(1,((event.clientX-bounds.left)/bounds.width-.5)*2));
+          pointerY=Math.max(-1,Math.min(1,((event.clientY-bounds.top)/bounds.height-.5)*2));
+        }
+        try{if(dragSurface.hasPointerCapture(event.pointerId))dragSurface.releasePointerCapture(event.pointerId);}catch{}
+        if(prefersReducedMotion&&renderer)renderFrame(performance.now());
+      }
+      dragSurface.addEventListener('pointerup',finishOrbitDrag);
+      dragSurface.addEventListener('pointercancel',finishOrbitDrag);
+      dragSurface.addEventListener('lostpointercapture',finishOrbitDrag);
+      galaxy.addEventListener('pointerleave',()=>{if(!isDragging){pointerX=0;pointerY=0;if(prefersReducedMotion&&renderer)renderFrame(performance.now());}},{passive:true});
       const visibilityObserver=new MutationObserver(()=>{
         if(galaxy.classList.contains('is-active')){if(!initialized)activate();else startFrame();}
         else stopFrame();
