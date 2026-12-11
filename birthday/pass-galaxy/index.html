@@ -924,10 +924,12 @@
         camera.position.set(0,0,9.8); camera.lookAt(0,0,0);
         world=new THREE.Group(); scene.add(world);
 
-        scene.add(new THREE.AmbientLight(0x7c86ca,.78));
-        const keyLight=new THREE.DirectionalLight(0xffe4f4,2.15); keyLight.position.set(-3.6,4.2,6.8); scene.add(keyLight);
-        const fillLight=new THREE.PointLight(0x7bdedc,1.4,14); fillLight.position.set(3.2,-2.4,4); scene.add(fillLight);
-        const rimLight=new THREE.PointLight(0xc2a0ff,1.3,16); rimLight.position.set(-4,1,1); scene.add(rimLight);
+        const lightRig=new THREE.Group(); world.add(lightRig);
+        lightRig.add(new THREE.HemisphereLight(0xd6d8ff,0x4a3d67,.82));
+        lightRig.add(new THREE.AmbientLight(0xa4a0d4,.48));
+        const keyLight=new THREE.DirectionalLight(0xffe8f2,1.05); keyLight.position.set(-3.6,4.2,6.8); lightRig.add(keyLight);
+        const fillLight=new THREE.PointLight(0x8ce6df,1.12,14); fillLight.position.set(3.2,-2.4,4); lightRig.add(fillLight);
+        const rimLight=new THREE.PointLight(0xc2a0ff,.62,16); rimLight.position.set(-4,1,1); lightRig.add(rimLight);
 
         const mobileCount=window.innerWidth<=720;
         makeStarLayer(THREE,mobileCount?410:760,-31,-15,.045,.62,[0xf8f4ff,0xcbbfff,0xb9e8f3],.003,.5);
@@ -948,7 +950,7 @@
 
         const surfaceTexture=createPlanetTexture(THREE);
         planetGroup=new THREE.Group(); world.add(planetGroup);
-        const planet=new THREE.Mesh(new THREE.SphereGeometry(1,48,36),new THREE.MeshStandardMaterial({map:surfaceTexture,color:0xe3ddff,roughness:.58,metalness:.08,emissive:0x18102d,emissiveIntensity:.2}));
+        const planet=new THREE.Mesh(new THREE.SphereGeometry(1,48,36),new THREE.MeshStandardMaterial({map:surfaceTexture,color:0xe3ddff,roughness:.82,metalness:.015,emissive:0x292442,emissiveIntensity:.24}));
         planet.rotation.y=-.36; planet.rotation.z=.08; planetGroup.add(planet);
         const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,40,32),new THREE.MeshBasicMaterial({color:0x9a84ff,transparent:true,opacity:.12,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
         planetGroup.add(atmosphere);
@@ -1031,8 +1033,7 @@
           plane.position.y+=(Math.cos(time*.1+index*1.8)*(index ? .55 : .35)-plane.position.y)*dt*.12;
           plane.rotation.z+=(index?-.001:.0007)*dt;
         });
-        planetGroup.rotation.y=Math.sin(time*.16)*.045;
-        planetGroup.rotation.x=Math.sin(time*.11)*.018;
+        // Keep the planet's surface orientation fixed so its terminator does not sweep across the texture.
         orbitA.rotation.z+=dt*.055; orbitB.rotation.z-=dt*.038;
         orbitA.rotation.x=1.04+Math.sin(time*.19)*.035;
         orbitB.rotation.y=-.34+Math.cos(time*.16)*.035;
