@@ -168,7 +168,14 @@
     #galaxy-step button { touch-action:manipulation; }
     .galaxy-3d-canvas { position:absolute; z-index:2; inset:0; display:block; width:100%; height:100%; pointer-events:none; opacity:0; transition:opacity .9s ease; }
     #galaxy-step.has-3d .galaxy-3d-canvas { opacity:1; }
-    #galaxy-step.has-3d .planet-system, #galaxy-step.has-3d .shooting-star { visibility:hidden; }
+    #galaxy-step.is-loading-3d .galaxy-3d-canvas { opacity:1; transition:none; }
+    #galaxy-step.is-loading-3d, #galaxy-step.has-3d { background:linear-gradient(145deg,#070916,#0e1128 52%,#080b1b); }
+    #galaxy-step.is-loading-3d::before, #galaxy-step.is-loading-3d::after,
+    #galaxy-step.has-3d::before, #galaxy-step.has-3d::after,
+    #galaxy-step.is-loading-3d .nebula-ribbon, #galaxy-step.is-loading-3d .twinkle-stars,
+    #galaxy-step.is-loading-3d .planet-system, #galaxy-step.is-loading-3d .shooting-star,
+    #galaxy-step.has-3d .nebula-ribbon, #galaxy-step.has-3d .twinkle-stars,
+    #galaxy-step.has-3d .planet-system, #galaxy-step.has-3d .shooting-star { visibility:hidden; animation-play-state:paused; }
     #galaxy-step::before, #galaxy-step::after { content:""; position:absolute; inset:-20%; pointer-events:none; }
     #galaxy-step::before { z-index:0; background-image:radial-gradient(1px 1px at 9% 22%,#fff 55%,transparent),radial-gradient(1px 1px at 72% 12%,#dfd5ff 55%,transparent),radial-gradient(1.5px 1.5px at 42% 65%,#fff0cc 55%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 55%,transparent),radial-gradient(1px 1px at 31% 89%,#c7efff 55%,transparent); background-size:280px 230px; opacity:.68; animation:starDrift 70s linear infinite,starTwinkle 5.2s ease-in-out 1s infinite alternate; }
     #galaxy-step::after { z-index:1; background:radial-gradient(ellipse at 34% 48%,rgba(155,118,239,.18),transparent 35%),radial-gradient(ellipse at 63% 56%,rgba(96,169,224,.16),transparent 39%),radial-gradient(ellipse at 52% 50%,rgba(239,151,209,.12),transparent 46%),linear-gradient(132deg,transparent 22%,rgba(145,114,222,.045) 35%,rgba(140,169,231,.14) 48%,rgba(227,150,215,.105) 56%,transparent 71%); filter:blur(19px); opacity:.74; mix-blend-mode:screen; animation:nebulaDrift 34s ease-in-out infinite alternate; }
@@ -804,16 +811,26 @@
   </script>
   <script type="module">
     (() => {
+      let THREE_MODULE=null,THREE_IMPORT_ERROR=null;
+      const THREE_MODULE_PROMISE=import('three').then(module=>{
+        THREE_MODULE=module;
+        return module;
+      }).catch(error=>{
+        THREE_IMPORT_ERROR=error;
+        return null;
+      });
       const galaxy=document.querySelector('#galaxy-step');
+      const matrixStep=document.querySelector('#matrix-step');
       const canvas=document.querySelector('#galaxy-3d-canvas');
       const dragSurface=document.querySelector('#galaxy-drag-surface');
       const cardPlane=document.querySelector('#orbit-cards');
       const planetSystem=document.querySelector('.planet-system');
-      if(!galaxy||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
+      if(!galaxy||!matrixStep||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
 
-      let initialized=false,loading=false,failed=false,THREE_MODULE=null,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
+      let initialized=false,loading=false,failed=false,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
       let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,meteors=[];
       let tileBelt=null,tileMesh=null,tileDummy=null,tileStates=[],tileTime=0;
+      let glowTexture=null;
       let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
       let isDragging=false,activePointerId=null,lastPointerX=0,lastPointerY=0,lastPointerTime=0;
       const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -865,9 +882,28 @@
         layer.geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
         layer.geometry.computeBoundingSphere();
       }
+      function createGlowTexture(THREE){
+        const source=document.createElement('canvas'); source.width=64; source.height=64;
+        const context=source.getContext('2d');
+        if(!context)throw new Error('Canvas 2D is unavailable for star textures.');
+        const glow=context.createRadialGradient(32,32,0,32,32,32);
+        glow.addColorStop(0,'rgba(255,255,255,1)');
+        glow.addColorStop(.07,'rgba(255,255,255,.96)');
+        glow.addColorStop(.2,'rgba(255,255,255,.68)');
+        glow.addColorStop(.45,'rgba(255,255,255,.2)');
+        glow.addColorStop(.74,'rgba(255,255,255,.045)');
+        glow.addColorStop(1,'rgba(255,255,255,0)');
+        context.fillStyle=glow; context.fillRect(0,0,64,64);
+        const texture=new THREE.CanvasTexture(source);
+        texture.colorSpace=THREE.SRGBColorSpace;
+        texture.generateMipmaps=false;
+        texture.minFilter=THREE.LinearFilter;
+        texture.magFilter=THREE.LinearFilter;
+        return texture;
+      }
       function makeStarLayer(THREE,count,zMin,zMax,size,opacity,palette,speed,phase){
         const geometry=new THREE.BufferGeometry();
-        const material=new THREE.PointsMaterial({size,vertexColors:true,transparent:true,opacity,depthWrite:false,sizeAttenuation:true,blending:THREE.AdditiveBlending});
+        const material=new THREE.PointsMaterial({map:glowTexture,size,vertexColors:true,transparent:true,opacity,alphaTest:.006,depthWrite:false,sizeAttenuation:true,blending:THREE.AdditiveBlending});
         const points=new THREE.Points(geometry,material);
         world.add(points);
         const layer={count,zMin,zMax,geometry,material,points,palette,speed,phase,opacity};
@@ -953,7 +989,7 @@
         world.add(tileBelt);
         const geometry=new THREE.PlaneGeometry(1,1);
         const material=new THREE.MeshBasicMaterial({
-          color:0xffffff,vertexColors:true,transparent:true,opacity:.78,depthTest:true,depthWrite:false,
+          map:glowTexture,color:0xffffff,transparent:true,opacity:.78,alphaTest:.006,depthTest:true,depthWrite:false,
           blending:THREE.AdditiveBlending,side:THREE.DoubleSide
         });
         tileMesh=new THREE.InstancedMesh(geometry,material,capacity);
@@ -998,6 +1034,7 @@
       }
       function buildScene(THREE){
         const compact=window.innerWidth<=720;
+        glowTexture=createGlowTexture(THREE);
         renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!compact,powerPreference:'low-power',stencil:false,depth:true});
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
         renderer.setSize(Math.max(1,galaxy.clientWidth),Math.max(1,galaxy.clientHeight),false);
@@ -1076,9 +1113,10 @@
 
         resizeScene(THREE);
         galaxy.classList.add('has-3d');
+        galaxy.classList.remove('is-loading-3d');
         initialized=true;
         renderer.domElement.addEventListener('webglcontextlost',event=>{
-          event.preventDefault(); failed=true; stopFrame(); resizeObserver?.disconnect(); galaxy.classList.remove('has-3d'); initialized=false;
+          event.preventDefault(); failed=true; stopFrame(); resizeObserver?.disconnect(); galaxy.classList.remove('has-3d','is-loading-3d'); initialized=false;
         },false);
         if('ResizeObserver' in window){resizeObserver=new ResizeObserver(()=>resizeScene(THREE)); resizeObserver.observe(galaxy);}
         window.addEventListener('resize',()=>resizeScene(THREE),{passive:true});
@@ -1144,14 +1182,15 @@
       }
       async function activate(){
         if(initialized||loading||failed)return;
-        loading=true;
+        loading=true; galaxy.classList.add('is-loading-3d');
         try{
-          if(!window.WebGLRenderingContext){failed=true;return;}
-          const THREE=THREE_MODULE=await import('three');
+          if(!window.WebGLRenderingContext)throw new Error('WebGL is unavailable.');
+          const THREE=THREE_MODULE||await THREE_MODULE_PROMISE;
+          if(!THREE)throw THREE_IMPORT_ERROR||new Error('Three.js could not be loaded.');
           buildScene(THREE);
         }catch(error){
           failed=true;
-          galaxy.classList.remove('has-3d');
+          galaxy.classList.remove('has-3d','is-loading-3d');
           THREE_MODULE=null;
           console.warn('Three.js scene unavailable; using the CSS galaxy fallback.',error);
         }finally{loading=false;}
@@ -1201,13 +1240,17 @@
       dragSurface.addEventListener('pointercancel',finishOrbitDrag);
       dragSurface.addEventListener('lostpointercapture',finishOrbitDrag);
       galaxy.addEventListener('pointerleave',()=>{if(!isDragging){pointerX=0;pointerY=0;if(prefersReducedMotion&&renderer)renderFrame(performance.now());}},{passive:true});
+      const matrixObserver=new MutationObserver(()=>{
+        if(matrixStep.classList.contains('is-active'))activate();
+      });
+      matrixObserver.observe(matrixStep,{attributes:true,attributeFilter:['class']});
       const visibilityObserver=new MutationObserver(()=>{
         if(galaxy.classList.contains('is-active')){if(!initialized)activate();else startFrame();}
         else stopFrame();
       });
       visibilityObserver.observe(galaxy,{attributes:true,attributeFilter:['class']});
       document.addEventListener('visibilitychange',()=>{if(document.hidden)stopFrame();else if(galaxy.classList.contains('is-active')){if(!initialized)activate();else startFrame();}});
-      if(galaxy.classList.contains('is-active'))activate();
+      if(matrixStep.classList.contains('is-active')||galaxy.classList.contains('is-active'))activate();
     })();
   </script>
 </body>
