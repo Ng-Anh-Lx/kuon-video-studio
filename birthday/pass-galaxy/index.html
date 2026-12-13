@@ -186,11 +186,11 @@
     .planet-orbit.back { width:138%; height:40%; transform:translate(-50%,-50%) rotate(28deg); border-color:rgba(171,250,241,.62); box-shadow:0 0 20px rgba(145,231,228,.28),inset 0 0 8px rgba(155,245,235,.1); animation:orbitRevolveBack 51s linear infinite; }
     .planet-orbit.back::after { top:74%; left:78%; width:5px; height:5px; background:#c8fff4; box-shadow:0 0 12px 4px rgba(136,255,235,.86),0 0 22px 7px rgba(136,255,235,.23); }
     .planet-core { position:absolute; left:50%; top:50%; width:59%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden;
-      background:radial-gradient(circle at 33% 26%,#f8d6ec 0 3%,#b8a1ec 18%,#6068bb 46%,#292e65 72%,#111a38 100%);
-      box-shadow:inset -20px -22px 38px rgba(4,8,25,.7),inset 12px 10px 25px rgba(255,228,255,.45),0 0 35px rgba(167,153,255,.55),0 0 90px rgba(124,113,247,.26);
+      background:radial-gradient(ellipse at 34% 27%,rgba(255,240,250,.8) 0 4%,rgba(206,188,232,.56) 19%,transparent 48%),radial-gradient(ellipse at 66% 62%,rgba(115,205,197,.38),transparent 43%),radial-gradient(circle at 50% 47%,#b8aad9 0%,#9ca7cd 42%,#899bbb 71%,#7888aa 91%,#687797 100%);
+      box-shadow:inset -15px -16px 30px rgba(13,20,47,.3),inset 9px 8px 21px rgba(255,238,255,.3),0 0 35px rgba(167,153,255,.52),0 0 90px rgba(124,113,247,.25);
     }
-    .planet-core::before { content:""; position:absolute; left:-10%; top:45%; width:125%; height:22%; transform:rotate(-31deg); border-radius:50%; background:linear-gradient(90deg,transparent,rgba(244,216,245,.22),rgba(243,207,186,.4),transparent); filter:blur(4px); animation:planetSurface 9s ease-in-out infinite alternate; }
-    .planet-core::after { content:""; position:absolute; left:14%; top:17%; width:16%; height:9%; border-radius:50%; background:rgba(255,239,255,.42); filter:blur(9px); animation:planetHighlight 4.8s ease-in-out infinite alternate; }
+    .planet-core::before { content:""; position:absolute; left:-10%; top:23%; width:120%; height:55%; transform:rotate(-22deg); border-radius:50%; background:radial-gradient(ellipse at 48% 50%,rgba(178,237,226,.2),rgba(208,181,232,.12) 43%,rgba(240,196,224,.07) 62%,transparent 76%); filter:blur(11px); animation:planetSurface 16s ease-in-out infinite alternate; }
+    .planet-core::after { content:""; position:absolute; left:14%; top:17%; width:19%; height:12%; border-radius:50%; background:rgba(255,242,255,.24); filter:blur(12px); animation:planetHighlight 6.5s ease-in-out infinite alternate; }
     .orbit-cards { position:absolute; inset:0; z-index:5; pointer-events:none; transform-style:preserve-3d; transform:rotateX(var(--orbit-tilt-x,0deg)) rotateY(var(--orbit-tilt-y,0deg)); transform-origin:50% 50%; }
     .orbit-cards.is-focused { z-index:24; transform:rotateX(0deg) rotateY(0deg); }
     .orbit-card {
@@ -239,8 +239,8 @@
     @keyframes orbitRevolve { from { transform:translate(-50%,-50%) rotate(-22deg); } to { transform:translate(-50%,-50%) rotate(338deg); } }
     @keyframes orbitRevolveBack { from { transform:translate(-50%,-50%) rotate(28deg); } to { transform:translate(-50%,-50%) rotate(-332deg); } }
     @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
-    @keyframes planetSurface { from { transform:translateX(-13%) rotate(-31deg); opacity:.38; } to { transform:translateX(13%) rotate(-31deg); opacity:.82; } }
-    @keyframes planetHighlight { from { opacity:.34; transform:scale(.8); } to { opacity:.72; transform:scale(1.18); } }
+    @keyframes planetSurface { from { transform:translateX(-2%) rotate(-22deg); opacity:.3; } to { transform:translateX(2%) rotate(-22deg); opacity:.48; } }
+    @keyframes planetHighlight { from { opacity:.22; transform:scale(.9); } to { opacity:.42; transform:scale(1.08); } }
     @keyframes cardFloat { from { translate:0 -2.5px; } to { translate:0 2.5px; } }
     @keyframes shoot { 0% { opacity:0; transform:translate(0,0) rotate(35deg); } 8% { opacity:1; } 88% { opacity:1; transform:translate(135vw,95vw) rotate(35deg); } 100% { opacity:0; transform:translate(135vw,95vw) rotate(35deg); } }
     @media (orientation:portrait) {
@@ -880,22 +880,53 @@
         return texture;
       }
       function createPlanetTexture(THREE){
-        const source=document.createElement('canvas'); source.width=768; source.height=384;
+        const width=768,height=384;
+        const source=document.createElement('canvas'); source.width=width; source.height=height;
         const context=source.getContext('2d');
-        const base=context.createLinearGradient(0,20,768,365);
-        base.addColorStop(0,'#d1a8db'); base.addColorStop(.26,'#8c8ad1'); base.addColorStop(.56,'#586ba9'); base.addColorStop(.77,'#3f6584'); base.addColorStop(1,'#202b57');
-        context.fillStyle=base; context.fillRect(0,0,768,384);
-        const glow=context.createRadialGradient(220,95,5,330,175,340);
-        glow.addColorStop(0,'rgba(255,238,255,.44)'); glow.addColorStop(.45,'rgba(190,178,255,.12)'); glow.addColorStop(1,'rgba(15,26,61,0)');
-        context.fillStyle=glow; context.fillRect(0,0,768,384);
-        for(let i=0;i<17;i++){
-          const y=22+i*21,offset=Math.sin(i*1.37)*42;
-          context.beginPath(); context.moveTo(-20,y+offset);
-          context.bezierCurveTo(150,y-22,320,y+37,500,y+offset*.6);
-          context.bezierCurveTo(620,y-18,700,y+18,790,y+offset*.2);
-          context.strokeStyle=i%3===0?'rgba(255,226,245,.12)':'rgba(151,220,239,.075)';
-          context.lineWidth=i%4===0?7:3; context.stroke();
+        const base=context.createLinearGradient(0,0,0,height);
+        base.addColorStop(0,'#776d9f'); base.addColorStop(.18,'#6586a7'); base.addColorStop(.36,'#66a7a8');
+        base.addColorStop(.53,'#947caa'); base.addColorStop(.7,'#698da9'); base.addColorStop(.86,'#566383'); base.addColorStop(1,'#43486f');
+        context.fillStyle=base; context.fillRect(0,0,width,height);
+
+        const cloudColors=[[196,157,231],[116,218,210],[236,171,212],[146,170,237],[111,195,208]];
+        const wave=(x,index,offset=0)=>Math.sin(x/width*Math.PI*2+index*1.19+offset)*11+Math.sin(x/width*Math.PI*4-index*.73+offset)*5;
+        const ribbon=(index,blur,alpha,thicknessScale)=>{
+          const center=16+index*34,thickness=(17+(index%3)*5)*thicknessScale,[red,green,blue]=cloudColors[(index+cloudColors.length)%cloudColors.length];
+          context.save(); context.globalCompositeOperation='screen'; context.filter=blur?`blur(${blur}px)`:'none';
+          context.beginPath();
+          for(let x=0;x<=width;x+=24){const y=center+wave(x,index);context.lineTo(x,y-thickness/2);}
+          for(let x=width;x>=0;x-=24){const y=center+wave(x,index,.56);context.lineTo(x,y+thickness/2);}
+          context.closePath();
+          const band=context.createLinearGradient(0,center-thickness,0,center+thickness);
+          band.addColorStop(0,`rgba(${red},${green},${blue},0)`);
+          band.addColorStop(.35,`rgba(${red},${green},${blue},${alpha*.58})`);
+          band.addColorStop(.58,`rgba(${red},${green},${blue},${alpha})`);
+          band.addColorStop(1,`rgba(${red},${green},${blue},0)`);
+          context.fillStyle=band; context.fill(); context.restore();
+        };
+        for(let i=-1;i<12;i++)ribbon(i,15,.22,1.9);
+        for(let i=-1;i<12;i++)ribbon(i,5,.19,1.05);
+
+        context.save(); context.globalCompositeOperation='screen'; context.filter='blur(2px)';
+        for(let i=0;i<25;i++){
+          const y=8+i*15.5,phase=i*.81,cloud=cloudColors[i%cloudColors.length];
+          context.beginPath(); context.moveTo(0,y+wave(0,i,phase));
+          for(let x=48;x<=width;x+=48)context.lineTo(x,y+wave(x,i,phase));
+          context.strokeStyle=`rgba(${cloud[0]},${cloud[1]},${cloud[2]},${i%4===0?.13:.075})`;
+          context.lineWidth=i%5===0?5:2.2; context.stroke();
         }
+        context.restore();
+
+        context.save(); context.globalCompositeOperation='screen';
+        const surfaceLift=context.createRadialGradient(width*.5,height*.48,12,width*.5,height*.48,width*.62);
+        surfaceLift.addColorStop(0,'rgba(255,242,255,.2)'); surfaceLift.addColorStop(.38,'rgba(194,235,238,.1)'); surfaceLift.addColorStop(1,'rgba(255,255,255,0)');
+        context.fillStyle=surfaceLift; context.fillRect(0,0,width,height); context.restore();
+        context.save(); context.globalCompositeOperation='multiply';
+        const poleShade=context.createLinearGradient(0,0,0,height);
+        poleShade.addColorStop(0,'rgba(35,40,82,.16)'); poleShade.addColorStop(.13,'rgba(35,40,82,.045)'); poleShade.addColorStop(.25,'rgba(35,40,82,0)');
+        poleShade.addColorStop(.75,'rgba(35,40,82,0)'); poleShade.addColorStop(.87,'rgba(35,40,82,.045)'); poleShade.addColorStop(1,'rgba(35,40,82,.16)');
+        context.fillStyle=poleShade; context.fillRect(0,0,width,height); context.restore();
+
         const texture=new THREE.CanvasTexture(source); texture.colorSpace=THREE.SRGBColorSpace;
         return texture;
       }
@@ -950,7 +981,8 @@
 
         const surfaceTexture=createPlanetTexture(THREE);
         planetGroup=new THREE.Group(); world.add(planetGroup);
-        const planet=new THREE.Mesh(new THREE.SphereGeometry(1,48,36),new THREE.MeshStandardMaterial({map:surfaceTexture,color:0xe3ddff,roughness:.82,metalness:.015,emissive:0x292442,emissiveIntensity:.24}));
+        const planetMaterial=new THREE.MeshBasicMaterial({map:surfaceTexture,color:0xffffff});
+        const planet=new THREE.Mesh(new THREE.SphereGeometry(1,64,48),planetMaterial);
         planet.rotation.y=-.36; planet.rotation.z=.08; planetGroup.add(planet);
         const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,40,32),new THREE.MeshBasicMaterial({color:0x9a84ff,transparent:true,opacity:.12,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
         planetGroup.add(atmosphere);
@@ -1033,7 +1065,8 @@
           plane.position.y+=(Math.cos(time*.1+index*1.8)*(index ? .55 : .35)-plane.position.y)*dt*.12;
           plane.rotation.z+=(index?-.001:.0007)*dt;
         });
-        // Keep the planet's surface orientation fixed so its terminator does not sweep across the texture.
+        // The self-lit surface turns slowly; only the satellites share their separate orbit pivots.
+        planet.rotation.y+=dt*.025;
         orbitA.rotation.z+=dt*.055; orbitB.rotation.z-=dt*.038;
         orbitA.rotation.x=1.04+Math.sin(time*.19)*.035;
         orbitB.rotation.y=-.34+Math.cos(time*.16)*.035;
