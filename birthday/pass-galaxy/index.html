@@ -254,8 +254,6 @@
     .modal-field input, .modal-field textarea { width:100%; border:1px solid rgba(222,211,255,.17); border-radius:11px; padding:10px 12px; color:#fff9ff; background:rgba(255,255,255,.055); font:400 13px/1.45 var(--sans); outline:none; }
     .modal-field input:focus, .modal-field textarea:focus { border-color:rgba(157,232,218,.65); box-shadow:0 0 0 3px rgba(157,232,218,.1); }
     .modal-field textarea { min-height:68px; resize:vertical; }
-    .modal-field small { color:#aaa8c2; font-size:10px; line-height:1.45; }
-    .modal-check { display:flex; align-items:center; gap:8px; margin:10px 0; color:#c8c2d8; font-size:11px; }
     .modal-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:17px; }
     .modal-actions button { min-height:40px; padding:9px 15px; border:1px solid rgba(231,218,255,.2); border-radius:999px; background:rgba(255,255,255,.06); cursor:pointer; font-size:12px; }
     .modal-actions .primary-action { border-color:rgba(157,232,218,.32); background:rgba(108,180,165,.2); color:#dcfff4; }
@@ -444,7 +442,6 @@
         <button class="ambient-toggle" id="music-toggle" type="button" aria-pressed="false" aria-label="Bật nhạc nền">
           <span class="sound-icon" aria-hidden="true">♫</span><span id="music-label">Bật nhạc</span>
         </button>
-        <button class="icon-action" id="quick-open" type="button" aria-label="Tùy chỉnh nhanh" title="Tùy chỉnh nhanh">⚙</button>
         <button class="icon-action" id="clean-view" type="button" aria-label="Bật chế độ quay video" aria-pressed="false" title="Chế độ quay video">⛶</button>
       </div>
       <div class="planet-system" aria-hidden="true">
@@ -468,39 +465,6 @@
             </label>
             <p class="modal-feedback" id="wish-feedback" role="status" aria-live="polite"></p>
             <div class="modal-actions"><button type="button" data-close-wish>Để sau</button><button class="primary-action" type="submit">Thả điều ước ✦</button></div>
-          </form>
-        </section>
-      </div>
-      <div class="modal-backdrop" id="quick-dialog" hidden>
-        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="quick-dialog-title">
-          <h2 id="quick-dialog-title">Tùy chỉnh nhanh</h2>
-          <p class="modal-intro">Thay đổi nội dung cho lần xem này. Link, mã lưu ảnh và thời hạn 24 giờ vẫn được giữ nguyên.</p>
-          <form id="quick-form">
-            <label class="modal-field" for="quick-name">Tên hiển thị
-              <input id="quick-name" maxlength="48" autocomplete="off" placeholder="Tên hoặc danh xưng">
-            </label>
-            <label class="modal-field" for="quick-age">Cột mốc tuổi mới
-              <input id="quick-age" maxlength="24" inputmode="numeric" placeholder="Ví dụ: 18">
-            </label>
-            <label class="modal-field" for="quick-message">Thông điệp ngắn
-              <textarea id="quick-message" maxlength="180"></textarea>
-            </label>
-            <label class="modal-field" for="quick-hint">Gợi ý mã PIN
-              <input id="quick-hint" maxlength="80" autocomplete="off" placeholder="Gợi ý: ngày đặc biệt của bạn">
-            </label>
-            <label class="modal-field" for="quick-pin">Mã PIN (4–6 chữ số)
-              <input id="quick-pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off">
-            </label>
-            <label class="modal-field" for="quick-wishes">Lời chúc cho sáu thẻ (mỗi dòng một câu)
-              <textarea id="quick-wishes" maxlength="360"></textarea>
-            </label>
-            <label class="modal-field" for="quick-image">Ảnh kỷ niệm (URL HTTP hoặc HTTPS)
-              <input id="quick-image" type="text" maxlength="2048" inputmode="url" autocomplete="off" placeholder="Để trống để giữ ảnh hiện tại">
-              <small>Ảnh đã chọn từ localStorage vẫn dùng được trên thiết bị này. Ảnh ngoài cần cho phép tải từ trang.</small>
-            </label>
-            <label class="modal-check"><input id="quick-clear-image" type="checkbox"> Dùng hình minh họa mặc định</label>
-            <p class="modal-feedback" id="quick-feedback" role="status" aria-live="polite"></p>
-            <div class="modal-actions"><button type="button" data-close-quick>Đóng</button><button class="primary-action" type="submit">Lưu thay đổi</button></div>
           </form>
         </section>
       </div>
@@ -554,7 +518,7 @@
       const inferredRole = roleByValue[normalizedTo] || '';
       const role = explicitRole || inferredRole;
       const roleCopy = role ? roleInfo[role] : null;
-      let recipient = roleCopy && (!requestedTo || normalizedTo === roleCopy.value.toLocaleLowerCase('vi'))
+      const recipient = roleCopy && (!requestedTo || normalizedTo === roleCopy.value.toLocaleLowerCase('vi'))
         ? roleCopy.address
         : requestedTo || 'bạn';
       const recipientMessages = roleMessages[role] || {
@@ -574,8 +538,8 @@
       const configuredAge = (params.get('age') || '').trim().slice(0,24);
       const configuredMessage = (params.get('message') || '').trim().slice(0,180);
       const configuredHint = (params.get('hint') || '').trim().slice(0,80);
-      let pinHint = configuredHint || 'Gợi ý: ngày đặc biệt của bạn';
-      let birthdayAge = configuredAge;
+      const pinHint = configuredHint || 'Gợi ý: ngày đặc biệt của bạn';
+      const birthdayAge = configuredAge;
       const config = {
         pin:/^\d{4,6}$/.test(requestedPin) ? requestedPin : '2406',
         defaultTitle:`Một bí mật dành cho ${recipient}`,
@@ -603,10 +567,6 @@
       const wishForm = document.querySelector('#wish-form');
       const wishInput = document.querySelector('#wish-input');
       const wishFeedback = document.querySelector('#wish-feedback');
-      const quickDialog = document.querySelector('#quick-dialog');
-      const quickForm = document.querySelector('#quick-form');
-      const quickFeedback = document.querySelector('#quick-feedback');
-      const quickOpenButton = document.querySelector('#quick-open');
       const cleanViewButton = document.querySelector('#clean-view');
       const unlockCard = document.querySelector('#unlock-card');
       const pinDisplay = document.querySelector('#pin-display');
@@ -626,7 +586,7 @@
       const keypad = document.querySelector('#keypad');
       const pinHintElement = document.querySelector('#pin-hint');
       const wishStatus = document.querySelector('#wish-status');
-      let birthdayMessage = configuredMessage || recipientMessages.memory;
+      const birthdayMessage = configuredMessage || recipientMessages.memory;
       let pin = '';
       let step = 'unlock';
       let matrixFrame = 0;
@@ -637,7 +597,6 @@
       let matrixFontSize = 18;
       let textParticles = [];
       let selectedCard = null;
-      let wishIndex = 0;
       let audioContext = null;
       let musicNodes = [];
       let musicOn = false;
@@ -874,53 +833,6 @@
         pinHintElement.textContent=pinHint;
         document.title=customTitle||`Một món quà dành riêng cho ${recipient}`;
       }
-      function openQuickDialog(){
-        document.querySelector('#quick-name').value=recipient==='bạn'?'':recipient;
-        document.querySelector('#quick-age').value=birthdayAge;
-        document.querySelector('#quick-message').value=birthdayMessage;
-        document.querySelector('#quick-hint').value=pinHint;
-        document.querySelector('#quick-pin').value=config.pin;
-        document.querySelector('#quick-wishes').value=wishes.slice(0,6).join('\n');
-        document.querySelector('#quick-image').value=customImage.startsWith('data:')?'':customImage;
-        document.querySelector('#quick-clear-image').checked=false;
-        quickFeedback.textContent=''; quickDialog.hidden=false;
-        requestAnimationFrame(()=>document.querySelector('#quick-name').focus());
-      }
-      function closeQuickDialog(){quickDialog.hidden=true;quickOpenButton.focus();}
-      quickOpenButton.addEventListener('click',openQuickDialog);
-      document.querySelector('[data-close-quick]').addEventListener('click',closeQuickDialog);
-      quickDialog.addEventListener('click',event=>{if(event.target===quickDialog)closeQuickDialog();});
-      quickForm.addEventListener('submit',event=>{
-        event.preventDefault();
-        const nextPin=document.querySelector('#quick-pin').value.trim();
-        if(!/^\d{4,6}$/.test(nextPin)){quickFeedback.textContent='Mã PIN cần có từ 4 đến 6 chữ số.';return;}
-        const imageValue=document.querySelector('#quick-image').value.trim();
-        let nextImage=customImage;
-        if(document.querySelector('#quick-clear-image').checked)nextImage='';
-        else if(imageValue){nextImage=safeImageSource(imageValue);if(!nextImage){quickFeedback.textContent='Ảnh cần là URL HTTP hoặc HTTPS hợp lệ.';return;}}
-        const previousRecipient=recipient;
-        recipient=document.querySelector('#quick-name').value.trim().slice(0,48)||'bạn';
-        birthdayAge=document.querySelector('#quick-age').value.trim().slice(0,24);
-        pinHint=document.querySelector('#quick-hint').value.trim().slice(0,80)||'Gợi ý: ngày đặc biệt của bạn';
-        const messageValue=document.querySelector('#quick-message').value.trim().slice(0,180);
-        birthdayMessage=messageValue||(roleCopy?roleMessages[role].memory:`Mong tuổi mới của ${recipient} có thật nhiều khoảnh khắc đẹp.`);
-        config.pin=nextPin; pin=''; renderPin();
-        const defaultWishes=roleCopy?.wishes||['Bình an mỗi ngày','Rực rỡ theo cách riêng','Nhiều niềm vui mới','Luôn mạnh khỏe','May mắn đồng hành','Ước mơ thành hình'];
-        const editedWishes=document.querySelector('#quick-wishes').value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean).slice(0,6);
-        while(editedWishes.length<6)editedWishes.push(defaultWishes[editedWishes.length%defaultWishes.length]);
-        wishes.splice(0,wishes.length,...editedWishes);
-        customImage=nextImage;
-        if(selectedCard)closeSelectedCard();
-        applyPersonalization();
-        window.dispatchEvent(new CustomEvent('birthday:copy-update',{detail:{recipient,message:birthdayMessage}}));
-        if(customImage)applyCustomImages();else disableCustomImages();
-        createOrbitCards();
-        window.dispatchEvent(new CustomEvent('birthday:custom-image',{detail:{src:customImage}}));
-        try{sessionStorage.setItem(`kuon-video-studio:pass-galaxy-preview:${imageId||'session'}`,JSON.stringify({name:recipient,age:birthdayAge,message:birthdayMessage,hint:pinHint,pin:config.pin,wishes:editedWishes}));}catch{}
-        quickDialog.hidden=true;
-        if(previousRecipient!==recipient)wishStatus.textContent=`Nội dung đã cập nhật dành cho ${recipient}.`;
-      });
-
       function closeWishDialog(){wishDialog.hidden=true;document.querySelector('#send-wish').focus();}
       document.querySelector('#send-wish').addEventListener('click',()=>{
         wishFeedback.textContent=''; wishInput.value=''; wishDialog.hidden=false;
@@ -958,7 +870,6 @@
       window.addEventListener('keydown',event=>{
         if(event.key!=='Escape')return;
         if(!wishDialog.hidden)closeWishDialog();
-        else if(!quickDialog.hidden)closeQuickDialog();
         else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
         else if(galaxyStep.classList.contains('is-clean-mode'))setCleanMode(false);
         else closeSelectedCard();
@@ -1726,10 +1637,6 @@
       galaxy.addEventListener('pointerleave',hideCelestialTooltip,{passive:true});
       window.addEventListener('birthday:custom-image',event=>{
         if(planetMesh&&THREE_MODULE)loadMemorySprite(THREE_MODULE,event.detail?.src||'');
-      });
-      window.addEventListener('birthday:copy-update',event=>{
-        if(event.detail?.recipient)celestialMessages.satelliteA=`Một vì sao nhỏ luôn đồng hành cùng ${event.detail.recipient}.`;
-        if(event.detail?.message)celestialMessages.planet=event.detail.message;
       });
       const matrixObserver=new MutationObserver(()=>{
         if(matrixStep.classList.contains('is-active'))activate();
