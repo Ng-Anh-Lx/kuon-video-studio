@@ -203,7 +203,7 @@
     .galaxy-heading { position:absolute; z-index:4; top:max(24px,env(safe-area-inset-top)); left:24px; max-width:min(620px,65vw); pointer-events:none; }
     .galaxy-heading .eyebrow { color:#c6b8ff; }
     .galaxy-heading h1 { margin:8px 0 0; font:500 clamp(20px,3vw,32px)/1.24 var(--serif); }
-    .planet-system { position:absolute; left:50%; top:50%; width:min(30vw,34vh,340px); min-width:150px; aspect-ratio:1; transform:translate(-50%,-50%); z-index:2; }
+    .planet-system { position:absolute; left:50%; top:50%; width:min(36vw,42vh,380px); min-width:150px; aspect-ratio:1; transform:translate(-50%,-50%); z-index:2; }
     .planet-glow { position:absolute; inset:-40%; border-radius:50%; background:radial-gradient(circle,rgba(255,222,236,.3),rgba(177,146,244,.17) 31%,rgba(84,148,212,.045) 55%,transparent 69%),radial-gradient(ellipse at 68% 39%,rgba(105,236,223,.12),transparent 43%),radial-gradient(ellipse at 27% 68%,rgba(247,168,218,.15),transparent 46%),radial-gradient(ellipse at 72% 72%,rgba(255,190,125,.11),transparent 37%); filter:blur(9px); animation:planetBreathe 5.6s ease-in-out infinite alternate; }
     .planet-orbit { position:absolute; left:50%; top:50%; width:150%; height:48%; border:1px solid rgba(243,237,255,.76); border-radius:50%; transform:translate(-50%,-50%) rotate(-22deg); box-shadow:0 0 22px rgba(193,174,255,.38),inset 0 0 8px rgba(237,224,255,.11); animation:orbitRevolve 38s linear infinite; }
     .planet-orbit::after { content:""; position:absolute; top:5%; left:13%; width:7px; height:7px; border:1px solid rgba(255,255,255,.9); border-radius:50%; background:#fff0c7; box-shadow:0 0 14px 4px rgba(255,224,159,.9),0 0 24px 8px rgba(237,198,255,.25); }
@@ -215,28 +215,13 @@
     }
     .planet-core::before { content:""; position:absolute; left:-10%; top:23%; width:120%; height:55%; transform:rotate(-22deg); border-radius:50%; background:radial-gradient(ellipse at 48% 50%,rgba(178,237,226,.2),rgba(208,181,232,.12) 43%,rgba(240,196,224,.07) 62%,transparent 76%); filter:blur(11px); animation:planetSurface 16s ease-in-out infinite alternate; }
     .planet-core::after { content:""; position:absolute; left:14%; top:17%; width:19%; height:12%; border-radius:50%; background:rgba(255,242,255,.24); filter:blur(12px); animation:planetHighlight 6.5s ease-in-out infinite alternate; }
-    .orbit-cards { position:absolute; inset:0; z-index:5; pointer-events:none; transform-style:preserve-3d; transform:rotateX(var(--orbit-tilt-x,0deg)) rotateY(var(--orbit-tilt-y,0deg)); transform-origin:50% 50%; }
-    .orbit-cards.is-focused { z-index:24; transform:rotateX(0deg) rotateY(0deg); }
-    .orbit-card {
-      position:absolute; left:50%; top:50%; display:flex; flex-direction:column; gap:7px; width:clamp(102px,14vw,148px); height:126px;
-      z-index:1; transform:translate(-50%,-50%) translateZ(var(--card-depth,0px)) rotateX(var(--card-tilt-x,0deg)) rotateY(var(--card-tilt-y,0deg)); translate:0 0; padding:7px; border:1px solid rgba(237,225,255,.62); border-radius:15px;
-      background:linear-gradient(145deg,rgba(50,44,87,.96),rgba(21,26,55,.97));
-      box-shadow:0 14px 30px rgba(0,0,0,.42),0 0 22px rgba(183,160,255,.2),inset 0 1px rgba(255,255,255,.15); cursor:pointer; pointer-events:auto;
-      text-align:left; animation:cardFloat 7.2s ease-in-out var(--float-delay,0s) infinite alternate; transition:left .9s ease,top .9s ease,transform .45s cubic-bezier(.18,.85,.22,1.2),translate .45s ease,box-shadow .35s,border-color .35s;
-    }
-    .orbit-card:hover { border-color:rgba(250,226,180,.76); box-shadow:0 15px 38px rgba(0,0,0,.45),0 0 25px rgba(213,175,255,.28); }
-    .orbit-art { position:relative; isolation:isolate; display:grid; flex:1; place-items:center; overflow:hidden; min-height:0; border-radius:8px; background:var(--card-art); }
-    .orbit-image { position:absolute; z-index:0; inset:0; width:100%; height:100%; object-fit:cover; opacity:.7; }
-    .orbit-art::before { content:""; position:absolute; z-index:1; inset:-30%; background:radial-gradient(circle at 50% 48%,rgba(255,255,255,.64) 0 1px,transparent 2px); background-size:22px 19px; opacity:.55; transform:rotate(-14deg); pointer-events:none; }
-    .orbit-art::after { content:attr(data-mark); position:relative; z-index:2; color:rgba(255,250,244,.92); font:italic 25px var(--serif); text-shadow:0 0 22px rgba(255,255,255,.8); pointer-events:none; }
-    .orbit-caption { position:relative; z-index:2; display:block; flex:0 0 auto; overflow:hidden; color:#fff8ff; font-size:10px; font-weight:600; line-height:1.25; text-align:center; text-overflow:ellipsis; text-shadow:0 1px 8px rgba(10,8,28,.8); white-space:nowrap; }
-    .orbit-card.is-selected { position:fixed; z-index:25; left:50% !important; top:50% !important; width:min(78vw,360px); height:min(54dvh,410px); transform:translate(-50%,-50%) translateZ(0) rotateX(0deg) rotateY(0deg); translate:0 0; animation:none; padding:13px; border-color:rgba(255,231,177,.82); box-shadow:0 28px 90px rgba(0,0,0,.65),0 0 48px rgba(201,163,255,.4); }
-    .orbit-card.is-selected .orbit-art { min-height:0; }
-    .orbit-card.is-selected .orbit-art::after { font-size:68px; }
-    .orbit-card.is-selected .orbit-caption { font:italic clamp(17px,4vw,23px)/1.35 var(--serif); white-space:normal; }
-    .orbit-card.is-selected .orbit-art { flex:1; }
     .selection-shade { position:absolute; z-index:20; inset:0; background:rgba(3,4,15,.56); backdrop-filter:blur(3px); opacity:0; transition:opacity .35s; }
     .selection-shade.is-visible { opacity:1; }
+    .tile-focus-card { position:fixed; z-index:25; left:50%; top:50%; display:grid; gap:13px; width:min(78vw,520px); max-height:min(78dvh,760px); padding:clamp(12px,2.2vw,22px); overflow:hidden; border:1px solid rgba(255,231,220,.68); border-radius:24px; background:linear-gradient(145deg,rgba(40,31,70,.98),rgba(13,18,44,.98)); box-shadow:0 30px 110px rgba(0,0,0,.64),0 0 70px rgba(230,173,225,.28); opacity:0; transform:translate(-50%,-46%) scale(.82); transition:opacity .28s ease,transform .38s cubic-bezier(.2,.8,.2,1); pointer-events:none; }
+    .tile-focus-card[hidden] { display:none !important; }
+    .tile-focus-card.is-open { opacity:1; transform:translate(-50%,-50%) scale(1); pointer-events:auto; }
+    .tile-focus-image { display:block; width:100%; height:min(60dvh,590px); min-height:180px; object-fit:contain; border-radius:15px; background:radial-gradient(ellipse at 50% 48%,rgba(174,137,225,.19),rgba(16,21,48,.5) 68%); }
+    .tile-focus-caption { margin:0; color:#fff6fb; font:500 clamp(17px,3.4vw,24px)/1.4 var(--serif); text-align:center; text-shadow:0 0 20px rgba(215,180,255,.38); }
     .celestial-tooltip { position:absolute; z-index:12; max-width:min(250px,75vw); padding:9px 12px; border:1px solid rgba(230,220,255,.24); border-radius:13px; color:#fff7ea; background:rgba(15,16,38,.84); box-shadow:0 10px 32px rgba(0,0,0,.28),0 0 22px rgba(177,156,255,.16); font-size:11px; line-height:1.45; text-align:center; pointer-events:none; opacity:0; transform:translate(-50%,calc(-100% - 12px)) scale(.96); transition:opacity .16s,transform .16s; backdrop-filter:blur(12px); }
     .celestial-tooltip.is-visible { opacity:1; transform:translate(-50%,calc(-100% - 16px)) scale(1); }
     .close-card { position:absolute; z-index:30; top:calc(max(18px,env(safe-area-inset-top)) + 54px); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
@@ -261,7 +246,6 @@
     .modal-feedback { min-height:18px; margin:8px 0 0; color:#ffd5df; font-size:11px; }
     #galaxy-step.is-clean-mode .galaxy-heading, #galaxy-step.is-clean-mode .galaxy-actions,
     #galaxy-step.is-clean-mode .galaxy-footer, #galaxy-step.is-clean-mode .close-card { opacity:0; pointer-events:none; transition:opacity .3s; }
-    #galaxy-step.is-clean-mode .orbit-card { transition-duration:.7s; }
     .shooting-star { position:absolute; z-index:3; top:calc(34vh - 24.63vw); left:calc(-35vw - 55px); width:110px; height:2px; opacity:0; transform:rotate(35deg); transform-origin:center; background:linear-gradient(90deg,transparent 0%,rgba(255,232,190,.08) 42%,rgba(255,235,191,.48) 78%,rgba(255,253,239,.98) 100%); filter:drop-shadow(0 0 4px rgba(255,244,210,.9)) drop-shadow(0 0 11px rgba(255,218,153,.56)); mix-blend-mode:screen; animation:shoot 8s linear infinite; pointer-events:none; }
     .shooting-star::after { content:""; position:absolute; top:50%; right:0; width:5px; height:5px; transform:translate(50%,-50%); border-radius:50%; background:#fffdf4; box-shadow:0 0 5px 2px rgba(255,250,222,.95),0 0 14px 5px rgba(255,220,155,.7); }
     .shooting-star.two { top:calc(40vh - 24.63vw); animation-delay:1.8s; animation-duration:8.7s; }
@@ -287,7 +271,6 @@
     @keyframes planetBreathe { to { transform:scale(1.13); opacity:.75; } }
     @keyframes planetSurface { from { transform:translateX(-2%) rotate(-22deg); opacity:.3; } to { transform:translateX(2%) rotate(-22deg); opacity:.48; } }
     @keyframes planetHighlight { from { opacity:.22; transform:scale(.9); } to { opacity:.42; transform:scale(1.08); } }
-    @keyframes cardFloat { from { translate:0 -2.5px; } to { translate:0 2.5px; } }
     @keyframes shoot { 0% { opacity:0; transform:translate(0,0) rotate(35deg); } 8% { opacity:1; } 88% { opacity:1; transform:translate(135vw,95vw) rotate(35deg); } 100% { opacity:0; transform:translate(135vw,95vw) rotate(35deg); } }
     @media (orientation:portrait) {
       .shooting-star { top:calc(-20vh - 24.63vw); }
@@ -311,10 +294,9 @@
       .icon-action { width:34px; height:34px; }
       .galaxy-heading { top:max(17px,env(safe-area-inset-top)); left:16px; max-width:min(55vw,calc(100vw - 210px)); }
       .galaxy-heading h1 { font-size:clamp(18px,5vw,24px); }
-      .planet-system { width:min(23vw,16vh,180px); min-width:0; }
-      .orbit-card { width:clamp(82px,22vw,110px); height:84px; padding:5px; gap:4px; }
-      .orbit-caption { font-size:9px; }
-      .orbit-card.is-selected { width:min(82vw,340px); height:min(54dvh,400px); padding:11px; }
+      .planet-system { width:min(48vw,30vh,220px); min-width:0; }
+      .tile-focus-card { width:min(88vw,440px); max-height:82dvh; }
+      .tile-focus-image { height:min(60dvh,520px); min-height:160px; }
       .galaxy-footer { bottom:max(14px,env(safe-area-inset-bottom)); }
     }
     @media (max-width:720px) and (orientation:landscape) {
@@ -333,8 +315,7 @@
       .memory-reveal { width:min(340px,48vw); padding:12px; }
       .memory-photo { aspect-ratio:1.8; }
       .gift-button { margin-top:10px; padding:9px 17px; }
-      .planet-system { width:min(18vh,130px); min-width:64px; }
-      .orbit-card { width:clamp(78px,12vw,100px); height:78px; padding:5px; gap:4px; }
+      .planet-system { width:min(38vh,170px); min-width:64px; }
       .galaxy-actions { top:10px; right:12px; gap:5px; }
       .galaxy-actions .ambient-toggle { padding:7px 9px; font-size:10px; }
       .icon-action { width:32px; height:32px; }
@@ -342,9 +323,7 @@
       .galaxy-footer { bottom:12px; }
     }
     @media (max-height:520px) and (orientation:landscape) {
-      .planet-system { width:min(18vh,120px); min-width:54px; }
-      .orbit-card { width:clamp(72px,12vw,94px); height:clamp(60px,18vh,82px); padding:4px; gap:3px; }
-      .orbit-caption { font-size:8px; }
+      .planet-system { width:min(38vh,160px); min-width:54px; }
       .galaxy-heading { max-width:40vw; }
       .galaxy-heading h1 { margin-top:5px; font-size:clamp(16px,4.4vh,18px); line-height:1.18; }
       .ambient-toggle { padding:7px 10px; }
@@ -369,7 +348,7 @@
     }
     @media (prefers-reduced-motion:reduce) {
       *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; }
-      .stage,.orbit-card,.memory-reveal,.galaxy-3d-canvas { transition-duration:.01ms !important; }
+      .stage,.tile-focus-card,.memory-reveal,.galaxy-3d-canvas { transition-duration:.01ms !important; }
     }
   </style>
   <script type="importmap">
@@ -449,9 +428,12 @@
         <div class="planet-glow"></div><div class="planet-orbit back"></div><div class="planet-core"></div><div class="planet-orbit"></div>
       </div>
       <div class="celestial-tooltip" id="celestial-tooltip" role="status" aria-live="polite" hidden></div>
-      <div class="orbit-cards" id="orbit-cards" aria-label="Các thẻ lời chúc"></div>
       <div class="selection-shade" id="selection-shade" hidden></div>
-      <button class="close-card" id="close-card" type="button" hidden>Đóng thẻ ×</button>
+      <section class="tile-focus-card" id="tile-focus-card" role="dialog" aria-modal="true" aria-labelledby="tile-focus-caption" hidden>
+        <img class="tile-focus-image" id="tile-focus-image" alt="Ảnh kỷ niệm trong dải ngân hà">
+        <p class="tile-focus-caption" id="tile-focus-caption"></p>
+      </section>
+      <button class="close-card" id="close-card" type="button" hidden>Thu ảnh ×</button>
       <footer class="galaxy-footer">
         <p class="wish-status" id="wish-status" role="status" aria-live="polite"></p>
         <button class="send-wish" id="send-wish" type="button">Gửi một điều ước +</button>
@@ -559,9 +541,6 @@
       const unlockStep = document.querySelector('#unlock-step');
       const matrixStep = document.querySelector('#matrix-step');
       const galaxyStep = document.querySelector('#galaxy-step');
-      const planetSystem = document.querySelector('.planet-system');
-      const galaxyHeading = document.querySelector('.galaxy-heading');
-      const galaxyFooter = document.querySelector('.galaxy-footer');
       const musicButton = document.querySelector('#music-toggle');
       const musicLabel = document.querySelector('#music-label');
       const wishDialog = document.querySelector('#wish-dialog');
@@ -583,7 +562,9 @@
       const memoryReveal = document.querySelector('#memory-reveal');
       const selectedShade = document.querySelector('#selection-shade');
       const closeCardButton = document.querySelector('#close-card');
-      const orbitCards = document.querySelector('#orbit-cards');
+      const tileFocusCard = document.querySelector('#tile-focus-card');
+      const tileFocusImage = document.querySelector('#tile-focus-image');
+      const tileFocusCaption = document.querySelector('#tile-focus-caption');
       const keypad = document.querySelector('#keypad');
       const pinHintElement = document.querySelector('#pin-hint');
       const wishStatus = document.querySelector('#wish-status');
@@ -597,7 +578,6 @@
       let matrixColumns = 0;
       let matrixFontSize = 18;
       let textParticles = [];
-      let selectedCard = null;
       let audioContext = null;
       let musicNodes = [];
       let musicOn = false;
@@ -629,7 +609,7 @@
       function playSfx(kind){
         if(soundExplicitlyDisabled)return;
         const notes={key:[587],error:[247,196],unlock:[392,494,587],reveal:[659,784],wish:[523,659,784]}[kind]||[587];
-        notes.forEach((frequency,index)=>window.setTimeout(()=>playTone(frequency,.16,kind==='error'?.018:.022,'sine'),index*72));
+        notes.forEach((frequency,index)=>window.setTimeout(()=>playTone(frequency,.16,kind==='error' ? .018 : .022,'sine'),index*72));
       }
       function playMusicNote(frequency){playTone(frequency,.62,.025,'triangle',musicMaster);}
       function stopMusic(){
@@ -658,7 +638,6 @@
         step = next;
         app.dataset.step = next;
         [unlockStep,matrixStep,galaxyStep].forEach(stage => stage.classList.toggle('is-active', stage.id === `${next}-step`));
-        if (next === 'galaxy') positionOrbitCards();
       }
       function renderPin() {
         pinDisplay.replaceChildren();
@@ -790,37 +769,6 @@
       }
       document.querySelector('#open-galaxy').addEventListener('click',()=>{ cancelAnimationFrame(matrixFrame); setStep('galaxy'); });
 
-      function createOrbitCards() {
-        orbitCards.replaceChildren();
-        const galleryWishes=wishes.slice(0,6);
-        const imageVariants=[
-          {position:'18% 22%',filter:'saturate(.82) hue-rotate(-12deg)'},
-          {position:'82% 18%',filter:'saturate(1.24) hue-rotate(24deg) contrast(1.04)'},
-          {position:'50% 50%',filter:'saturate(.9) hue-rotate(68deg) brightness(.92)'},
-          {position:'20% 82%',filter:'saturate(1.15) hue-rotate(142deg) contrast(1.05)'},
-          {position:'80% 78%',filter:'saturate(.78) hue-rotate(205deg) brightness(1.08)'},
-          {position:'50% 28%',filter:'saturate(1.28) hue-rotate(292deg) contrast(.96)'}
-        ];
-        galleryWishes.forEach((wish,index)=>{
-          const card=document.createElement('button'); card.type='button'; card.className='orbit-card';card.dataset.theme=String(index);
-          card.setAttribute('aria-expanded','false'); card.setAttribute('aria-label',`Mở thẻ: ${wish}`);
-          const art=document.createElement('span'); art.className='orbit-art'; art.dataset.mark=['✦','☾','✧','∞','✺','♡'][index];
-          if(customImage){const image=document.createElement('img');image.className='orbit-image';image.alt='';image.src=customImage;image.style.objectPosition=imageVariants[index].position;image.style.filter=imageVariants[index].filter;image.addEventListener('error',disableCustomImages,{once:true});art.append(image);}
-          art.style.setProperty('--card-art',[
-            'linear-gradient(145deg,#7969bd,#292750 70%,#e7b6d5)',
-            'linear-gradient(145deg,#d49aaf,#574d8e 60%,#1a2146)',
-            'linear-gradient(145deg,#577fb4,#272657 55%,#d5b28b)',
-            'linear-gradient(145deg,#9172bd,#353369 58%,#ecb9ce)',
-            'linear-gradient(145deg,#5ca79f,#293d71 60%,#ddb4d0)',
-            'linear-gradient(145deg,#cf9a78,#59417f 60%,#212747)',
-            'linear-gradient(145deg,#8787cb,#39355f 60%,#deb0bf)',
-            'linear-gradient(145deg,#567fa6,#25264f 55%,#e8cb90)'
-          ][index%6]);
-          const caption=document.createElement('span'); caption.className='orbit-caption'; caption.textContent=wish;
-          card.append(art,caption); card.addEventListener('click',()=>toggleCard(card,index)); orbitCards.append(card);
-        });
-        positionOrbitCards();
-      }
       function applyPersonalization(){
         document.querySelector('#recipient-label').textContent=recipient;
         document.querySelector('#matrix-recipient').textContent=recipient;
@@ -831,6 +779,7 @@
         document.querySelector('#memory-age').textContent=birthdayAge?`Chào tuổi mới ${birthdayAge} ✦`:'Bước sang một tuổi mới thật rực rỡ ✦';
         document.querySelector('#memory-note').textContent=birthdayMessage;
         document.querySelector('#galaxy-title').textContent=`Tặng ${recipient} cả dải ngân hà`;
+        galaxyStep.dataset.wishes=JSON.stringify(wishes.slice(0,6));
         pinHintElement.textContent=pinHint;
         document.title=customTitle||`Một món quà dành riêng cho ${recipient}`;
       }
@@ -879,7 +828,6 @@
         customImage='';
         avatarImage.hidden=true; avatarImage.removeAttribute('src'); avatarPortrait.classList.remove('has-custom-image');
         memoryImage.hidden=true; memoryImage.removeAttribute('src'); memoryPhoto.classList.remove('has-custom-image');
-        orbitCards.querySelectorAll('.orbit-image').forEach(image=>{image.hidden=true;image.removeAttribute('src');});
         window.dispatchEvent(new CustomEvent('birthday:custom-image',{detail:{src:''}}));
       }
       function applyCustomImages() {
@@ -889,81 +837,18 @@
         avatarImage.addEventListener('error',disableCustomImages,{once:true});
         memoryImage.addEventListener('error',disableCustomImages,{once:true});
       }
-      function positionOrbitCards() {
-        const cards=[...orbitCards.children]; if(!cards.length) return;
-        if(selectedCard)return;
-        cards.forEach(card=>card.style.removeProperty('height'));
-        const width=window.innerWidth,height=window.innerHeight;
-        const cardWidth=cards[0].offsetWidth;
-        let cardHeight=cards[0].offsetHeight;
-        const sideSafe=Math.max(12,Math.min(42,width*.035));
-        const sideGap=width<720?30:42;
-        planetSystem.style.removeProperty('width');
-        planetSystem.style.removeProperty('min-width');
-        let planetWidth=planetSystem.getBoundingClientRect().width;
-        const maxPlanetWidth=Math.max(48,width-2*sideSafe-2*cardWidth-2*sideGap);
-        if(planetWidth>maxPlanetWidth){
-          planetSystem.style.width=`${maxPlanetWidth}px`;
-          planetSystem.style.minWidth='0';
-          planetWidth=planetSystem.getBoundingClientRect().width;
-        }
-        const maxX=width/2-cardWidth/2-sideSafe;
-        const minX=Math.max(planetWidth/2+cardWidth/2+sideGap,cardWidth+sideGap);
-        const rx=Math.max(minX,Math.min(width*.42,maxX));
-        const topSafe=Math.max(galaxyHeading.getBoundingClientRect().bottom,musicButton.getBoundingClientRect().bottom);
-        const footerTop=galaxyFooter.getBoundingClientRect().top;
-        const getOuterY=currentCardHeight=>Math.max(0,Math.min(
-          height*.4,
-          height/2-topSafe-currentCardHeight/2-12,
-          footerTop-height/2-currentCardHeight/2-12
-        ));
-        let outerY=getOuterY(cardHeight);
-        let compact=height<520||outerY<cardHeight+sideGap;
-        if(compact&&2*outerY-cardHeight<sideGap){
-          cardHeight=Math.max(42,cardHeight-(sideGap-(2*outerY-cardHeight))/2);
-          cards.forEach(card=>card.style.height=`${cardHeight}px`);
-          outerY=getOuterY(cardHeight);
-          compact=height<520||outerY<cardHeight+sideGap;
-        }
-        let points;
-        if(compact){
-          points=[
-            {x:-rx,y:-outerY},{x:rx,y:-outerY},
-            {x:rx,y:0},{x:rx,y:outerY},
-            {x:-rx,y:outerY},{x:-rx,y:0}
-          ];
-        }else{
-          const sideY=outerY/2;
-          points=[
-            {x:0,y:-outerY},{x:rx,y:-sideY},{x:rx,y:sideY},
-            {x:0,y:outerY},{x:-rx,y:sideY},{x:-rx,y:-sideY}
-          ];
-        }
-        cards.forEach((card,index)=>{
-          card.style.left=`calc(50% + ${points[index].x}px)`;
-          card.style.top=`calc(50% + ${points[index].y}px)`;
-          card.style.setProperty('--float-delay',`${(index%4)*-.7}s`);
-          card.style.setProperty('--card-depth',`${[-8,6,8,-7,6,-5][index]}px`);
-          card.style.setProperty('--card-tilt-x',`${[-2,2,-1,2,-2,1][index]}deg`);
-          card.style.setProperty('--card-tilt-y',`${[-3,2,3,-2,3,-3][index]}deg`);
-        });
-      }
-      function toggleCard(card,index) {
-        if(selectedCard===card){closeSelectedCard();return;}
-        closeSelectedCard(); selectedCard=card; card.classList.add('is-selected'); card.setAttribute('aria-expanded','true');
-        galaxyStep.dataset.theme=String(index%6);
-        orbitCards.classList.add('is-focused');
-        selectedShade.hidden=false; requestAnimationFrame(()=>selectedShade.classList.add('is-visible'));
-        closeCardButton.hidden=false;
-      }
       function closeSelectedCard() {
-        if(selectedCard){selectedCard.classList.remove('is-selected');selectedCard.setAttribute('aria-expanded','false');selectedCard=null;}
-        galaxyStep.removeAttribute('data-theme');
-        orbitCards.classList.remove('is-focused');
+        window.dispatchEvent(new Event('pass-galaxy:close-tile'));
+        tileFocusCard.classList.remove('is-open');
         selectedShade.classList.remove('is-visible'); closeCardButton.hidden=true;
-        window.setTimeout(()=>{if(!selectedCard)selectedShade.hidden=true;},360);
+        window.setTimeout(()=>{
+          if(!tileFocusCard.classList.contains('is-open')){
+            tileFocusCard.hidden=true; selectedShade.hidden=true; tileFocusImage.removeAttribute('src');
+          }
+        },380);
       }
       selectedShade.addEventListener('click',closeSelectedCard);
+      selectedShade.addEventListener('pointerdown',event=>{if(event.isPrimary!==false)closeSelectedCard();});
       closeCardButton.addEventListener('click',closeSelectedCard);
       async function toggleMusic() {
         if(musicOn){
@@ -975,11 +860,11 @@
 
       applyPersonalization();
       pinHintElement.textContent=pinHint;
-      renderPin(); applyCustomImages(); createOrbitCards();
+      renderPin(); applyCustomImages();
       if(expired){app.hidden=true;document.querySelector('#expired-screen').hidden=false;document.body.classList.add('is-expired');}
       else if(params.get('skip')==='1'||!config.pin) beginMatrixTransition();
-      window.addEventListener('resize',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
-      window.addEventListener('orientationchange',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
+      window.addEventListener('resize',()=>{if(step==='matrix')resizeMatrix();});
+      window.addEventListener('orientationchange',()=>{if(step==='matrix')resizeMatrix();});
       document.addEventListener('visibilitychange',()=>{
         if(document.hidden){cancelAnimationFrame(matrixFrame);if(musicOn)audioContext?.suspend();}
         else{if(musicOn)audioContext?.resume();if(step==='matrix'){matrixStart=performance.now();matrixFrame=requestAnimationFrame(drawMatrix);}}
@@ -1000,18 +885,22 @@
       const matrixStep=document.querySelector('#matrix-step');
       const canvas=document.querySelector('#galaxy-3d-canvas');
       const dragSurface=document.querySelector('#galaxy-drag-surface');
-      const cardPlane=document.querySelector('#orbit-cards');
       const planetSystem=document.querySelector('.planet-system');
       const tooltip=document.querySelector('#celestial-tooltip');
+      const tileFocusCard=document.querySelector('#tile-focus-card');
+      const tileFocusImage=document.querySelector('#tile-focus-image');
+      const tileFocusCaption=document.querySelector('#tile-focus-caption');
+      const closeCardButton=document.querySelector('#close-card');
+      const selectionShade=document.querySelector('#selection-shade');
       const stardustCanvas=document.querySelector('#pointer-stardust');
-      if(!galaxy||!matrixStep||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
+      if(!galaxy||!matrixStep||!canvas||!dragSurface||!planetSystem||!tileFocusCard)return;
 
       let initialized=false,loading=false,failed=false,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
       let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,planetMesh=null,meteors=[];
-      let satelliteA=null,satelliteB=null,orbitRingA=null,orbitRingB=null,raycaster=null,memoryPhotoSprite=null,centerBloom=null;
+      let satelliteA=null,satelliteB=null,orbitRingA=null,orbitRingB=null,raycaster=null,memoryPhotoSprite=null,centerBloomLayers=[],orbitWordSprites=[];
       let stardustContext=null,stardustParticles=[],lastStardustTime=0,lastStardustX=0,lastStardustY=0;
       let tileBelt=null,tileMesh=null,tileDummy=null,tileStates=[],tileTime=0;
-      let tileCards=[],tileCardStates=[],tileCardMaterials=[],tileCardTextures=[];
+      let tileCards=[],tileHitBoxes=[],tileCardStates=[],tileCardMaterials=[],tileCardTextures=[];
       let hoveredTile=null,selectedTile=null;
       let glowTexture=null;
       let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
@@ -1030,7 +919,8 @@
       };
 
       function getZoomLimits(){
-        return window.innerWidth<=720?{min:8.8,max:10.9}:{min:8.25,max:11.55};
+        if(window.innerWidth<=720&&window.innerHeight>window.innerWidth)return{min:7.5,max:18.2};
+        return window.innerWidth<=720?{min:6.1,max:18.2}:{min:5.1,max:20.5};
       }
       function clampZoom(value){
         const limits=getZoomLimits();
@@ -1063,11 +953,12 @@
           -((clientY-bounds.top)/Math.max(1,bounds.height))*2+1
         );
         raycaster.setFromCamera(coords,camera);
-        const targets=[...tileCards,planetMesh,satelliteA,satelliteB,orbitRingA,orbitRingB,memoryPhotoSprite].filter(Boolean);
+        const targets=[...tileHitBoxes,...tileCards,planetMesh,satelliteA,satelliteB,orbitRingA,orbitRingB,memoryPhotoSprite].filter(Boolean);
         const hit=raycaster.intersectObjects(targets,false)[0]?.object;
-        hoveredTile=hit?.userData?.isBeltTile?hit:null;
+        const tile=hit?.userData?.isTileHitbox?hit.userData.tile:hit?.userData?.isBeltTile?hit:null;
+        hoveredTile=tile||null;
         if(!hit)return null;
-        if(hit.userData?.isBeltTile)return hit.userData.message;
+        if(tile)return tile.userData.message;
         if(hit===satelliteA)return celestialMessages.satelliteA;
         if(hit===satelliteB)return celestialMessages.satelliteB;
         if(hit===orbitRingA)return celestialMessages.orbitA;
@@ -1082,8 +973,22 @@
       }
       function selectCelestialAt(clientX,clientY){
         const message=pickCelestial(clientX,clientY),tile=hoveredTile;
-        if(tile){selectedTile=selectedTile===tile?null:tile;setCelestialTooltip(tile.userData.message,clientX,clientY);}
+        if(tile){if(selectedTile===tile){closeTileFocus();return;}openTileFocus(tile);}
         else{selectedTile=null;if(message)setCelestialTooltip(message,clientX,clientY);else hideCelestialTooltip();}
+      }
+      function openTileFocus(tile){
+        selectedTile=tile;hoveredTile=tile;dragVelocityYaw=0;dragVelocityPitch=0;hideCelestialTooltip();
+        tileFocusCaption.textContent=tile.userData.message||celestialMessages.planet;
+        tileFocusImage.alt=`Ảnh minh họa: ${tileFocusCaption.textContent}`;
+        try{tileFocusImage.src=tile.material.map?.image?.toDataURL('image/png')||'';}catch{tileFocusImage.removeAttribute('src');}
+        if(!tileFocusImage.getAttribute('src'))tileFocusImage.removeAttribute('src');
+        tileFocusCard.hidden=false;selectionShade.hidden=false;closeCardButton.hidden=false;
+        requestAnimationFrame(()=>{tileFocusCard.classList.add('is-open');selectionShade.classList.add('is-visible');});
+      }
+      function closeTileFocus(){
+        selectedTile=null;hoveredTile=null;tileFocusCard.classList.remove('is-open');selectionShade.classList.remove('is-visible');closeCardButton.hidden=true;
+        window.setTimeout(()=>{if(!tileFocusCard.classList.contains('is-open')){tileFocusCard.hidden=true;selectionShade.hidden=true;tileFocusImage.removeAttribute('src');}},380);
+        hideCelestialTooltip();
       }
       function resizeStardust(){
         if(!stardustCanvas)return;
@@ -1147,19 +1052,30 @@
         resizeStardust();
         let planetPixels=planetSystem.getBoundingClientRect().width;
         if(!Number.isFinite(planetPixels)||planetPixels<=0){
-          if(width<=720&&height>width)planetPixels=Math.min(width*.23,height*.16,180);
-          else if(width<=720&&width>=height)planetPixels=Math.max(64,Math.min(height*.18,130));
-          else if(height<=520&&width>height)planetPixels=Math.max(54,Math.min(height*.18,120));
+          if(width<=720&&height>width)planetPixels=Math.min(width*.48,height*.3,220);
+          else if(width<=720&&width>=height)planetPixels=Math.max(64,Math.min(height*.38,170));
+          else if(height<=520&&width>height)planetPixels=Math.max(54,Math.min(height*.38,160));
           else planetPixels=Math.max(150,Math.min(width*.3,height*.34,340));
         }
         const viewHeight=2*INITIAL_CAMERA_Z*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
         const planetRadius=planetPixels*viewHeight/height/2;
         planetGroup.scale.setScalar(planetRadius);
-        orbitA.scale.setScalar(planetRadius);
-        orbitB.scale.setScalar(planetRadius);
+        const portrait=width<=720&&height>width,orbitScale=planetRadius*(portrait ? .72 : 1);
+        orbitA.scale.setScalar(orbitScale);
+        orbitB.scale.setScalar(orbitScale);
         if(tileBelt)tileBelt.scale.setScalar(planetRadius);
+        centerBloomLayers.forEach((layer,index)=>{
+          const sizes=[7.4,5.5,3.8];layer.sprite.scale.setScalar(planetRadius*(sizes[index]||4));
+          layer.sprite.position.z=-planetRadius*(1.46-index*.14);
+        });
         if(tileMesh){
           tileMesh.count=window.innerWidth<=720?34:78;
+          tileCards.forEach((card,index)=>{
+            card.visible=index<(window.innerWidth<=720?18:32);
+            if(tileHitBoxes[index])tileHitBoxes[index].visible=card.visible;
+            card.userData.baseScale=window.innerWidth<=720 ? .42+card.userData.sizeSeed*.1 : .27+card.userData.sizeSeed*.11;
+          });
+          if(selectedTile&&!selectedTile.visible)closeTileFocus();
           updateRibbon(tileTime);
         }
         starLayers.forEach(layer=>populateStars(layer,aspect,THREE));
@@ -1220,10 +1136,10 @@
         return texture;
       }
       function createTileArtTexture(THREE,index,photo=null){
-        const size=96,source=document.createElement('canvas');source.width=size;source.height=size;
+        const size=256,source=document.createElement('canvas');source.width=size;source.height=size;
         const context=source.getContext('2d');
         const palette=[['#d58daf','#4c4383','#f2c69d'],['#7c9bd1','#363f7b','#e7b0d3'],['#75bda9','#2b466b','#d7b6e7'],['#d9989f','#674b87','#a9dbe0'],['#8e83d1','#4b477f','#f2c5bb'],['#82aeca','#384f7c','#e8b68f']][index%6];
-        const radius=12;
+        const radius=25;
         context.beginPath();context.moveTo(radius,0);context.lineTo(size-radius,0);context.quadraticCurveTo(size,0,size,radius);context.lineTo(size,size-radius);context.quadraticCurveTo(size,size,size-radius,size);context.lineTo(radius,size);context.quadraticCurveTo(0,size,0,size-radius);context.lineTo(0,radius);context.quadraticCurveTo(0,0,radius,0);context.closePath();context.save();context.clip();
         const base=context.createLinearGradient(0,0,size,size);base.addColorStop(0,palette[0]);base.addColorStop(.52,palette[1]);base.addColorStop(1,palette[2]);context.fillStyle=base;context.fillRect(0,0,size,size);
         if(photo&&photo.naturalWidth>0&&photo.naturalHeight>0){
@@ -1233,8 +1149,9 @@
           context.globalAlpha=.79;context.drawImage(photo,sx,sy,side,side,0,0,size,size);context.globalAlpha=1;
           const tint=context.createLinearGradient(0,0,size,size);tint.addColorStop(0,'rgba(255,201,226,.26)');tint.addColorStop(.55,'rgba(158,151,255,.1)');tint.addColorStop(1,'rgba(255,211,157,.2)');context.globalCompositeOperation='screen';context.fillStyle=tint;context.fillRect(0,0,size,size);context.globalCompositeOperation='source-over';
         }else{
-          const cloud=context.createRadialGradient(32+index%3*12,29+index%2*15,1,48,48,54);cloud.addColorStop(0,'rgba(255,246,255,.52)');cloud.addColorStop(.24,'rgba(255,217,192,.28)');cloud.addColorStop(1,'rgba(255,255,255,0)');context.fillStyle=cloud;context.fillRect(0,0,size,size);
-          context.beginPath();context.arc(54-index%3*7,51+index%2*5,14+index%4*2,0,Math.PI*2);context.fillStyle='rgba(255,237,244,.22)';context.fill();context.strokeStyle='rgba(255,245,255,.34)';context.lineWidth=1.1;context.beginPath();context.ellipse(49,51,34,9,-.42,0,Math.PI*2);context.stroke();
+          const cloudX=size*(.34+(index%3)*.12),cloudY=size*(.3+(index%2)*.16);
+          const cloud=context.createRadialGradient(cloudX,cloudY,2,size*.5,size*.5,size*.56);cloud.addColorStop(0,'rgba(255,246,255,.52)');cloud.addColorStop(.24,'rgba(255,217,192,.28)');cloud.addColorStop(1,'rgba(255,255,255,0)');context.fillStyle=cloud;context.fillRect(0,0,size,size);
+          context.beginPath();context.arc(size*(.56-(index%3)*.07),size*(.53+(index%2)*.05),size*(.14+(index%4)*.018),0,Math.PI*2);context.fillStyle='rgba(255,237,244,.22)';context.fill();context.strokeStyle='rgba(255,245,255,.34)';context.lineWidth=2.8;context.beginPath();context.ellipse(size*.51,size*.53,size*.35,size*.09,-.42,0,Math.PI*2);context.stroke();
         }
         for(let star=0;star<9;star++){const x=(star*37+index*19)%size,y=(star*53+index*11)%size,r=star%4===0?1.5:.7;context.beginPath();context.arc(x,y,r,0,Math.PI*2);context.fillStyle=star%3===0?'rgba(255,249,225,.95)':'rgba(234,243,255,.78)';context.fill();}
         context.strokeStyle='rgba(255,248,255,.52)';context.lineWidth=2;context.stroke();context.restore();
@@ -1247,12 +1164,44 @@
         context.drawImage(photo,sx,sy,side,side,0,0,size,size);const sheen=context.createLinearGradient(0,0,size,size);sheen.addColorStop(0,'rgba(255,220,235,.24)');sheen.addColorStop(.48,'rgba(191,184,255,.05)');sheen.addColorStop(1,'rgba(255,200,158,.2)');context.globalCompositeOperation='screen';context.fillStyle=sheen;context.fillRect(0,0,size,size);context.globalCompositeOperation='source-over';context.strokeStyle='rgba(255,248,255,.8)';context.lineWidth=3;context.stroke();context.restore();
         const texture=new THREE.CanvasTexture(source);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;return texture;
       }
-      function createOrbitLabel(THREE,group,radius,angle,text,color){
-        const source=document.createElement('canvas');source.width=768;source.height=96;const context=source.getContext('2d');
-        context.font='600 32px "Be Vietnam Pro",Inter,"Noto Sans",sans-serif';context.textAlign='center';context.textBaseline='middle';context.shadowColor=color;context.shadowBlur=15;context.fillStyle='rgba(255,249,255,.96)';context.fillText(text,384,48,740);
-        const texture=new THREE.CanvasTexture(source);texture.colorSpace=THREE.SRGBColorSpace;
-        const material=new THREE.SpriteMaterial({map:texture,color,transparent:true,opacity:.76,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending});
-        const label=new THREE.Sprite(material);label.position.set(Math.cos(angle)*radius,Math.sin(angle)*radius,.018);label.material.rotation=angle+Math.PI/2;label.scale.set(1.8,.2,1);group.add(label);return label;
+      function createOrbitWordLabels(THREE,group,radius,phrases,color,offset=0){
+        const labels=phrases.filter(Boolean).slice(0,12);
+        labels.forEach((text,index)=>{
+          const source=document.createElement('canvas');source.width=384;source.height=88;const context=source.getContext('2d');
+          context.font='600 31px "Be Vietnam Pro",Inter,"Noto Sans",sans-serif';context.textAlign='center';context.textBaseline='middle';context.shadowColor=color;context.shadowBlur=12;context.fillStyle='rgba(255,249,255,.98)';context.fillText(text,192,44,350);
+          const texture=new THREE.CanvasTexture(source);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;
+          const material=new THREE.SpriteMaterial({map:texture,color,transparent:true,opacity:.86,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending});
+          const theta=offset+index/labels.length*Math.PI*2;
+          const label=new THREE.Sprite(material);label.position.set(Math.cos(theta)*radius,Math.sin(theta)*radius,.018);
+          label.scale.set(Math.min(1.48,Math.max(.62,context.measureText(text).width/350*1.42)),.34,1);
+          label.userData.orbitTheta=theta;group.add(label);orbitWordSprites.push({sprite:label,group,radius,theta});
+        });
+      }
+      function updateOrbitWordLabels(THREE){
+        camera.updateMatrixWorld();
+        world.updateMatrixWorld(true);
+        orbitWordSprites.forEach(({sprite,group,radius,theta})=>{
+          const local=new THREE.Vector3(Math.cos(theta)*radius,Math.sin(theta)*radius,0);
+          const anchor=local.clone().applyMatrix4(group.matrixWorld);
+          const tangent=new THREE.Vector3(-Math.sin(theta),Math.cos(theta),0).transformDirection(group.matrixWorld);
+          const projected=anchor.clone().project(camera),projectedTangent=anchor.clone().add(tangent.multiplyScalar(.08)).project(camera);
+          let angle=Math.atan2(-(projectedTangent.y-projected.y),projectedTangent.x-projected.x);
+          if(Math.sin(theta)<0)angle+=Math.PI;
+          while(angle>Math.PI/2)angle-=Math.PI;
+          while(angle< -Math.PI/2)angle+=Math.PI;
+          angle=Math.max(-.96,Math.min(.96,angle));
+          sprite.material.rotation=angle;
+          const inFront=anchor.z>=0;
+          sprite.material.opacity=inFront ? .94 : .46;
+          sprite.renderOrder=inFront?4:0;
+          const viewDepth=Math.max(.1,camera.position.z-anchor.z),pixelsPerUnit=galaxy.clientHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*viewDepth);
+          const halfTextWidth=sprite.scale.x*group.scale.x*pixelsPerUnit*.48;
+          const screenX=projected.x*galaxy.clientWidth*.5,screenY=projected.y*galaxy.clientHeight*.5;
+          const planetRadius=planetGroup.scale.x*galaxy.clientHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))*camera.position.z);
+          const outsidePlanet=Math.hypot(screenX,screenY)>planetRadius*1.08+halfTextWidth*.28;
+          const insideView=Math.abs(screenX)<galaxy.clientWidth*.5-halfTextWidth-8&&Math.abs(screenY)<galaxy.clientHeight*.5-14;
+          sprite.visible=outsidePlanet&&insideView;
+        });
       }
       function createDashedOrbit(THREE,radius,color,opacity,count=76){
         const points=[];for(let index=0;index<count;index+=2){const start=index/count*Math.PI*2,end=(index+.78)/count*Math.PI*2;points.push(new THREE.Vector3(Math.cos(start)*radius,Math.sin(start)*radius,0),new THREE.Vector3(Math.cos(end)*radius,Math.sin(end)*radius,0));}
@@ -1292,7 +1241,7 @@
           const y=8+i*15.5,phase=i*.81,cloud=cloudColors[i%cloudColors.length];
           context.beginPath(); context.moveTo(0,y+wave(0,i,phase));
           for(let x=48;x<=width;x+=48)context.lineTo(x,y+wave(x,i,phase));
-          context.strokeStyle=`rgba(${cloud[0]},${cloud[1]},${cloud[2]},${i%4===0?.11:.075})`;
+          context.strokeStyle=`rgba(${cloud[0]},${cloud[1]},${cloud[2]},${i%4===0 ? .11 : .075})`;
           context.lineWidth=i%5===0?5.5:2.6; context.stroke();
         }
         context.restore();
@@ -1343,13 +1292,15 @@
         tileBelt.add(tileMesh);
         tileMesh.instanceMatrix.needsUpdate=true;if(tileMesh.instanceColor)tileMesh.instanceColor.needsUpdate=true;
 
-        const cardCount=window.innerWidth<=720?24:42,geometry=new THREE.PlaneGeometry(1,1);
-        const wishes=[...document.querySelectorAll('.orbit-caption')].map(element=>element.textContent);
+        const compact=window.innerWidth<=720,portrait=compact&&window.innerHeight>window.innerWidth,cardCount=32,geometry=new THREE.PlaneGeometry(1,1);
+        let wishes=[];try{wishes=JSON.parse(galaxy.dataset.wishes||'[]');}catch{}
         for(let index=0;index<cardCount;index++){
           const texture=createTileArtTexture(THREE,index),material=new THREE.MeshBasicMaterial({map:texture,transparent:true,opacity:.88,alphaTest:.025,depthTest:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.NormalBlending,toneMapped:false});
-          const card=new THREE.Mesh(geometry,material);card.userData.isBeltTile=true;card.userData.message=wishes[index%Math.max(1,wishes.length)]||celestialMessages.planet;card.userData.index=index;card.userData.baseScale=.105+Math.random()*.075;card.userData.currentScale=card.userData.baseScale;
+          const card=new THREE.Mesh(geometry,material);card.userData.isBeltTile=true;card.userData.message=wishes[index%Math.max(1,wishes.length)]||celestialMessages.planet;card.userData.index=index;card.userData.sizeSeed=Math.random();card.userData.baseScale=compact ? .42+card.userData.sizeSeed*.1 : .27+card.userData.sizeSeed*.11;card.userData.currentScale=card.userData.baseScale;card.visible=!compact||index<18;
+          const hitbox=new THREE.Mesh(new THREE.PlaneGeometry(1.8,1.8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthTest:false,depthWrite:false,side:THREE.DoubleSide}));
+          hitbox.userData.isTileHitbox=true;hitbox.userData.tile=card;hitbox.position.z=.025;card.add(hitbox);tileHitBoxes.push(hitbox);
           tileBelt.add(card);tileCards.push(card);tileCardMaterials.push(material);tileCardTextures.push(texture);
-          tileCardStates.push({angle:(index/cardCount)*Math.PI*2+(Math.random()-.5)*.08,phase:Math.random()*Math.PI*2,speed:(.018+Math.random()*.024)*(Math.random()<.14?-1:1),radiusX:2.08+Math.random()*.74,radiusY:.62+Math.random()*.48,z:(Math.random()-.5)*.26,rotation:(Math.random()-.5)*.4,baseOpacity:.78+Math.random()*.17});
+          tileCardStates.push({angle:(index/cardCount)*Math.PI*2+(Math.random()-.5)*.08,phase:Math.random()*Math.PI*2,speed:(.018+Math.random()*.024)*(Math.random()<.14?-1:1),radiusX:2.08+Math.random()*.74,radiusY:.62+Math.random()*.48,portraitRadiusX:1.28+Math.random()*.42,portraitRadiusY:.72+Math.random()*.36,z:(Math.random()-.5)*.26,rotation:(Math.random()-.5)*.4,baseOpacity:.78+Math.random()*.17});
         }
         updateRibbon(tileTime);
       }
@@ -1362,11 +1313,15 @@
           tileDummy.rotation.set(0,0,tile.rotation+angle*.08);tileDummy.scale.set(tile.width*shimmer,tile.height*shimmer,1);tileDummy.updateMatrix();tileMesh.setMatrixAt(index,tileDummy.matrix);
         }
         tileMesh.instanceMatrix.needsUpdate=true;tileMesh.material.opacity=.7+.12*(.5+.5*Math.sin(time*.52));
+        const isPortrait=window.innerWidth<=720&&window.innerHeight>window.innerWidth,visibleCards=window.innerWidth<=720?18:32;
         tileCards.forEach((card,index)=>{
-          const tile=tileCardStates[index],angle=tile.angle+time*tile.speed,base=card.userData.baseScale;
-          card.position.set(Math.cos(angle)*tile.radiusX,Math.sin(angle)*tile.radiusY,tile.z+Math.sin(angle*2+tile.phase)*.08);
+          card.visible=index<visibleCards;if(tileHitBoxes[index])tileHitBoxes[index].visible=card.visible;if(!card.visible)return;
+          const tile=tileCardStates[index],angle=(index/visibleCards)*Math.PI*2+tile.angle+time*tile.speed,base=card.userData.baseScale;
+          const radiusX=isPortrait?tile.portraitRadiusX:tile.radiusX,radiusY=isPortrait?tile.portraitRadiusY:tile.radiusY;
+          card.position.set(Math.cos(angle)*radiusX,Math.sin(angle)*radiusY,tile.z+Math.sin(angle*2+tile.phase)*.08);
           card.rotation.set(0,0,tile.rotation+angle*.16);
-          const multiplier=selectedTile===card?4.8:hoveredTile===card?2.55:1,target=base*multiplier;
+          const depthBoost=1+Math.max(0,Math.sin(angle))*.2;
+          const multiplier=selectedTile===card?1.45:hoveredTile===card?1.8:depthBoost,target=base*multiplier;
           card.userData.currentScale+=(target-card.userData.currentScale)*(1-Math.exp(-12*delta));
           card.scale.set(card.userData.currentScale,card.userData.currentScale,1);
           card.material.opacity=tile.baseOpacity+((hoveredTile===card||selectedTile===card) ? 0.12 : 0);
@@ -1399,6 +1354,7 @@
         makeStarLayer(THREE,mobileCount?410:760,-31,-15,.045,.62,[0xf8f4ff,0xcbbfff,0xb9e8f3],.003,.5);
         makeStarLayer(THREE,mobileCount?310:620,-14,-4,.034,.5,[0xffffff,0xf9dfb4,0xa9fff1,0xf1bedf],.006,1.8);
         makeStarLayer(THREE,mobileCount?72:170,2.2,4.2,.021,.24,[0xffffff,0xd6c9ff,0xaffff3],.012,3.1);
+        makeStarLayer(THREE,mobileCount?34:90,4.3,6.2,.016,.18,[0xffffff,0xffe5bd,0xe7caff,0xbaf7ef],.016,4.6);
 
         const nebulaTextureA=createNebulaTexture(THREE,[
           [.3,.46,.43,'rgba(155,105,238,.3)'],[.58,.55,.39,'rgba(94,177,220,.23)'],[.72,.45,.29,'rgba(239,151,209,.2)'],[.45,.68,.28,'rgba(103,205,171,.15)'],[.84,.36,.24,'rgba(255,183,119,.13)']
@@ -1421,16 +1377,23 @@
         planetGroup.add(atmosphere);
         const glow=new THREE.Mesh(new THREE.SphereGeometry(1.23,32,24),new THREE.MeshBasicMaterial({color:0x735ce0,transparent:true,opacity:.035,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
         planetGroup.add(glow);
-        centerBloom=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,color:0xffc9e5,transparent:true,opacity:.18,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-        centerBloom.position.set(0,0,-1.32);centerBloom.scale.set(5.2,5.2,1);world.add(centerBloom);
-
+        centerBloomLayers=[
+          {color:0x9e87ee,opacity:.075,z:-1.5},
+          {color:0x7ddacb,opacity:.065,z:-1.32},
+          {color:0xf3aecf,opacity:.085,z:-1.17}
+        ].map(({color,opacity,z})=>{
+          const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTexture,color,transparent:true,opacity,depthTest:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+          sprite.position.set(0,0,z);world.add(sprite);return{sprite,opacity};
+        });
         orbitA=new THREE.Group(); orbitA.rotation.set(1.04,.2,-.24); world.add(orbitA);
         const orbitARadius=1.78,orbitAPhase=0;
         orbitRingA=new THREE.Mesh(new THREE.TorusGeometry(orbitARadius,.008,8,160),new THREE.MeshBasicMaterial({color:0xe3d8ff,transparent:true,opacity:.69,blending:THREE.AdditiveBlending,depthWrite:false}));
         orbitA.add(orbitRingA);
         orbitA.add(createDashedOrbit(THREE,orbitARadius,0xffd9ec,.56));
         const ringTitle=document.querySelector('#galaxy-title').textContent||'Dải ngân hà lời chúc';
-        createOrbitLabel(THREE,orbitA,orbitARadius,.58,`✦ ${ringTitle} ✦`,0xffd8ea);
+        const titleWords=ringTitle.trim().split(/\s+/),titleChunks=[];
+        for(let index=0;index<titleWords.length;index+=2)titleChunks.push(titleWords.slice(index,index+2).join(' '));
+        createOrbitWordLabels(THREE,orbitA,orbitARadius*1.28,titleChunks,0xffd8ea,.18);
         satelliteA=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xfff1c9,emissive:0xffd88a,emissiveIntensity:1.8,roughness:.3,metalness:.1}));
         satelliteA.position.set(Math.cos(orbitAPhase)*orbitARadius,Math.sin(orbitAPhase)*orbitARadius,0); orbitA.add(satelliteA);
         const satelliteGlowA=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshBasicMaterial({color:0xffe7b2,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -1441,7 +1404,9 @@
         orbitRingB=new THREE.Mesh(new THREE.TorusGeometry(orbitBRadius,.006,8,160),new THREE.MeshBasicMaterial({color:0x9af2e9,transparent:true,opacity:.49,blending:THREE.AdditiveBlending,depthWrite:false}));
         orbitB.add(orbitRingB);
         orbitB.add(createDashedOrbit(THREE,orbitBRadius,0xb8f9ee,.42));
-        createOrbitLabel(THREE,orbitB,orbitBRadius,-.52,'Bình an  •  Rực rỡ  •  Ước mơ thành hình',0xb9fff0);
+        let orbitWishes=[];try{orbitWishes=JSON.parse(galaxy.dataset.wishes||'[]');}catch{}
+        const orbitPhrases=orbitWishes.slice(0,6).map(phrase=>phrase.trim().split(/\s+/).slice(0,3).join(' '));
+        createOrbitWordLabels(THREE,orbitB,orbitBRadius,orbitPhrases,0xb9fff0,-.16);
         satelliteB=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),new THREE.MeshStandardMaterial({color:0xb9fff3,emissive:0x75efdb,emissiveIntensity:1.7,roughness:.28}));
         satelliteB.position.set(Math.cos(orbitBPhase)*orbitBRadius,Math.sin(orbitBPhase)*orbitBRadius,0); orbitB.add(satelliteB);
         const satelliteGlowB=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0x8affeb,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -1481,11 +1446,10 @@
           world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+(isDragging?0:-pointerY*.014),-PITCH_LIMIT,PITCH_LIMIT);
           currentZoom=targetZoom; camera.position.z=currentZoom;
           tileBelt.rotation.x=.16+dragPitch*.2;tileBelt.rotation.z=-.2+Math.sin(dragYaw)*.22+pointerX*.14;
-          updateRibbon(tileTime+.016);
-          if(centerBloom)centerBloom.material.opacity=.16;
+          updateRibbon(selectedTile?tileTime+.002:tileTime+.016);
+          updateOrbitWordLabels(THREE_MODULE);
+          centerBloomLayers.forEach(layer=>{layer.sprite.material.opacity=layer.opacity;});
           drawStardust(.016);
-          cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
-          cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
           renderer.render(scene,camera);
           return;
         }
@@ -1497,7 +1461,7 @@
         currentZoom+=(targetZoom-currentZoom)*(1-Math.exp(-8.5*dt));
         if(Math.abs(targetZoom-currentZoom)<.001)currentZoom=targetZoom;
         camera.position.z=currentZoom;
-        if(!isDragging){
+        if(!isDragging&&!selectedTile){
           dragYaw+=dragVelocityYaw*dt;
           dragPitch=THREE_MODULE.MathUtils.clamp(dragPitch+dragVelocityPitch*dt,-PITCH_LIMIT,PITCH_LIMIT);
           const damping=Math.exp(-4.4*dt);
@@ -1507,10 +1471,9 @@
         }
         const hoverYaw=!isDragging?pointerX*.018:0;
         const hoverPitch=!isDragging?-pointerY*.014:0;
-        world.rotation.y=dragYaw+Math.sin(time*.16)*.018+hoverYaw;
-        world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012+hoverPitch,-PITCH_LIMIT,PITCH_LIMIT);
-        cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
-        cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
+        const motionScale=selectedTile ? .08 : 1;
+        world.rotation.y=dragYaw+Math.sin(time*.16)*.018*motionScale+hoverYaw*motionScale;
+        world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012*motionScale+hoverPitch*motionScale,-PITCH_LIMIT,PITCH_LIMIT);
         starLayers.forEach((layer,index)=>{
           layer.points.rotation.y+=dt*layer.speed;
           layer.points.rotation.x+=dt*layer.speed*.24;
@@ -1528,17 +1491,19 @@
         const diskX=.16+Math.sin(time*.14)*.52+dragPitch*.2-pointerY*.1+fullscreenTilt;
         const diskY=.08+Math.sin(time*.11)*.18+pointerX*.12;
         const diskZ=-.2+Math.sin(time*.12)*.34+Math.sin(dragYaw)*.22+pointerX*.14;
-        const diskEase=1-Math.exp(-1.6*dt);
+        const diskEase=(1-Math.exp(-1.6*dt))*motionScale;
         tileBelt.rotation.x+=(diskX-tileBelt.rotation.x)*diskEase;
         tileBelt.rotation.y+=(diskY-tileBelt.rotation.y)*diskEase;
         tileBelt.rotation.z+=(diskZ-tileBelt.rotation.z)*diskEase;
-        updateRibbon(time);
+        updateRibbon(selectedTile?tileTime+dt*.08:time);
         // The self-lit surface turns slowly; only the satellites share their separate orbit pivots.
-        planetMesh.rotation.y+=dt*.025;
-        if(centerBloom)centerBloom.material.opacity=.12+.075*(.5+.5*Math.sin(time*.42))+Math.min(.12,(Math.abs(dragVelocityYaw)+Math.abs(dragVelocityPitch))*.016);
-        orbitA.rotation.z+=dt*.055; orbitB.rotation.z-=dt*.038;
-        orbitA.rotation.x=1.04+Math.sin(time*.19)*.035;
-        orbitB.rotation.y=-.34+Math.cos(time*.16)*.035;
+        planetMesh.rotation.y+=dt*.025*motionScale;
+        const bloomBreath=.84+.16*(.5+.5*Math.sin(time*.42));
+        centerBloomLayers.forEach(layer=>{layer.sprite.material.opacity=layer.opacity*bloomBreath;});
+        orbitA.rotation.z+=dt*.055*motionScale; orbitB.rotation.z-=dt*.038*motionScale;
+        orbitA.rotation.x=1.04+Math.sin(time*.19)*.035*motionScale;
+        orbitB.rotation.y=-.34+Math.cos(time*.16)*.035*motionScale;
+        updateOrbitWordLabels(THREE_MODULE);
         meteors.forEach(meteor=>{
           const phase=((time+meteor.delay)%meteor.duration)/meteor.duration;
           const travel=Math.min(1,Math.max(0,(phase-.07)/.77));
@@ -1566,7 +1531,7 @@
         }finally{loading=false;}
       }
 
-      const interactiveSelector='button,a,input,textarea,select,.selection-shade,.modal-backdrop';
+      const interactiveSelector='button,a,input,textarea,select,.selection-shade,.tile-focus-card,.modal-backdrop';
       function isInteractiveTarget(target){return target instanceof Element&&Boolean(target.closest(interactiveSelector));}
       function beginOrbitPointer(event){
         if(!galaxy.classList.contains('is-active')||!galaxy.classList.contains('has-3d'))return;
@@ -1706,8 +1671,8 @@
       }
       galaxy.addEventListener('pointerleave',()=>{if(!isDragging){pointerX=0;pointerY=0;hoveredTile=null;if(prefersReducedMotion&&renderer)renderFrame(performance.now());}},{passive:true});
       galaxy.addEventListener('pointerleave',hideCelestialTooltip,{passive:true});
-      document.addEventListener('click',event=>{if(event.target instanceof Element&&event.target.closest('.orbit-card,#close-card,.selection-shade'))selectedTile=null;});
-      window.addEventListener('keydown',event=>{if(event.key==='Escape'){selectedTile=null;hideCelestialTooltip();}});
+      window.addEventListener('pass-galaxy:close-tile',()=>{selectedTile=null;hoveredTile=null;hideCelestialTooltip();});
+      window.addEventListener('keydown',event=>{if(event.key==='Escape'){closeTileFocus();hideCelestialTooltip();}});
       window.addEventListener('birthday:custom-image',event=>{
         if(planetMesh&&THREE_MODULE)loadMemorySprite(THREE_MODULE,event.detail?.src||'');
       });
