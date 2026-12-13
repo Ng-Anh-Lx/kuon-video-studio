@@ -50,6 +50,10 @@
     }
     .ambient-toggle:hover, .ambient-toggle[aria-pressed="true"] { background:rgba(99,76,153,.4); border-color:rgba(226,207,255,.5); }
     .ambient-toggle .sound-icon { color:var(--mint); font-size:15px; }
+    .galaxy-actions { position:absolute; z-index:50; top:max(18px,env(safe-area-inset-top)); right:max(18px,env(safe-area-inset-right)); display:flex; align-items:center; gap:7px; }
+    .galaxy-actions .ambient-toggle { position:static; }
+    .icon-action { display:grid; place-items:center; width:38px; height:38px; padding:0; border:1px solid rgba(224,212,255,.2); border-radius:50%; color:#eee9ff; background:rgba(18,18,42,.72); backdrop-filter:blur(12px); cursor:pointer; font-size:16px; transition:background .25s,border-color .25s,transform .2s; }
+    .icon-action:hover, .icon-action[aria-pressed="true"] { transform:translateY(-1px); background:rgba(99,76,153,.4); border-color:rgba(226,207,255,.5); }
 
     /* Step 1: the invitation and number pad */
     #unlock-step {
@@ -105,6 +109,7 @@
     .unlock-panel h1 { margin:13px 0 8px; font:500 clamp(28px,4vw,40px)/1.2 var(--serif); }
     .unlock-copy { margin:0; max-width:390px; color:var(--muted); font-size:13px; line-height:1.65; }
     .pin-display { display:flex; justify-content:center; gap:13px; margin:25px 0 14px; }
+    .pin-hint { min-height:19px; margin:-5px 0 8px; color:#c6bfdc; text-align:center; font-size:11px; }
     .pin-dot { width:12px; height:12px; border:1px solid rgba(238,224,255,.45); border-radius:50%; background:transparent; transition:transform .16s,background .16s; }
     .pin-dot.is-filled { transform:scale(1.08); border-color:var(--gold); background:var(--gold); box-shadow:0 0 14px rgba(243,210,138,.62); }
     .keypad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; width:min(310px,100%); margin:0 auto; }
@@ -121,6 +126,8 @@
     .skip-unlock { display:block; margin:2px auto 0; padding:8px 12px; border:0; background:transparent; color:#aba7c4; cursor:pointer; font-size:11px; }
     .skip-unlock:hover { color:white; }
     .unlock-card.is-shaking { animation:shake .35s ease; }
+    .unlock-card.is-unlocking { animation:unlockBloom .78s cubic-bezier(.2,.72,.18,1) both; }
+    .keypad.is-shaking .key-button { animation:shake .3s ease; }
 
     /* Step 2: falling glyphs turn into a birthday message and a framed memory */
     #matrix-step { display:grid; place-items:center; background:#060914; }
@@ -133,6 +140,7 @@
     .memory-reveal { position:relative; z-index:4; display:flex; flex-direction:column; align-items:center; width:min(440px,calc(100vw - 36px)); padding:22px; text-align:center; opacity:0; transform:translateY(18px) scale(.96); transition:opacity .9s,transform .9s; }
     .memory-reveal.is-ready { opacity:1; transform:translateY(0) scale(1); }
     .memory-reveal h2 { width:100%; margin:0 0 10px; font:500 clamp(28px,7vw,42px)/1.24 var(--serif); text-shadow:0 0 30px rgba(184,160,255,.58); }
+    .memory-age { margin:0 0 5px; color:#ffeac2; font-size:12px; letter-spacing:.02em; text-shadow:0 0 18px rgba(255,218,160,.4); }
     .memory-note { position:relative; z-index:4; max-width:390px; margin:0 auto 20px; color:#fff4e9; font:500 clamp(13px,3.5vw,16px)/1.65 var(--sans); text-shadow:0 2px 12px rgba(0,0,0,.72); }
     .memory-photo {
       position:relative; display:grid; place-items:center; width:100%; aspect-ratio:1.22; overflow:hidden;
@@ -176,6 +184,14 @@
     #galaxy-step.is-loading-3d .planet-system, #galaxy-step.is-loading-3d .shooting-star,
     #galaxy-step.has-3d .nebula-ribbon, #galaxy-step.has-3d .twinkle-stars,
     #galaxy-step.has-3d .planet-system, #galaxy-step.has-3d .shooting-star { visibility:hidden; animation-play-state:paused; }
+    .galaxy-mood-glow, .pointer-stardust { position:absolute; z-index:3; inset:0; width:100%; height:100%; pointer-events:none; }
+    .galaxy-mood-glow { opacity:0; mix-blend-mode:screen; transition:opacity .6s,background .6s; }
+    #galaxy-step[data-theme="0"] .galaxy-mood-glow { opacity:.24; background:radial-gradient(ellipse at 50% 46%,rgba(245,211,151,.26),transparent 48%); }
+    #galaxy-step[data-theme="1"] .galaxy-mood-glow { opacity:.22; background:radial-gradient(ellipse at 46% 48%,rgba(188,150,255,.3),transparent 50%); }
+    #galaxy-step[data-theme="2"] .galaxy-mood-glow { opacity:.22; background:radial-gradient(ellipse at 52% 52%,rgba(132,237,220,.26),transparent 50%); }
+    #galaxy-step[data-theme="3"] .galaxy-mood-glow { opacity:.22; background:radial-gradient(ellipse at 54% 48%,rgba(255,169,207,.25),transparent 50%); }
+    #galaxy-step[data-theme="4"] .galaxy-mood-glow { opacity:.22; background:radial-gradient(ellipse at 47% 50%,rgba(130,183,255,.26),transparent 50%); }
+    #galaxy-step[data-theme="5"] .galaxy-mood-glow { opacity:.22; background:radial-gradient(ellipse at 53% 50%,rgba(255,218,150,.24),transparent 50%); }
     #galaxy-step::before, #galaxy-step::after { content:""; position:absolute; inset:-20%; pointer-events:none; }
     #galaxy-step::before { z-index:0; background-image:radial-gradient(1px 1px at 9% 22%,#fff 55%,transparent),radial-gradient(1px 1px at 72% 12%,#dfd5ff 55%,transparent),radial-gradient(1.5px 1.5px at 42% 65%,#fff0cc 55%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 55%,transparent),radial-gradient(1px 1px at 31% 89%,#c7efff 55%,transparent); background-size:280px 230px; opacity:.68; animation:starDrift 70s linear infinite,starTwinkle 5.2s ease-in-out 1s infinite alternate; }
     #galaxy-step::after { z-index:1; background:radial-gradient(ellipse at 34% 48%,rgba(155,118,239,.18),transparent 35%),radial-gradient(ellipse at 63% 56%,rgba(96,169,224,.16),transparent 39%),radial-gradient(ellipse at 52% 50%,rgba(239,151,209,.12),transparent 46%),linear-gradient(132deg,transparent 22%,rgba(145,114,222,.045) 35%,rgba(140,169,231,.14) 48%,rgba(227,150,215,.105) 56%,transparent 71%); filter:blur(19px); opacity:.74; mix-blend-mode:screen; animation:nebulaDrift 34s ease-in-out infinite alternate; }
@@ -220,11 +236,33 @@
     .orbit-card.is-selected .orbit-art { flex:1; }
     .selection-shade { position:absolute; z-index:20; inset:0; background:rgba(3,4,15,.56); backdrop-filter:blur(3px); opacity:0; transition:opacity .35s; }
     .selection-shade.is-visible { opacity:1; }
-    .close-card { position:absolute; z-index:30; top:calc(max(18px,env(safe-area-inset-top)) + 48px); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
+    .celestial-tooltip { position:absolute; z-index:12; max-width:min(250px,75vw); padding:9px 12px; border:1px solid rgba(230,220,255,.24); border-radius:13px; color:#fff7ea; background:rgba(15,16,38,.84); box-shadow:0 10px 32px rgba(0,0,0,.28),0 0 22px rgba(177,156,255,.16); font-size:11px; line-height:1.45; text-align:center; pointer-events:none; opacity:0; transform:translate(-50%,calc(-100% - 12px)) scale(.96); transition:opacity .16s,transform .16s; backdrop-filter:blur(12px); }
+    .celestial-tooltip.is-visible { opacity:1; transform:translate(-50%,calc(-100% - 16px)) scale(1); }
+    .close-card { position:absolute; z-index:30; top:calc(max(18px,env(safe-area-inset-top)) + 54px); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
     .galaxy-footer { position:absolute; z-index:8; left:50%; bottom:max(17px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; transform:translateX(-50%); width:min(92vw,540px); justify-content:center; }
     .send-wish { border:1px solid rgba(255,238,201,.45); border-radius:999px; padding:11px 19px; background:rgba(154,121,202,.24); backdrop-filter:blur(12px); cursor:pointer; font-size:12px; transition:background .2s,transform .2s; }
     .send-wish:hover { transform:translateY(-2px); background:rgba(186,144,224,.38); }
     .wish-status { position:absolute; bottom:calc(100% + 8px); left:50%; width:max-content; max-width:88vw; transform:translateX(-50%); color:#e9dbff; font-size:12px; text-align:center; text-shadow:0 2px 10px #090a1c; }
+    .wish-comet { position:absolute; z-index:14; color:#fff3c9; font-size:16px; line-height:1; text-shadow:0 0 8px #fff1bc,0 0 22px #edc4ff; pointer-events:none; animation:wishFlight 2.25s cubic-bezier(.2,.65,.3,1) both; }
+    .wish-comet::after { content:""; position:absolute; right:55%; top:50%; width:88px; height:2px; transform:translateY(-50%); transform-origin:right; background:linear-gradient(90deg,transparent,rgba(205,189,255,.25),rgba(255,241,201,.9)); filter:blur(1px); }
+    .modal-backdrop { position:absolute; z-index:80; inset:0; display:grid; place-items:center; padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom)); background:rgba(5,6,18,.76); backdrop-filter:blur(12px); }
+    .modal-backdrop[hidden] { display:none !important; }
+    .modal-card { width:min(520px,100%); max-height:min(90dvh,760px); overflow:auto; overscroll-behavior:contain; padding:clamp(18px,4vw,28px); border:1px solid rgba(231,218,255,.22); border-radius:22px; background:linear-gradient(145deg,rgba(31,29,65,.98),rgba(12,16,39,.98)); box-shadow:0 26px 90px rgba(0,0,0,.56),0 0 40px rgba(184,157,255,.15); }
+    .modal-card h2 { margin:0 0 7px; font:500 clamp(23px,6vw,30px)/1.2 var(--serif); }
+    .modal-intro { margin:0 0 18px; color:#c4bfd8; font-size:12px; line-height:1.55; }
+    .modal-field { display:grid; gap:6px; margin:12px 0; color:#e8e1f7; font-size:11px; }
+    .modal-field input, .modal-field textarea { width:100%; border:1px solid rgba(222,211,255,.17); border-radius:11px; padding:10px 12px; color:#fff9ff; background:rgba(255,255,255,.055); font:400 13px/1.45 var(--sans); outline:none; }
+    .modal-field input:focus, .modal-field textarea:focus { border-color:rgba(157,232,218,.65); box-shadow:0 0 0 3px rgba(157,232,218,.1); }
+    .modal-field textarea { min-height:68px; resize:vertical; }
+    .modal-field small { color:#aaa8c2; font-size:10px; line-height:1.45; }
+    .modal-check { display:flex; align-items:center; gap:8px; margin:10px 0; color:#c8c2d8; font-size:11px; }
+    .modal-actions { display:flex; justify-content:flex-end; gap:9px; margin-top:17px; }
+    .modal-actions button { min-height:40px; padding:9px 15px; border:1px solid rgba(231,218,255,.2); border-radius:999px; background:rgba(255,255,255,.06); cursor:pointer; font-size:12px; }
+    .modal-actions .primary-action { border-color:rgba(157,232,218,.32); background:rgba(108,180,165,.2); color:#dcfff4; }
+    .modal-feedback { min-height:18px; margin:8px 0 0; color:#ffd5df; font-size:11px; }
+    #galaxy-step.is-clean-mode .galaxy-heading, #galaxy-step.is-clean-mode .galaxy-actions,
+    #galaxy-step.is-clean-mode .galaxy-footer, #galaxy-step.is-clean-mode .close-card { opacity:0; pointer-events:none; transition:opacity .3s; }
+    #galaxy-step.is-clean-mode .orbit-card { transition-duration:.7s; }
     .shooting-star { position:absolute; z-index:3; top:calc(34vh - 24.63vw); left:calc(-35vw - 55px); width:110px; height:2px; opacity:0; transform:rotate(35deg); transform-origin:center; background:linear-gradient(90deg,transparent 0%,rgba(255,232,190,.08) 42%,rgba(255,235,191,.48) 78%,rgba(255,253,239,.98) 100%); filter:drop-shadow(0 0 4px rgba(255,244,210,.9)) drop-shadow(0 0 11px rgba(255,218,153,.56)); mix-blend-mode:screen; animation:shoot 8s linear infinite; pointer-events:none; }
     .shooting-star::after { content:""; position:absolute; top:50%; right:0; width:5px; height:5px; transform:translate(50%,-50%); border-radius:50%; background:#fffdf4; box-shadow:0 0 5px 2px rgba(255,250,222,.95),0 0 14px 5px rgba(255,220,155,.7); }
     .shooting-star.two { top:calc(40vh - 24.63vw); animation-delay:1.8s; animation-duration:8.7s; }
@@ -237,6 +275,8 @@
     .expired-card h1 { font:400 clamp(25px,6vw,40px)/1.3 var(--serif); }
     @keyframes twinkle { from { opacity:.48; transform:scale(.82); } to { opacity:1; transform:scale(1.13); } }
     @keyframes shake { 20%,60% { transform:translateX(-5px); } 40%,80% { transform:translateX(5px); } }
+    @keyframes unlockBloom { 0% { filter:brightness(1); box-shadow:0 32px 100px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.07); } 38% { filter:brightness(1.25); box-shadow:0 0 0 999px rgba(254,219,168,.035),0 0 90px rgba(255,225,176,.52),0 32px 100px rgba(0,0,0,.48); } 100% { filter:brightness(1.04); box-shadow:0 0 42px rgba(255,225,176,.2),0 32px 100px rgba(0,0,0,.48); } }
+    @keyframes wishFlight { 0% { opacity:0; transform:translate(-50%,0) scale(.65) rotate(0); } 12% { opacity:1; } 82% { opacity:1; } 100% { opacity:0; transform:translate(calc(-50% + 7vw),-72dvh) scale(.3) rotate(250deg); } }
     @keyframes starDrift { to { transform:translate3d(4%,2%,0); } }
     @keyframes starTwinkle { from { opacity:.48; } to { opacity:.86; } }
     @keyframes starLayerDrift { from { transform:translate3d(-1%,.5%,0); } to { transform:translate3d(2%,-1.5%,0); } }
@@ -267,14 +307,16 @@
       .pin-display { margin:16px 0 12px; }
       .keypad { gap:7px; width:min(290px,100%); }
       .key-button { min-height:42px; border-radius:12px; }
-      .galaxy-heading { top:max(17px,env(safe-area-inset-top)); left:16px; max-width:55vw; }
+      .galaxy-actions { top:max(13px,env(safe-area-inset-top)); right:max(13px,env(safe-area-inset-right)); gap:5px; }
+      .galaxy-actions .ambient-toggle { padding:8px 9px; font-size:10px; }
+      .icon-action { width:34px; height:34px; }
+      .galaxy-heading { top:max(17px,env(safe-area-inset-top)); left:16px; max-width:min(55vw,calc(100vw - 210px)); }
       .galaxy-heading h1 { font-size:clamp(18px,5vw,24px); }
       .planet-system { width:min(23vw,16vh,180px); min-width:0; }
       .orbit-card { width:clamp(82px,22vw,110px); height:84px; padding:5px; gap:4px; }
       .orbit-caption { font-size:9px; }
       .orbit-card.is-selected { width:min(82vw,340px); height:min(54dvh,400px); padding:11px; }
       .galaxy-footer { bottom:max(14px,env(safe-area-inset-bottom)); }
-      .ambient-toggle { top:max(13px,env(safe-area-inset-top)); right:max(13px,env(safe-area-inset-right)); padding:8px 10px; }
     }
     @media (max-width:720px) and (orientation:landscape) {
       .unlock-card { grid-template-columns:minmax(150px,.72fr) minmax(270px,1.28fr); width:min(820px,calc(100vw - 28px)); max-height:calc(100dvh - 20px); border-radius:20px; }
@@ -294,7 +336,10 @@
       .gift-button { margin-top:10px; padding:9px 17px; }
       .planet-system { width:min(18vh,130px); min-width:64px; }
       .orbit-card { width:clamp(78px,12vw,100px); height:78px; padding:5px; gap:4px; }
-      .galaxy-heading { top:14px; left:16px; max-width:40vw; }
+      .galaxy-actions { top:10px; right:12px; gap:5px; }
+      .galaxy-actions .ambient-toggle { padding:7px 9px; font-size:10px; }
+      .icon-action { width:32px; height:32px; }
+      .galaxy-heading { top:14px; left:16px; max-width:min(40vw,calc(100vw - 202px)); }
       .galaxy-footer { bottom:12px; }
     }
     @media (max-height:520px) and (orientation:landscape) {
@@ -349,6 +394,7 @@
           <h1 id="unlock-title">Một bí mật đang chờ</h1>
           <p class="unlock-copy" id="unlock-copy">Nhập mã để mở món quà sinh nhật dành riêng cho <span id="recipient-label">bạn</span>.</p>
           <div class="pin-display" id="pin-display" aria-label="Mã PIN" aria-live="polite"></div>
+          <p class="pin-hint" id="pin-hint">Gợi ý: ngày đặc biệt của bạn</p>
           <div class="keypad" id="keypad" aria-label="Bàn phím số">
             <button class="key-button" type="button" data-digit="1">1</button>
             <button class="key-button" type="button" data-digit="2">2</button>
@@ -374,6 +420,7 @@
       <div class="matrix-word" aria-hidden="true"><canvas id="word-canvas"></canvas></div>
       <div class="memory-reveal" id="memory-reveal">
         <h2 id="memory-title">Giữ lại khoảnh khắc này</h2>
+        <p class="memory-age" id="memory-age"></p>
         <p class="matrix-copy">Một lời chúc đang tìm đường đến <span id="matrix-recipient">bạn</span></p>
         <p class="memory-note" id="memory-note"></p>
         <div class="memory-photo" id="memory-photo"><img class="memory-image" id="memory-image" alt="" hidden></div>
@@ -383,6 +430,8 @@
 
     <section class="stage" id="galaxy-step" aria-label="Dải ngân hà lời chúc">
       <canvas class="galaxy-3d-canvas" id="galaxy-3d-canvas" aria-hidden="true"></canvas>
+      <div class="galaxy-mood-glow" aria-hidden="true"></div>
+      <canvas class="pointer-stardust" id="pointer-stardust" aria-hidden="true"></canvas>
       <div class="galaxy-drag-surface" id="galaxy-drag-surface" aria-hidden="true"></div>
       <div class="nebula-ribbon" aria-hidden="true"></div>
       <div class="twinkle-stars one" aria-hidden="true"></div><div class="twinkle-stars two" aria-hidden="true"></div>
@@ -391,12 +440,17 @@
         <span class="eyebrow">Galaxy pass · 03</span>
         <h1 id="galaxy-title"></h1>
       </header>
-      <button class="ambient-toggle" id="music-toggle" type="button" aria-pressed="false" aria-label="Bật nhạc nền">
-        <span class="sound-icon" aria-hidden="true">♫</span><span id="music-label">Bật nhạc</span>
-      </button>
+      <div class="galaxy-actions" aria-label="Điều khiển thiệp">
+        <button class="ambient-toggle" id="music-toggle" type="button" aria-pressed="false" aria-label="Bật nhạc nền">
+          <span class="sound-icon" aria-hidden="true">♫</span><span id="music-label">Bật nhạc</span>
+        </button>
+        <button class="icon-action" id="quick-open" type="button" aria-label="Tùy chỉnh nhanh" title="Tùy chỉnh nhanh">⚙</button>
+        <button class="icon-action" id="clean-view" type="button" aria-label="Bật chế độ quay video" aria-pressed="false" title="Chế độ quay video">⛶</button>
+      </div>
       <div class="planet-system" aria-hidden="true">
         <div class="planet-glow"></div><div class="planet-orbit back"></div><div class="planet-core"></div><div class="planet-orbit"></div>
       </div>
+      <div class="celestial-tooltip" id="celestial-tooltip" role="status" aria-live="polite" hidden></div>
       <div class="orbit-cards" id="orbit-cards" aria-label="Các thẻ lời chúc"></div>
       <div class="selection-shade" id="selection-shade" hidden></div>
       <button class="close-card" id="close-card" type="button" hidden>Đóng thẻ ×</button>
@@ -404,6 +458,52 @@
         <p class="wish-status" id="wish-status" role="status" aria-live="polite"></p>
         <button class="send-wish" id="send-wish" type="button">Gửi một điều ước +</button>
       </footer>
+      <div class="modal-backdrop" id="wish-dialog" hidden>
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="wish-dialog-title">
+          <h2 id="wish-dialog-title">Gửi một điều ước</h2>
+          <p class="modal-intro">Viết một điều bạn mong cho tuổi mới. Điều ước sẽ hóa thành sao băng bay lên ngân hà.</p>
+          <form id="wish-form">
+            <label class="modal-field" for="wish-input">Điều ước của bạn
+              <textarea id="wish-input" maxlength="180" required placeholder="Mong tuổi mới sẽ có thật nhiều niềm vui…"></textarea>
+            </label>
+            <p class="modal-feedback" id="wish-feedback" role="status" aria-live="polite"></p>
+            <div class="modal-actions"><button type="button" data-close-wish>Để sau</button><button class="primary-action" type="submit">Thả điều ước ✦</button></div>
+          </form>
+        </section>
+      </div>
+      <div class="modal-backdrop" id="quick-dialog" hidden>
+        <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="quick-dialog-title">
+          <h2 id="quick-dialog-title">Tùy chỉnh nhanh</h2>
+          <p class="modal-intro">Thay đổi nội dung cho lần xem này. Link, mã lưu ảnh và thời hạn 24 giờ vẫn được giữ nguyên.</p>
+          <form id="quick-form">
+            <label class="modal-field" for="quick-name">Tên hiển thị
+              <input id="quick-name" maxlength="48" autocomplete="off" placeholder="Tên hoặc danh xưng">
+            </label>
+            <label class="modal-field" for="quick-age">Cột mốc tuổi mới
+              <input id="quick-age" maxlength="24" inputmode="numeric" placeholder="Ví dụ: 18">
+            </label>
+            <label class="modal-field" for="quick-message">Thông điệp ngắn
+              <textarea id="quick-message" maxlength="180"></textarea>
+            </label>
+            <label class="modal-field" for="quick-hint">Gợi ý mã PIN
+              <input id="quick-hint" maxlength="80" autocomplete="off" placeholder="Gợi ý: ngày đặc biệt của bạn">
+            </label>
+            <label class="modal-field" for="quick-pin">Mã PIN (4–6 chữ số)
+              <input id="quick-pin" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="off">
+            </label>
+            <label class="modal-field" for="quick-wishes">Lời chúc cho sáu thẻ (mỗi dòng một câu)
+              <textarea id="quick-wishes" maxlength="360"></textarea>
+            </label>
+            <label class="modal-field" for="quick-image">Ảnh kỷ niệm (URL HTTP hoặc HTTPS)
+              <input id="quick-image" type="text" maxlength="2048" inputmode="url" autocomplete="off" placeholder="Để trống để giữ ảnh hiện tại">
+              <small>Ảnh đã chọn từ localStorage vẫn dùng được trên thiết bị này. Ảnh ngoài cần cho phép tải từ trang.</small>
+            </label>
+            <label class="modal-check"><input id="quick-clear-image" type="checkbox"> Dùng hình minh họa mặc định</label>
+            <p class="modal-feedback" id="quick-feedback" role="status" aria-live="polite"></p>
+            <div class="modal-actions"><button type="button" data-close-quick>Đóng</button><button class="primary-action" type="submit">Lưu thay đổi</button></div>
+          </form>
+        </section>
+      </div>
     </section>
   </main>
   <section class="expired-screen" id="expired-screen" role="status" aria-live="polite" hidden>
@@ -447,13 +547,14 @@
         'nguoi-yeu': { avatar:'Một món quà ngọt ngào dành tặng người yêu.', memory:'Chúc người yêu luôn rạng rỡ, được yêu thương và cùng nhau đi qua thật nhiều khoảnh khắc đẹp.', replies:['Mong chúng ta luôn đồng hành bên nhau.','Chúc người yêu luôn được yêu thương và rạng rỡ.','Một vì sao mới vừa sáng lên trong bầu trời của chúng ta.'] }
       };
       const roleByValue = Object.fromEntries(Object.entries(roleInfo).map(([slug, role]) => [role.value.toLocaleLowerCase('vi'), slug]));
-      const requestedTo = (params.get('to') || '').trim();
+      const configuredName = (params.get('name') || '').trim().slice(0,48);
+      const requestedTo = ((params.get('to') || '').trim() || configuredName);
       const normalizedTo = requestedTo.toLocaleLowerCase('vi');
       const explicitRole = Object.prototype.hasOwnProperty.call(roleInfo, params.get('role') || '') ? params.get('role') : '';
       const inferredRole = roleByValue[normalizedTo] || '';
       const role = explicitRole || inferredRole;
       const roleCopy = role ? roleInfo[role] : null;
-      const recipient = roleCopy && normalizedTo === roleCopy.value.toLocaleLowerCase('vi')
+      let recipient = roleCopy && (!requestedTo || normalizedTo === roleCopy.value.toLocaleLowerCase('vi'))
         ? roleCopy.address
         : requestedTo || 'bạn';
       const recipientMessages = roleMessages[role] || {
@@ -470,6 +571,11 @@
         'May mắn đồng hành','Ước mơ thành hình','Ngày an lành','Tâm hồn vui','Tự tin tỏa sáng','Hạnh phúc đủ đầy'
       ];
       const requestedPin = params.get('pin') || '';
+      const configuredAge = (params.get('age') || '').trim().slice(0,24);
+      const configuredMessage = (params.get('message') || '').trim().slice(0,180);
+      const configuredHint = (params.get('hint') || '').trim().slice(0,80);
+      let pinHint = configuredHint || 'Gợi ý: ngày đặc biệt của bạn';
+      let birthdayAge = configuredAge;
       const config = {
         pin:/^\d{4,6}$/.test(requestedPin) ? requestedPin : '2406',
         defaultTitle:`Một bí mật dành cho ${recipient}`,
@@ -482,7 +588,7 @@
         try { storedImage = localStorage.getItem(`kuon-video-studio:birthday-image:v1:${imageId}`) || ''; }
         catch { storedImage = ''; }
       }
-      const customImage = safeImageSource(storedImage || params.get('img') || params.get('image') || '');
+      let customImage = safeImageSource(storedImage || params.get('img') || params.get('image') || '');
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const app = document.querySelector('#app');
       const unlockStep = document.querySelector('#unlock-step');
@@ -492,6 +598,16 @@
       const galaxyHeading = document.querySelector('.galaxy-heading');
       const galaxyFooter = document.querySelector('.galaxy-footer');
       const musicButton = document.querySelector('#music-toggle');
+      const musicLabel = document.querySelector('#music-label');
+      const wishDialog = document.querySelector('#wish-dialog');
+      const wishForm = document.querySelector('#wish-form');
+      const wishInput = document.querySelector('#wish-input');
+      const wishFeedback = document.querySelector('#wish-feedback');
+      const quickDialog = document.querySelector('#quick-dialog');
+      const quickForm = document.querySelector('#quick-form');
+      const quickFeedback = document.querySelector('#quick-feedback');
+      const quickOpenButton = document.querySelector('#quick-open');
+      const cleanViewButton = document.querySelector('#clean-view');
       const unlockCard = document.querySelector('#unlock-card');
       const pinDisplay = document.querySelector('#pin-display');
       const pinStatus = document.querySelector('#pin-status');
@@ -507,6 +623,10 @@
       const selectedShade = document.querySelector('#selection-shade');
       const closeCardButton = document.querySelector('#close-card');
       const orbitCards = document.querySelector('#orbit-cards');
+      const keypad = document.querySelector('#keypad');
+      const pinHintElement = document.querySelector('#pin-hint');
+      const wishStatus = document.querySelector('#wish-status');
+      let birthdayMessage = configuredMessage || recipientMessages.memory;
       let pin = '';
       let step = 'unlock';
       let matrixFrame = 0;
@@ -521,6 +641,58 @@
       let audioContext = null;
       let musicNodes = [];
       let musicOn = false;
+      let musicTimer = 0;
+      let musicMaster = null;
+      let soundExplicitlyDisabled = false;
+      let ambientNoteIndex = 0;
+      let isUnlocking = false;
+
+      function ensureAudio(){
+        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+        if(!AudioContextClass)return null;
+        audioContext=audioContext||new AudioContextClass();
+        if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});
+        return audioContext;
+      }
+      function playTone(frequency,duration=.18,amplitude=.025,type='sine',destination=null){
+        const context=ensureAudio(); if(!context)return;
+        try{
+          const oscillator=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
+          oscillator.type=type; oscillator.frequency.setValueAtTime(frequency,now);
+          gain.gain.setValueAtTime(.0001,now); gain.gain.exponentialRampToValueAtTime(amplitude,now+.018);
+          gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+          oscillator.connect(gain); gain.connect(destination||(musicOn&&musicMaster?musicMaster:context.destination));
+          oscillator.start(now); oscillator.stop(now+duration+.025);
+          oscillator.addEventListener('ended',()=>{try{oscillator.disconnect();gain.disconnect();}catch{}} ,{once:true});
+        }catch{}
+      }
+      function playSfx(kind){
+        if(soundExplicitlyDisabled)return;
+        const notes={key:[587],error:[247,196],unlock:[392,494,587],reveal:[659,784],wish:[523,659,784]}[kind]||[587];
+        notes.forEach((frequency,index)=>window.setTimeout(()=>playTone(frequency,.16,kind==='error'?.018:.022,'sine'),index*72));
+      }
+      function playMusicNote(frequency){playTone(frequency,.62,.025,'triangle',musicMaster);}
+      function stopMusic(){
+        window.clearInterval(musicTimer); musicTimer=0;
+        musicNodes.forEach(node=>{try{node.stop();node.disconnect();}catch{}}); musicNodes=[];
+        if(musicMaster){try{musicMaster.disconnect();}catch{} musicMaster=null;}
+        musicOn=false;
+        musicButton.setAttribute('aria-pressed','false'); musicButton.setAttribute('aria-label','Bật nhạc nền'); musicLabel.textContent='Bật nhạc';
+      }
+      function startMusic(){
+        const context=ensureAudio(); if(!context)return false;
+        musicMaster=context.createGain(); musicMaster.gain.value=.52; musicMaster.connect(context.destination);
+        [130.81,164.81,196].forEach((frequency,index)=>{
+          const oscillator=context.createOscillator(),gain=context.createGain();
+          oscillator.type=index===1?'triangle':'sine'; oscillator.frequency.value=frequency;
+          gain.gain.value=[.025,.014,.012][index]; oscillator.connect(gain); gain.connect(musicMaster); oscillator.start(); musicNodes.push(oscillator);
+        });
+        const melody=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];
+        ambientNoteIndex=0; musicOn=true; soundExplicitlyDisabled=false;
+        musicTimer=window.setInterval(()=>playMusicNote(melody[ambientNoteIndex++%melody.length]),820);
+        musicButton.setAttribute('aria-pressed','true'); musicButton.setAttribute('aria-label','Tắt nhạc nền'); musicLabel.textContent='Tắt nhạc';
+        return true;
+      }
 
       function setStep(next) {
         step = next;
@@ -541,24 +713,30 @@
       }
       function addDigit(digit) {
         if (step !== 'unlock' || pin.length >= Math.max(4, Math.min(6, config.pin.length || 4))) return;
+        playSfx('key');
         pin += digit;
         pinStatus.textContent = '';
         pinStatus.classList.remove('is-error');
         renderPin();
       }
       function confirmPin() {
-        if (step !== 'unlock') return;
+        if (step !== 'unlock'||isUnlocking) return;
         if (!config.pin || pin === config.pin) {
+          isUnlocking=true;
           pinStatus.classList.remove('is-error');
-          pinStatus.textContent = 'Đã mở khóa. Món quà đang hiện ra…';
-          beginMatrixTransition();
+          pinStatus.textContent = 'Mở khóa rồi… ánh sáng đang dẫn lối đến món quà ✦';
+          playSfx('unlock'); unlockCard.classList.remove('is-shaking'); unlockCard.classList.add('is-unlocking');
+          window.setTimeout(()=>{unlockCard.classList.remove('is-unlocking');isUnlocking=false;beginMatrixTransition();},680);
           return;
         }
-        pinStatus.textContent = 'Mã chưa đúng. Thử lại hoặc chọn xem nhanh nhé.';
+        playSfx('error');
+        pinStatus.textContent = 'Chưa đúng mất rồi ✨ Thử lại một lần nữa nhé.';
         pinStatus.classList.add('is-error');
         unlockCard.classList.remove('is-shaking');
+        keypad.classList.remove('is-shaking');
         void unlockCard.offsetWidth;
-        unlockCard.classList.add('is-shaking');
+        unlockCard.classList.add('is-shaking'); keypad.classList.add('is-shaking');
+        window.setTimeout(()=>keypad.classList.remove('is-shaking'),380);
         pin = '';
         renderPin();
       }
@@ -566,7 +744,7 @@
         const button = event.target.closest('[data-digit]');
         if (button) addDigit(button.dataset.digit);
       });
-      document.querySelector('#erase-pin').addEventListener('click', () => { pin=pin.slice(0,-1); pinStatus.textContent=''; renderPin(); });
+      document.querySelector('#erase-pin').addEventListener('click', () => { playSfx('key'); pin=pin.slice(0,-1); pinStatus.textContent=''; renderPin(); });
       document.querySelector('#confirm-pin').addEventListener('click', confirmPin);
       document.querySelector('#skip-unlock').addEventListener('click', beginMatrixTransition);
       window.addEventListener('keydown', event => {
@@ -637,12 +815,14 @@
         if(elapsed>900) matrixStep.classList.add('is-revealed');
         if(elapsed>=(reduceMotion?900:2900) && !matrixRevealCompleted) {
           matrixRevealCompleted=true;
+          playSfx('reveal');
           matrixStep.classList.add('is-revealed'); memoryReveal.classList.add('is-ready');
         }
         matrixFrame=requestAnimationFrame(drawMatrix);
       }
       function beginMatrixTransition() {
         if(step!=='unlock') return;
+        isUnlocking=false; unlockCard.classList.remove('is-unlocking');
         matrixRevealCompleted=false;
         matrixStep.classList.remove('is-revealed'); memoryReveal.classList.remove('is-ready');
         setStep('matrix'); resizeMatrix(); matrixCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
@@ -662,7 +842,7 @@
           {position:'50% 28%',filter:'saturate(1.28) hue-rotate(292deg) contrast(.96)'}
         ];
         galleryWishes.forEach((wish,index)=>{
-          const card=document.createElement('button'); card.type='button'; card.className='orbit-card';
+          const card=document.createElement('button'); card.type='button'; card.className='orbit-card';card.dataset.theme=String(index);
           card.setAttribute('aria-expanded','false'); card.setAttribute('aria-label',`Mở thẻ: ${wish}`);
           const art=document.createElement('span'); art.className='orbit-art'; art.dataset.mark=['✦','☾','✧','∞','✺','♡'][index];
           if(customImage){const image=document.createElement('img');image.className='orbit-image';image.alt='';image.src=customImage;image.style.objectPosition=imageVariants[index].position;image.style.filter=imageVariants[index].filter;image.addEventListener('error',disableCustomImages,{once:true});art.append(image);}
@@ -677,17 +857,121 @@
             'linear-gradient(145deg,#567fa6,#25264f 55%,#e8cb90)'
           ][index%6]);
           const caption=document.createElement('span'); caption.className='orbit-caption'; caption.textContent=wish;
-          card.append(art,caption); card.addEventListener('click',()=>toggleCard(card)); orbitCards.append(card);
+          card.append(art,caption); card.addEventListener('click',()=>toggleCard(card,index)); orbitCards.append(card);
         });
         positionOrbitCards();
       }
+      function applyPersonalization(){
+        document.querySelector('#recipient-label').textContent=recipient;
+        document.querySelector('#matrix-recipient').textContent=recipient;
+        document.querySelector('#unlock-title').textContent=customTitle||`Một bí mật dành cho ${recipient}`;
+        document.querySelector('#unlock-copy').lastElementChild.textContent=recipient;
+        document.querySelector('#avatar-caption').textContent=roleCopy?roleMessages[role].avatar:`Một cánh cửa nhỏ đang chờ ${recipient}.`;
+        document.querySelector('#memory-title').textContent=`Chúc mừng sinh nhật, ${recipient}`;
+        document.querySelector('#memory-age').textContent=birthdayAge?`Chào tuổi mới ${birthdayAge} ✦`:'Bước sang một tuổi mới thật rực rỡ ✦';
+        document.querySelector('#memory-note').textContent=birthdayMessage;
+        document.querySelector('#galaxy-title').textContent=`Tặng ${recipient} cả dải ngân hà`;
+        pinHintElement.textContent=pinHint;
+        document.title=customTitle||`Một món quà dành riêng cho ${recipient}`;
+      }
+      function openQuickDialog(){
+        document.querySelector('#quick-name').value=recipient==='bạn'?'':recipient;
+        document.querySelector('#quick-age').value=birthdayAge;
+        document.querySelector('#quick-message').value=birthdayMessage;
+        document.querySelector('#quick-hint').value=pinHint;
+        document.querySelector('#quick-pin').value=config.pin;
+        document.querySelector('#quick-wishes').value=wishes.slice(0,6).join('\n');
+        document.querySelector('#quick-image').value=customImage.startsWith('data:')?'':customImage;
+        document.querySelector('#quick-clear-image').checked=false;
+        quickFeedback.textContent=''; quickDialog.hidden=false;
+        requestAnimationFrame(()=>document.querySelector('#quick-name').focus());
+      }
+      function closeQuickDialog(){quickDialog.hidden=true;quickOpenButton.focus();}
+      quickOpenButton.addEventListener('click',openQuickDialog);
+      document.querySelector('[data-close-quick]').addEventListener('click',closeQuickDialog);
+      quickDialog.addEventListener('click',event=>{if(event.target===quickDialog)closeQuickDialog();});
+      quickForm.addEventListener('submit',event=>{
+        event.preventDefault();
+        const nextPin=document.querySelector('#quick-pin').value.trim();
+        if(!/^\d{4,6}$/.test(nextPin)){quickFeedback.textContent='Mã PIN cần có từ 4 đến 6 chữ số.';return;}
+        const imageValue=document.querySelector('#quick-image').value.trim();
+        let nextImage=customImage;
+        if(document.querySelector('#quick-clear-image').checked)nextImage='';
+        else if(imageValue){nextImage=safeImageSource(imageValue);if(!nextImage){quickFeedback.textContent='Ảnh cần là URL HTTP hoặc HTTPS hợp lệ.';return;}}
+        const previousRecipient=recipient;
+        recipient=document.querySelector('#quick-name').value.trim().slice(0,48)||'bạn';
+        birthdayAge=document.querySelector('#quick-age').value.trim().slice(0,24);
+        pinHint=document.querySelector('#quick-hint').value.trim().slice(0,80)||'Gợi ý: ngày đặc biệt của bạn';
+        const messageValue=document.querySelector('#quick-message').value.trim().slice(0,180);
+        birthdayMessage=messageValue||(roleCopy?roleMessages[role].memory:`Mong tuổi mới của ${recipient} có thật nhiều khoảnh khắc đẹp.`);
+        config.pin=nextPin; pin=''; renderPin();
+        const defaultWishes=roleCopy?.wishes||['Bình an mỗi ngày','Rực rỡ theo cách riêng','Nhiều niềm vui mới','Luôn mạnh khỏe','May mắn đồng hành','Ước mơ thành hình'];
+        const editedWishes=document.querySelector('#quick-wishes').value.split(/\r?\n/).map(item=>item.trim()).filter(Boolean).slice(0,6);
+        while(editedWishes.length<6)editedWishes.push(defaultWishes[editedWishes.length%defaultWishes.length]);
+        wishes.splice(0,wishes.length,...editedWishes);
+        customImage=nextImage;
+        if(selectedCard)closeSelectedCard();
+        applyPersonalization();
+        window.dispatchEvent(new CustomEvent('birthday:copy-update',{detail:{recipient,message:birthdayMessage}}));
+        if(customImage)applyCustomImages();else disableCustomImages();
+        createOrbitCards();
+        window.dispatchEvent(new CustomEvent('birthday:custom-image',{detail:{src:customImage}}));
+        try{sessionStorage.setItem(`kuon-video-studio:pass-galaxy-preview:${imageId||'session'}`,JSON.stringify({name:recipient,age:birthdayAge,message:birthdayMessage,hint:pinHint,pin:config.pin,wishes:editedWishes}));}catch{}
+        quickDialog.hidden=true;
+        if(previousRecipient!==recipient)wishStatus.textContent=`Nội dung đã cập nhật dành cho ${recipient}.`;
+      });
+
+      function closeWishDialog(){wishDialog.hidden=true;document.querySelector('#send-wish').focus();}
+      document.querySelector('#send-wish').addEventListener('click',()=>{
+        wishFeedback.textContent=''; wishInput.value=''; wishDialog.hidden=false;
+        requestAnimationFrame(()=>wishInput.focus());
+      });
+      document.querySelector('[data-close-wish]').addEventListener('click',closeWishDialog);
+      wishDialog.addEventListener('click',event=>{if(event.target===wishDialog)closeWishDialog();});
+      wishForm.addEventListener('submit',event=>{
+        event.preventDefault();
+        const dream=wishInput.value.trim().slice(0,180);
+        if(!dream){wishFeedback.textContent='Viết một điều ước ngắn trước khi thả nhé.';return;}
+        try{sessionStorage.setItem(`kuon-video-studio:pass-galaxy-wish:${imageId||'session'}`,dream);}catch{}
+        wishStatus.textContent=`Điều ước của ${recipient} đang bay lên dải ngân hà ✦`;
+        const comet=document.createElement('span'); comet.className='wish-comet'; comet.textContent='✦'; comet.setAttribute('aria-hidden','true');
+        const bounds=document.querySelector('#send-wish').getBoundingClientRect();
+        comet.style.left=`${bounds.left+bounds.width/2}px`; comet.style.bottom=`${Math.max(24,window.innerHeight-bounds.top+bounds.height/2)}px`;
+        galaxyStep.append(comet); window.setTimeout(()=>comet.remove(),2400);
+        playSfx('wish'); wishInput.value=''; closeWishDialog();
+      });
+
+      function setCleanMode(enabled){
+        galaxyStep.classList.toggle('is-clean-mode',enabled);
+        cleanViewButton.setAttribute('aria-pressed',String(enabled));
+        cleanViewButton.setAttribute('aria-label',enabled?'Thoát chế độ quay video':'Bật chế độ quay video');
+      }
+      cleanViewButton.addEventListener('click',async()=>{
+        const enabling=!galaxyStep.classList.contains('is-clean-mode');
+        setCleanMode(enabling);
+        if(enabling&&document.fullscreenEnabled&&galaxyStep.requestFullscreen){try{await galaxyStep.requestFullscreen();}catch{}}
+        else if(!enabling&&document.fullscreenElement){try{await document.exitFullscreen();}catch{}}
+      });
+      document.addEventListener('fullscreenchange',()=>{
+        if(!document.fullscreenElement)setCleanMode(false);
+      });
+      window.addEventListener('keydown',event=>{
+        if(event.key!=='Escape')return;
+        if(!wishDialog.hidden)closeWishDialog();
+        else if(!quickDialog.hidden)closeQuickDialog();
+        else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+        else if(galaxyStep.classList.contains('is-clean-mode'))setCleanMode(false);
+        else closeSelectedCard();
+      });
       function disableCustomImages() {
+        customImage='';
         avatarImage.hidden=true; avatarImage.removeAttribute('src'); avatarPortrait.classList.remove('has-custom-image');
         memoryImage.hidden=true; memoryImage.removeAttribute('src'); memoryPhoto.classList.remove('has-custom-image');
         orbitCards.querySelectorAll('.orbit-image').forEach(image=>{image.hidden=true;image.removeAttribute('src');});
+        window.dispatchEvent(new CustomEvent('birthday:custom-image',{detail:{src:''}}));
       }
       function applyCustomImages() {
-        if(!customImage)return;
+        if(!customImage){disableCustomImages();return;}
         avatarPortrait.classList.add('has-custom-image'); avatarImage.hidden=false; avatarImage.src=customImage;
         memoryPhoto.classList.add('has-custom-image'); memoryImage.hidden=false; memoryImage.src=customImage;
         avatarImage.addEventListener('error',disableCustomImages,{once:true});
@@ -752,61 +1036,42 @@
           card.style.setProperty('--card-tilt-y',`${[-3,2,3,-2,3,-3][index]}deg`);
         });
       }
-      function toggleCard(card) {
+      function toggleCard(card,index) {
         if(selectedCard===card){closeSelectedCard();return;}
         closeSelectedCard(); selectedCard=card; card.classList.add('is-selected'); card.setAttribute('aria-expanded','true');
+        galaxyStep.dataset.theme=String(index%6);
         orbitCards.classList.add('is-focused');
         selectedShade.hidden=false; requestAnimationFrame(()=>selectedShade.classList.add('is-visible'));
         closeCardButton.hidden=false;
       }
       function closeSelectedCard() {
         if(selectedCard){selectedCard.classList.remove('is-selected');selectedCard.setAttribute('aria-expanded','false');selectedCard=null;}
+        galaxyStep.removeAttribute('data-theme');
         orbitCards.classList.remove('is-focused');
         selectedShade.classList.remove('is-visible'); closeCardButton.hidden=true;
         window.setTimeout(()=>{if(!selectedCard)selectedShade.hidden=true;},360);
       }
       selectedShade.addEventListener('click',closeSelectedCard);
       closeCardButton.addEventListener('click',closeSelectedCard);
-      window.addEventListener('keydown',event=>{if(event.key==='Escape')closeSelectedCard();});
-
-      function sendWish() {
-        const replies=recipientMessages.replies;
-        document.querySelector('#wish-status').textContent=replies[wishIndex%replies.length]; wishIndex++;
-      }
-      document.querySelector('#send-wish').addEventListener('click',sendWish);
-
       async function toggleMusic() {
         if(musicOn){
-          musicNodes.forEach(node=>{try{node.stop();}catch{}}); musicNodes=[]; musicOn=false;
-          musicButton.setAttribute('aria-pressed','false'); musicButton.setAttribute('aria-label','Bật nhạc nền'); document.querySelector('#music-label').textContent='Bật nhạc'; return;
+          soundExplicitlyDisabled=true; stopMusic(); return;
         }
-        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-        if(!AudioContextClass){musicButton.setAttribute('aria-label','Âm thanh không được hỗ trợ');return;}
-        audioContext=audioContext||new AudioContextClass(); await audioContext.resume();
-        [130.81,164.81,196].forEach((frequency,index)=>{
-          const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();
-          oscillator.type=index===1?'triangle':'sine'; oscillator.frequency.value=frequency;
-          gain.gain.value=.009/(index+1); oscillator.connect(gain); gain.connect(audioContext.destination); oscillator.start(); musicNodes.push(oscillator);
-        });
-        musicOn=true; musicButton.setAttribute('aria-pressed','true'); musicButton.setAttribute('aria-label','Tắt nhạc nền'); document.querySelector('#music-label').textContent='Tắt nhạc';
+        if(!startMusic()){musicButton.setAttribute('aria-label','Âm thanh không được hỗ trợ');return;}
       }
       musicButton.addEventListener('click',toggleMusic);
 
-      document.querySelector('#recipient-label').textContent=recipient;
-      document.querySelector('#matrix-recipient').textContent=recipient;
-      document.querySelector('#unlock-title').textContent=customTitle||config.defaultTitle;
-      document.querySelector('#unlock-copy').lastElementChild.textContent=recipient;
-      document.querySelector('#avatar-caption').textContent=recipientMessages.avatar;
-      document.querySelector('#memory-title').textContent=`Chúc mừng sinh nhật, ${recipient}`;
-      document.querySelector('#memory-note').textContent=recipientMessages.memory;
-      document.querySelector('#galaxy-title').textContent=`Tặng ${recipient} cả dải ngân hà`;
-      document.title=customTitle||`Một món quà dành riêng cho ${recipient}`;
+      applyPersonalization();
+      pinHintElement.textContent=pinHint;
       renderPin(); applyCustomImages(); createOrbitCards();
       if(expired){app.hidden=true;document.querySelector('#expired-screen').hidden=false;document.body.classList.add('is-expired');}
       else if(params.get('skip')==='1'||!config.pin) beginMatrixTransition();
       window.addEventListener('resize',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
       window.addEventListener('orientationchange',()=>{positionOrbitCards();if(step==='matrix')resizeMatrix();});
-      document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(matrixFrame);if(musicOn)audioContext?.suspend();}else if(step==='matrix'){audioContext?.resume();matrixStart=performance.now();matrixFrame=requestAnimationFrame(drawMatrix);}});
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden){cancelAnimationFrame(matrixFrame);if(musicOn)audioContext?.suspend();}
+        else{if(musicOn)audioContext?.resume();if(step==='matrix'){matrixStart=performance.now();matrixFrame=requestAnimationFrame(drawMatrix);}}
+      });
     })();
   </script>
   <script type="module">
@@ -825,18 +1090,30 @@
       const dragSurface=document.querySelector('#galaxy-drag-surface');
       const cardPlane=document.querySelector('#orbit-cards');
       const planetSystem=document.querySelector('.planet-system');
+      const tooltip=document.querySelector('#celestial-tooltip');
+      const stardustCanvas=document.querySelector('#pointer-stardust');
       if(!galaxy||!matrixStep||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
 
       let initialized=false,loading=false,failed=false,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
       let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,planetMesh=null,meteors=[];
+      let satelliteA=null,satelliteB=null,orbitRingA=null,orbitRingB=null,raycaster=null,memoryPhotoSprite=null;
+      let stardustContext=null,stardustParticles=[],lastStardustTime=0,lastStardustX=0,lastStardustY=0;
       let tileBelt=null,tileMesh=null,tileDummy=null,tileStates=[],tileTime=0;
       let glowTexture=null;
       let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
       let isDragging=false,activePointerId=null,lastPointerX=0,lastPointerY=0,lastPointerTime=0;
+      let pointerStartX=0,pointerStartY=0,pointerMoved=false;
       let gestureMode='',pinchStartDistance=0,pinchStartZoom=9.8,currentZoom=9.8,targetZoom=9.8;
       const activePointers=new Map();
       const INITIAL_CAMERA_Z=9.8,PITCH_LIMIT=65*Math.PI/180;
       const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const celestialMessages={
+        planet:document.querySelector('#memory-note').textContent||'Một hành trình mới thật rực rỡ đang chờ phía trước.',
+        satelliteA:`Một vì sao nhỏ luôn đồng hành cùng ${document.querySelector('#matrix-recipient').textContent}.`,
+        satelliteB:`Mong điều đẹp đẽ sẽ tìm đến thật dịu dàng.`,
+        orbitA:'Vòng quỹ đạo này giữ lại những lời chúc thân thương.',
+        orbitB:'Mỗi vòng quay mang theo một điều ước mới.'
+      };
 
       function getZoomLimits(){
         return window.innerWidth<=720?{min:8.8,max:10.9}:{min:8.25,max:11.55};
@@ -855,6 +1132,81 @@
       function distanceBetween(first,second){
         return Math.hypot(first.x-second.x,first.y-second.y);
       }
+      function setCelestialTooltip(message,clientX,clientY){
+        const bounds=galaxy.getBoundingClientRect(),width=galaxy.clientWidth,height=galaxy.clientHeight;
+        const halfWidth=Math.min(128,width*.34);
+        tooltip.textContent=message.slice(0,130);
+        tooltip.style.left=`${Math.max(halfWidth,Math.min(width-halfWidth,clientX-bounds.left))}px`;
+        tooltip.style.top=`${Math.max(58,Math.min(height-18,clientY-bounds.top))}px`;
+        tooltip.hidden=false;
+        requestAnimationFrame(()=>tooltip.classList.add('is-visible'));
+      }
+      function hideCelestialTooltip(){tooltip.classList.remove('is-visible');window.setTimeout(()=>{if(!tooltip.classList.contains('is-visible'))tooltip.hidden=true;},180);}
+      function pickCelestial(clientX,clientY){
+        if(!raycaster||!camera||!planetMesh)return null;
+        const bounds=galaxy.getBoundingClientRect(),coords=new THREE_MODULE.Vector2(
+          ((clientX-bounds.left)/Math.max(1,bounds.width))*2-1,
+          -((clientY-bounds.top)/Math.max(1,bounds.height))*2+1
+        );
+        raycaster.setFromCamera(coords,camera);
+        const targets=[planetMesh,satelliteA,satelliteB,orbitRingA,orbitRingB,memoryPhotoSprite].filter(Boolean);
+        const hit=raycaster.intersectObjects(targets,false)[0]?.object;
+        if(!hit)return null;
+        if(hit===satelliteA)return celestialMessages.satelliteA;
+        if(hit===satelliteB)return celestialMessages.satelliteB;
+        if(hit===orbitRingA)return celestialMessages.orbitA;
+        if(hit===orbitRingB)return celestialMessages.orbitB;
+        return celestialMessages.planet;
+      }
+      function showCelestialAt(clientX,clientY,keepIfMiss=false){
+        const message=pickCelestial(clientX,clientY);
+        if(message)setCelestialTooltip(message,clientX,clientY);
+        else if(!keepIfMiss)hideCelestialTooltip();
+        return Boolean(message);
+      }
+      function resizeStardust(){
+        if(!stardustCanvas)return;
+        const ratio=Math.min(window.devicePixelRatio||1,2),width=Math.max(1,galaxy.clientWidth),height=Math.max(1,galaxy.clientHeight);
+        stardustCanvas.width=Math.round(width*ratio); stardustCanvas.height=Math.round(height*ratio);
+        stardustCanvas.style.width=`${width}px`;stardustCanvas.style.height=`${height}px`;
+        stardustContext=stardustCanvas.getContext('2d');stardustContext?.setTransform(ratio,0,0,ratio,0,0);
+      }
+      function addStardust(clientX,clientY){
+        const now=performance.now();
+        if(now-lastStardustTime<28||Math.hypot(clientX-lastStardustX,clientY-lastStardustY)<4)return;
+        lastStardustTime=now;lastStardustX=clientX;lastStardustY=clientY;
+        const bounds=galaxy.getBoundingClientRect(),palette=['255,255,255','224,211,255','164,246,232','255,196,224'];
+        for(let index=0;index<1;index++)stardustParticles.push({
+          x:clientX-bounds.left+(Math.random()-.5)*8,y:clientY-bounds.top+(Math.random()-.5)*8,
+          radius:.8+Math.random()*1.9,life:520+Math.random()*420,age:0,
+          vx:(Math.random()-.5)*16,vy:-5-Math.random()*18,color:palette[Math.floor(Math.random()*palette.length)]
+        });
+        if(stardustParticles.length>40)stardustParticles.splice(0,stardustParticles.length-40);
+      }
+      function drawStardust(deltaSeconds){
+        if(!stardustContext)return;
+        const width=galaxy.clientWidth,height=galaxy.clientHeight,ctx=stardustContext;
+        ctx.clearRect(0,0,width,height);ctx.globalCompositeOperation='screen';
+        stardustParticles=stardustParticles.filter(particle=>particle.age<particle.life);
+        stardustParticles.forEach(particle=>{
+          particle.age+=deltaSeconds*1000;particle.x+=particle.vx*deltaSeconds;particle.y+=particle.vy*deltaSeconds;
+          const alpha=Math.max(0,1-particle.age/particle.life);
+          const glow=ctx.createRadialGradient(particle.x,particle.y,0,particle.x,particle.y,particle.radius*4);
+          glow.addColorStop(0,`rgba(${particle.color},${alpha*.88})`);glow.addColorStop(.28,`rgba(${particle.color},${alpha*.38})`);glow.addColorStop(1,`rgba(${particle.color},0)`);
+          ctx.fillStyle=glow;ctx.beginPath();ctx.arc(particle.x,particle.y,particle.radius*4,0,Math.PI*2);ctx.fill();
+        });
+        ctx.globalCompositeOperation='source-over';
+      }
+      function loadMemorySprite(THREE,source){
+        if(memoryPhotoSprite){planetMesh?.remove(memoryPhotoSprite);memoryPhotoSprite.material.map?.dispose();memoryPhotoSprite.material.dispose();memoryPhotoSprite=null;}
+        if(!source||!planetMesh)return;
+        const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
+        loader.load(source,texture=>{
+          texture.colorSpace=THREE.SRGBColorSpace;
+          const material=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:.88,depthTest:true,depthWrite:false});
+          memoryPhotoSprite=new THREE.Sprite(material);memoryPhotoSprite.position.set(.38,.1,.91);memoryPhotoSprite.scale.set(.36,.36,1);planetMesh.add(memoryPhotoSprite);
+        },undefined,()=>{});
+      }
 
       function startFrame(){
         if(!renderer||document.hidden||!galaxy.classList.contains('is-active'))return;
@@ -870,6 +1222,7 @@
         camera.aspect=aspect;
         targetZoom=clampZoom(targetZoom); currentZoom=clampZoom(currentZoom); camera.position.z=currentZoom;
         camera.updateProjectionMatrix();
+        resizeStardust();
         let planetPixels=planetSystem.getBoundingClientRect().width;
         if(!Number.isFinite(planetPixels)||planetPixels<=0){
           if(width<=720&&height>width)planetPixels=Math.min(width*.23,height*.16,180);
@@ -1066,7 +1419,7 @@
         renderer.toneMappingExposure=1.12;
         renderer.setClearColor(0x000000,0);
 
-        scene=new THREE.Scene();
+        scene=new THREE.Scene(); raycaster=new THREE.Raycaster();
         camera=new THREE.PerspectiveCamera(43,galaxy.clientWidth/Math.max(1,galaxy.clientHeight),.1,100);
         camera.position.set(0,0,currentZoom); camera.lookAt(0,0,0);
         world=new THREE.Group(); scene.add(world);
@@ -1107,21 +1460,24 @@
 
         orbitA=new THREE.Group(); orbitA.rotation.set(1.04,.2,-.24); world.add(orbitA);
         const orbitARadius=1.78,orbitAPhase=0;
-        const ringA=new THREE.Mesh(new THREE.TorusGeometry(orbitARadius,.008,8,160),new THREE.MeshBasicMaterial({color:0xe3d8ff,transparent:true,opacity:.69,blending:THREE.AdditiveBlending,depthWrite:false}));
-        orbitA.add(ringA);
-        const satelliteA=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xfff1c9,emissive:0xffd88a,emissiveIntensity:1.8,roughness:.3,metalness:.1}));
+        orbitRingA=new THREE.Mesh(new THREE.TorusGeometry(orbitARadius,.008,8,160),new THREE.MeshBasicMaterial({color:0xe3d8ff,transparent:true,opacity:.69,blending:THREE.AdditiveBlending,depthWrite:false}));
+        orbitA.add(orbitRingA);
+        satelliteA=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),new THREE.MeshStandardMaterial({color:0xfff1c9,emissive:0xffd88a,emissiveIntensity:1.8,roughness:.3,metalness:.1}));
         satelliteA.position.set(Math.cos(orbitAPhase)*orbitARadius,Math.sin(orbitAPhase)*orbitARadius,0); orbitA.add(satelliteA);
         const satelliteGlowA=new THREE.Mesh(new THREE.SphereGeometry(.105,10,8),new THREE.MeshBasicMaterial({color:0xffe7b2,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false}));
         satelliteGlowA.position.copy(satelliteA.position); orbitA.add(satelliteGlowA);
 
         orbitB=new THREE.Group(); orbitB.rotation.set(.68,-.34,.38); world.add(orbitB);
         const orbitBRadius=2.06,orbitBPhase=2.3;
-        const ringB=new THREE.Mesh(new THREE.TorusGeometry(orbitBRadius,.006,8,160),new THREE.MeshBasicMaterial({color:0x9af2e9,transparent:true,opacity:.49,blending:THREE.AdditiveBlending,depthWrite:false}));
-        orbitB.add(ringB);
-        const satelliteB=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),new THREE.MeshStandardMaterial({color:0xb9fff3,emissive:0x75efdb,emissiveIntensity:1.7,roughness:.28}));
+        orbitRingB=new THREE.Mesh(new THREE.TorusGeometry(orbitBRadius,.006,8,160),new THREE.MeshBasicMaterial({color:0x9af2e9,transparent:true,opacity:.49,blending:THREE.AdditiveBlending,depthWrite:false}));
+        orbitB.add(orbitRingB);
+        satelliteB=new THREE.Mesh(new THREE.SphereGeometry(.043,10,8),new THREE.MeshStandardMaterial({color:0xb9fff3,emissive:0x75efdb,emissiveIntensity:1.7,roughness:.28}));
         satelliteB.position.set(Math.cos(orbitBPhase)*orbitBRadius,Math.sin(orbitBPhase)*orbitBRadius,0); orbitB.add(satelliteB);
         const satelliteGlowB=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0x8affeb,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));
         satelliteGlowB.position.copy(satelliteB.position); orbitB.add(satelliteGlowB);
+
+        const initialPhoto=document.querySelector('#memory-image');
+        loadMemorySprite(THREE,initialPhoto&&!initialPhoto.hidden?initialPhoto.src:'');
 
         buildTileBelt(THREE);
 
@@ -1152,6 +1508,7 @@
           world.rotation.y=dragYaw+(isDragging?0:pointerX*.018);
           world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+(isDragging?0:-pointerY*.014),-PITCH_LIMIT,PITCH_LIMIT);
           currentZoom=targetZoom; camera.position.z=currentZoom;
+          drawStardust(.016);
           cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
           cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
           renderer.render(scene,camera);
@@ -1161,6 +1518,7 @@
         const rawDelta=lastFrame?Math.min((now-lastFrame)/1000,.05):0;
         lastFrame=now;
         const dt=rawDelta,time=now*.001;
+        drawStardust(dt);
         currentZoom+=(targetZoom-currentZoom)*(1-Math.exp(-8.5*dt));
         if(Math.abs(targetZoom-currentZoom)<.001)currentZoom=targetZoom;
         camera.position.z=currentZoom;
@@ -1178,9 +1536,12 @@
         world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012+hoverPitch,-PITCH_LIMIT,PITCH_LIMIT);
         cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
         cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
-        starLayers.forEach(layer=>{
+        starLayers.forEach((layer,index)=>{
           layer.points.rotation.y+=dt*layer.speed;
           layer.points.rotation.x+=dt*layer.speed*.24;
+          const depth=(index+1)*.07;
+          layer.points.position.x+=(pointerX*depth-layer.points.position.x)*(1-Math.exp(-2.7*dt));
+          layer.points.position.y+=(-pointerY*depth-layer.points.position.y)*(1-Math.exp(-2.7*dt));
           layer.material.opacity=layer.opacity*(.78+.22*Math.sin(time*(.7+layer.speed*20)+layer.phase));
         });
         nebulaPlanes.forEach((plane,index)=>{
@@ -1223,7 +1584,7 @@
         }finally{loading=false;}
       }
 
-      const interactiveSelector='button,a,input,textarea,select,.selection-shade';
+      const interactiveSelector='button,a,input,textarea,select,.selection-shade,.modal-backdrop';
       function isInteractiveTarget(target){return target instanceof Element&&Boolean(target.closest(interactiveSelector));}
       function beginOrbitPointer(event){
         if(!galaxy.classList.contains('is-active')||!galaxy.classList.contains('has-3d'))return;
@@ -1241,6 +1602,7 @@
         if(activePointers.size===1){
           gestureMode='rotate'; isDragging=true; activePointerId=event.pointerId;
           lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
+          pointerStartX=event.clientX;pointerStartY=event.clientY;pointerMoved=false;
           dragVelocityYaw=0; dragVelocityPitch=0; galaxy.classList.add('is-dragging');
         }
       }
@@ -1255,6 +1617,7 @@
           return;
         }
         if(isDragging&&event.pointerId===activePointerId){
+          if(Math.hypot(event.clientX-pointerStartX,event.clientY-pointerStartY)>7)pointerMoved=true;
           const elapsed=Math.max(1/120,(event.timeStamp-lastPointerTime)/1000);
           const deltaYaw=-(event.clientX-lastPointerX)*.0065;
           const previousPitch=dragPitch;
@@ -1267,16 +1630,19 @@
           return;
         }
         if(event.pointerType!=='mouse')return;
+        if(isInteractiveTarget(event.target)){hideCelestialTooltip();return;}
         const bounds=galaxy.getBoundingClientRect();
-        if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom){pointerX=0;pointerY=0;return;}
+        if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom){pointerX=0;pointerY=0;hideCelestialTooltip();return;}
         pointerX=Math.max(-1,Math.min(1,((event.clientX-bounds.left)/bounds.width-.5)*2));
         pointerY=Math.max(-1,Math.min(1,((event.clientY-bounds.top)/bounds.height-.5)*2));
+        addStardust(event.clientX,event.clientY);showCelestialAt(event.clientX,event.clientY);
         if(prefersReducedMotion&&renderer)renderFrame(performance.now());
       }
       window.addEventListener('pointermove',handlePointerMove,{passive:true});
       function finishOrbitPointer(event){
         const wasTracked=activePointers.has(event.pointerId);
         if(!wasTracked&&event.pointerId!==activePointerId)return;
+        const wasTap=isDragging&&event.pointerId===activePointerId&&!pointerMoved;
         activePointers.delete(event.pointerId);
         try{if(galaxy.hasPointerCapture(event.pointerId))galaxy.releasePointerCapture(event.pointerId);}catch{}
         if(gestureMode==='pinch'){
@@ -1294,6 +1660,7 @@
         }
         if(!isDragging||event.pointerId!==activePointerId)return;
         isDragging=false; activePointerId=null; gestureMode=''; galaxy.classList.remove('is-dragging');
+        if(wasTap)showCelestialAt(event.clientX,event.clientY,true);
         if(event.pointerType==='touch'){pointerX=0;pointerY=0;}
         else{
           const bounds=galaxy.getBoundingClientRect();
@@ -1356,6 +1723,14 @@
         },true);
       }
       galaxy.addEventListener('pointerleave',()=>{if(!isDragging){pointerX=0;pointerY=0;if(prefersReducedMotion&&renderer)renderFrame(performance.now());}},{passive:true});
+      galaxy.addEventListener('pointerleave',hideCelestialTooltip,{passive:true});
+      window.addEventListener('birthday:custom-image',event=>{
+        if(planetMesh&&THREE_MODULE)loadMemorySprite(THREE_MODULE,event.detail?.src||'');
+      });
+      window.addEventListener('birthday:copy-update',event=>{
+        if(event.detail?.recipient)celestialMessages.satelliteA=`Một vì sao nhỏ luôn đồng hành cùng ${event.detail.recipient}.`;
+        if(event.detail?.message)celestialMessages.planet=event.detail.message;
+      });
       const matrixObserver=new MutationObserver(()=>{
         if(matrixStep.classList.contains('is-active'))activate();
       });
