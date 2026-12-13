@@ -193,8 +193,8 @@
     .planet-orbit.back { width:138%; height:40%; transform:translate(-50%,-50%) rotate(28deg); border-color:rgba(171,250,241,.62); box-shadow:0 0 20px rgba(145,231,228,.28),inset 0 0 8px rgba(155,245,235,.1); animation:orbitRevolveBack 51s linear infinite; }
     .planet-orbit.back::after { top:74%; left:78%; width:5px; height:5px; background:#c8fff4; box-shadow:0 0 12px 4px rgba(136,255,235,.86),0 0 22px 7px rgba(136,255,235,.23); }
     .planet-core { position:absolute; left:50%; top:50%; width:59%; aspect-ratio:1; transform:translate(-50%,-50%); border-radius:50%; overflow:hidden;
-      background:radial-gradient(ellipse at 34% 27%,rgba(255,240,250,.8) 0 4%,rgba(206,188,232,.56) 19%,transparent 48%),radial-gradient(ellipse at 66% 62%,rgba(115,205,197,.38),transparent 43%),radial-gradient(circle at 50% 47%,#b8aad9 0%,#9ca7cd 42%,#899bbb 71%,#7888aa 91%,#687797 100%);
-      box-shadow:inset -15px -16px 30px rgba(13,20,47,.3),inset 9px 8px 21px rgba(255,238,255,.3),0 0 35px rgba(167,153,255,.52),0 0 90px rgba(124,113,247,.25);
+      background:radial-gradient(ellipse at 34% 27%,rgba(255,240,250,.62) 0 4%,rgba(206,188,232,.46) 19%,transparent 48%),radial-gradient(ellipse at 66% 62%,rgba(115,205,197,.38),transparent 43%),radial-gradient(circle at 50% 47%,#b8aad9 0%,#9ca7cd 42%,#899bbb 71%,#7888aa 91%,#687797 100%);
+      box-shadow:inset -15px -16px 30px rgba(13,20,47,.3),inset 9px 8px 21px rgba(255,238,255,.24),0 0 35px rgba(167,153,255,.4),0 0 90px rgba(124,113,247,.19);
     }
     .planet-core::before { content:""; position:absolute; left:-10%; top:23%; width:120%; height:55%; transform:rotate(-22deg); border-radius:50%; background:radial-gradient(ellipse at 48% 50%,rgba(178,237,226,.2),rgba(208,181,232,.12) 43%,rgba(240,196,224,.07) 62%,transparent 76%); filter:blur(11px); animation:planetSurface 16s ease-in-out infinite alternate; }
     .planet-core::after { content:""; position:absolute; left:14%; top:17%; width:19%; height:12%; border-radius:50%; background:rgba(255,242,255,.24); filter:blur(12px); animation:planetHighlight 6.5s ease-in-out infinite alternate; }
@@ -220,7 +220,7 @@
     .orbit-card.is-selected .orbit-art { flex:1; }
     .selection-shade { position:absolute; z-index:20; inset:0; background:rgba(3,4,15,.56); backdrop-filter:blur(3px); opacity:0; transition:opacity .35s; }
     .selection-shade.is-visible { opacity:1; }
-    .close-card { position:absolute; z-index:30; top:max(18px,env(safe-area-inset-top)); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
+    .close-card { position:absolute; z-index:30; top:calc(max(18px,env(safe-area-inset-top)) + 48px); right:max(20px,env(safe-area-inset-right)); border:1px solid rgba(255,255,255,.28); border-radius:999px; padding:9px 14px; background:rgba(14,15,34,.86); cursor:pointer; font-size:12px; }
     .galaxy-footer { position:absolute; z-index:8; left:50%; bottom:max(17px,env(safe-area-inset-bottom)); display:flex; align-items:center; gap:12px; transform:translateX(-50%); width:min(92vw,540px); justify-content:center; }
     .send-wish { border:1px solid rgba(255,238,201,.45); border-radius:999px; padding:11px 19px; background:rgba(154,121,202,.24); backdrop-filter:blur(12px); cursor:pointer; font-size:12px; transition:background .2s,transform .2s; }
     .send-wish:hover { transform:translateY(-2px); background:rgba(186,144,224,.38); }
@@ -828,12 +828,33 @@
       if(!galaxy||!matrixStep||!canvas||!dragSurface||!cardPlane||!planetSystem)return;
 
       let initialized=false,loading=false,failed=false,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
-      let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,meteors=[];
+      let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,planetMesh=null,meteors=[];
       let tileBelt=null,tileMesh=null,tileDummy=null,tileStates=[],tileTime=0;
       let glowTexture=null;
       let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
       let isDragging=false,activePointerId=null,lastPointerX=0,lastPointerY=0,lastPointerTime=0;
+      let gestureMode='',pinchStartDistance=0,pinchStartZoom=9.8,currentZoom=9.8,targetZoom=9.8;
+      const activePointers=new Map();
+      const INITIAL_CAMERA_Z=9.8,PITCH_LIMIT=65*Math.PI/180;
       const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function getZoomLimits(){
+        return window.innerWidth<=720?{min:8.8,max:10.9}:{min:8.25,max:11.55};
+      }
+      function clampZoom(value){
+        const limits=getZoomLimits();
+        return Math.max(limits.min,Math.min(limits.max,value));
+      }
+      function setTargetZoom(value){
+        targetZoom=clampZoom(value);
+        if(prefersReducedMotion){
+          currentZoom=targetZoom;
+          if(camera){camera.position.z=currentZoom;if(renderer&&galaxy.classList.contains('is-active'))renderer.render(scene,camera);}
+        }
+      }
+      function distanceBetween(first,second){
+        return Math.hypot(first.x-second.x,first.y-second.y);
+      }
 
       function startFrame(){
         if(!renderer||document.hidden||!galaxy.classList.contains('is-active'))return;
@@ -846,7 +867,9 @@
         const width=Math.max(1,galaxy.clientWidth),height=Math.max(1,galaxy.clientHeight),aspect=width/height;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
         renderer.setSize(width,height,false);
-        camera.aspect=aspect; camera.updateProjectionMatrix();
+        camera.aspect=aspect;
+        targetZoom=clampZoom(targetZoom); currentZoom=clampZoom(currentZoom); camera.position.z=currentZoom;
+        camera.updateProjectionMatrix();
         let planetPixels=planetSystem.getBoundingClientRect().width;
         if(!Number.isFinite(planetPixels)||planetPixels<=0){
           if(width<=720&&height>width)planetPixels=Math.min(width*.23,height*.16,180);
@@ -854,7 +877,7 @@
           else if(height<=520&&width>height)planetPixels=Math.max(54,Math.min(height*.18,120));
           else planetPixels=Math.max(150,Math.min(width*.3,height*.34,340));
         }
-        const viewHeight=2*camera.position.z*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+        const viewHeight=2*INITIAL_CAMERA_Z*Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
         const planetRadius=planetPixels*viewHeight/height/2;
         planetGroup.scale.setScalar(planetRadius);
         orbitA.scale.setScalar(planetRadius);
@@ -961,7 +984,7 @@
 
         context.save(); context.globalCompositeOperation='screen';
         const surfaceLift=context.createRadialGradient(width*.5,height*.48,12,width*.5,height*.48,width*.62);
-        surfaceLift.addColorStop(0,'rgba(255,242,255,.2)'); surfaceLift.addColorStop(.38,'rgba(194,235,238,.1)'); surfaceLift.addColorStop(1,'rgba(255,255,255,0)');
+        surfaceLift.addColorStop(0,'rgba(255,242,255,.13)'); surfaceLift.addColorStop(.38,'rgba(194,235,238,.075)'); surfaceLift.addColorStop(1,'rgba(255,255,255,0)');
         context.fillStyle=surfaceLift; context.fillRect(0,0,width,height); context.restore();
         context.save(); context.globalCompositeOperation='multiply';
         const poleShade=context.createLinearGradient(0,0,0,height);
@@ -1045,7 +1068,7 @@
 
         scene=new THREE.Scene();
         camera=new THREE.PerspectiveCamera(43,galaxy.clientWidth/Math.max(1,galaxy.clientHeight),.1,100);
-        camera.position.set(0,0,9.8); camera.lookAt(0,0,0);
+        camera.position.set(0,0,currentZoom); camera.lookAt(0,0,0);
         world=new THREE.Group(); scene.add(world);
 
         const lightRig=new THREE.Group(); world.add(lightRig);
@@ -1075,11 +1098,11 @@
         const surfaceTexture=createPlanetTexture(THREE);
         planetGroup=new THREE.Group(); world.add(planetGroup);
         const planetMaterial=new THREE.MeshBasicMaterial({map:surfaceTexture,color:0xffffff});
-        const planet=new THREE.Mesh(new THREE.SphereGeometry(1,64,48),planetMaterial);
-        planet.rotation.y=-.36; planet.rotation.z=.08; planetGroup.add(planet);
-        const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,40,32),new THREE.MeshBasicMaterial({color:0x9a84ff,transparent:true,opacity:.12,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+        planetMesh=new THREE.Mesh(new THREE.SphereGeometry(1,64,48),planetMaterial);
+        planetMesh.rotation.y=-.36; planetMesh.rotation.z=.08; planetGroup.add(planetMesh);
+        const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,40,32),new THREE.MeshBasicMaterial({color:0x9a84ff,transparent:true,opacity:.095,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
         planetGroup.add(atmosphere);
-        const glow=new THREE.Mesh(new THREE.SphereGeometry(1.23,32,24),new THREE.MeshBasicMaterial({color:0x735ce0,transparent:true,opacity:.045,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+        const glow=new THREE.Mesh(new THREE.SphereGeometry(1.23,32,24),new THREE.MeshBasicMaterial({color:0x735ce0,transparent:true,opacity:.035,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
         planetGroup.add(glow);
 
         orbitA=new THREE.Group(); orbitA.rotation.set(1.04,.2,-.24); world.add(orbitA);
@@ -1127,7 +1150,8 @@
         if(!renderer||document.hidden||!galaxy.classList.contains('is-active'))return;
         if(prefersReducedMotion){
           world.rotation.y=dragYaw+(isDragging?0:pointerX*.018);
-          world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+(isDragging?0:-pointerY*.014),-.35,.35);
+          world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+(isDragging?0:-pointerY*.014),-PITCH_LIMIT,PITCH_LIMIT);
+          currentZoom=targetZoom; camera.position.z=currentZoom;
           cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
           cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
           renderer.render(scene,camera);
@@ -1137,9 +1161,12 @@
         const rawDelta=lastFrame?Math.min((now-lastFrame)/1000,.05):0;
         lastFrame=now;
         const dt=rawDelta,time=now*.001;
+        currentZoom+=(targetZoom-currentZoom)*(1-Math.exp(-8.5*dt));
+        if(Math.abs(targetZoom-currentZoom)<.001)currentZoom=targetZoom;
+        camera.position.z=currentZoom;
         if(!isDragging){
           dragYaw+=dragVelocityYaw*dt;
-          dragPitch=THREE_MODULE.MathUtils.clamp(dragPitch+dragVelocityPitch*dt,-.35,.35);
+          dragPitch=THREE_MODULE.MathUtils.clamp(dragPitch+dragVelocityPitch*dt,-PITCH_LIMIT,PITCH_LIMIT);
           const damping=Math.exp(-4.4*dt);
           dragVelocityYaw*=damping; dragVelocityPitch*=damping;
           if(Math.abs(dragVelocityYaw)<.002)dragVelocityYaw=0;
@@ -1148,7 +1175,7 @@
         const hoverYaw=!isDragging?pointerX*.018:0;
         const hoverPitch=!isDragging?-pointerY*.014:0;
         world.rotation.y=dragYaw+Math.sin(time*.16)*.018+hoverYaw;
-        world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012+hoverPitch,-.35,.35);
+        world.rotation.x=THREE_MODULE.MathUtils.clamp(dragPitch+Math.sin(time*.12)*.012+hoverPitch,-PITCH_LIMIT,PITCH_LIMIT);
         cardPlane.style.setProperty('--orbit-tilt-x',`${(world.rotation.x*180/Math.PI*.08).toFixed(2)}deg`);
         cardPlane.style.setProperty('--orbit-tilt-y',`${(Math.sin(dragYaw)*1.2).toFixed(2)}deg`);
         starLayers.forEach(layer=>{
@@ -1165,7 +1192,7 @@
         tileBelt.rotation.y=.08+Math.sin(time*.14)*.025;
         updateRibbon(time);
         // The self-lit surface turns slowly; only the satellites share their separate orbit pivots.
-        planet.rotation.y+=dt*.025;
+        planetMesh.rotation.y+=dt*.025;
         orbitA.rotation.z+=dt*.055; orbitB.rotation.z-=dt*.038;
         orbitA.rotation.x=1.04+Math.sin(time*.19)*.035;
         orbitB.rotation.y=-.34+Math.cos(time*.16)*.035;
@@ -1196,21 +1223,43 @@
         }finally{loading=false;}
       }
 
-      dragSurface.addEventListener('pointerdown',event=>{
-        if(!event.isPrimary||(event.pointerType==='mouse'&&event.button!==0))return;
-        isDragging=true; activePointerId=event.pointerId;
-        lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
-        dragVelocityYaw=0; dragVelocityPitch=0;
-        galaxy.classList.add('is-dragging');
-        try{dragSurface.setPointerCapture(event.pointerId);}catch{}
-      });
-      galaxy.addEventListener('pointermove',event=>{
+      const interactiveSelector='button,a,input,textarea,select,.selection-shade';
+      function isInteractiveTarget(target){return target instanceof Element&&Boolean(target.closest(interactiveSelector));}
+      function beginOrbitPointer(event){
+        if(!galaxy.classList.contains('is-active')||!galaxy.classList.contains('has-3d'))return;
+        if((event.pointerType==='mouse'&&event.button!==0)||isInteractiveTarget(event.target))return;
+        if(!activePointers.has(event.pointerId)&&activePointers.size>=2)return;
+        activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY,type:event.pointerType});
+        try{galaxy.setPointerCapture(event.pointerId);}catch{}
+        if(activePointers.size>=2&&[...activePointers.values()].slice(0,2).every(point=>point.type==='touch')){
+          const [first,second]=[...activePointers.values()].slice(0,2);
+          gestureMode='pinch'; pinchStartDistance=Math.max(1,distanceBetween(first,second)); pinchStartZoom=targetZoom;
+          isDragging=false; activePointerId=null; dragVelocityYaw=0; dragVelocityPitch=0;
+          galaxy.classList.remove('is-dragging');
+          return;
+        }
+        if(activePointers.size===1){
+          gestureMode='rotate'; isDragging=true; activePointerId=event.pointerId;
+          lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
+          dragVelocityYaw=0; dragVelocityPitch=0; galaxy.classList.add('is-dragging');
+        }
+      }
+      galaxy.addEventListener('pointerdown',beginOrbitPointer,true);
+      function handlePointerMove(event){
+        const tracked=activePointers.get(event.pointerId);
+        if(tracked){tracked.x=event.clientX;tracked.y=event.clientY;}
+        if(gestureMode==='pinch'&&activePointers.size>=2){
+          const [first,second]=[...activePointers.values()].slice(0,2);
+          const distance=Math.max(1,distanceBetween(first,second));
+          setTargetZoom(pinchStartZoom*pinchStartDistance/distance);
+          return;
+        }
         if(isDragging&&event.pointerId===activePointerId){
           const elapsed=Math.max(1/120,(event.timeStamp-lastPointerTime)/1000);
           const deltaYaw=-(event.clientX-lastPointerX)*.0065;
           const previousPitch=dragPitch;
           dragYaw+=deltaYaw;
-          dragPitch=THREE_MODULE?THREE_MODULE.MathUtils.clamp(dragPitch+(event.clientY-lastPointerY)*.0045,-.35,.35):Math.max(-.35,Math.min(.35,dragPitch+(event.clientY-lastPointerY)*.0045));
+          dragPitch=THREE_MODULE?THREE_MODULE.MathUtils.clamp(dragPitch+(event.clientY-lastPointerY)*.0045,-PITCH_LIMIT,PITCH_LIMIT):Math.max(-PITCH_LIMIT,Math.min(PITCH_LIMIT,dragPitch+(event.clientY-lastPointerY)*.0045));
           dragVelocityYaw=Math.max(-5,Math.min(5,deltaYaw/elapsed));
           dragVelocityPitch=Math.max(-2.4,Math.min(2.4,(dragPitch-previousPitch)/elapsed));
           lastPointerX=event.clientX; lastPointerY=event.clientY; lastPointerTime=event.timeStamp;
@@ -1219,26 +1268,93 @@
         }
         if(event.pointerType!=='mouse')return;
         const bounds=galaxy.getBoundingClientRect();
+        if(event.clientX<bounds.left||event.clientX>bounds.right||event.clientY<bounds.top||event.clientY>bounds.bottom){pointerX=0;pointerY=0;return;}
         pointerX=Math.max(-1,Math.min(1,((event.clientX-bounds.left)/bounds.width-.5)*2));
         pointerY=Math.max(-1,Math.min(1,((event.clientY-bounds.top)/bounds.height-.5)*2));
         if(prefersReducedMotion&&renderer)renderFrame(performance.now());
-      },{passive:true});
-      function finishOrbitDrag(event){
+      }
+      window.addEventListener('pointermove',handlePointerMove,{passive:true});
+      function finishOrbitPointer(event){
+        const wasTracked=activePointers.has(event.pointerId);
+        if(!wasTracked&&event.pointerId!==activePointerId)return;
+        activePointers.delete(event.pointerId);
+        try{if(galaxy.hasPointerCapture(event.pointerId))galaxy.releasePointerCapture(event.pointerId);}catch{}
+        if(gestureMode==='pinch'){
+          const remaining=[...activePointers.entries()].find(([,point])=>point.type==='touch');
+          if(remaining){
+            const [pointerId,point]=remaining;
+            gestureMode='rotate'; isDragging=true; activePointerId=pointerId;
+            lastPointerX=point.x; lastPointerY=point.y; lastPointerTime=event.timeStamp;
+            dragVelocityYaw=0; dragVelocityPitch=0; galaxy.classList.add('is-dragging');
+          }else{
+            gestureMode=''; isDragging=false; activePointerId=null; galaxy.classList.remove('is-dragging');
+          }
+          if(prefersReducedMotion&&renderer)renderFrame(performance.now());
+          return;
+        }
         if(!isDragging||event.pointerId!==activePointerId)return;
-        isDragging=false; activePointerId=null;
-        galaxy.classList.remove('is-dragging');
+        isDragging=false; activePointerId=null; gestureMode=''; galaxy.classList.remove('is-dragging');
         if(event.pointerType==='touch'){pointerX=0;pointerY=0;}
         else{
           const bounds=galaxy.getBoundingClientRect();
           pointerX=Math.max(-1,Math.min(1,((event.clientX-bounds.left)/bounds.width-.5)*2));
           pointerY=Math.max(-1,Math.min(1,((event.clientY-bounds.top)/bounds.height-.5)*2));
         }
-        try{if(dragSurface.hasPointerCapture(event.pointerId))dragSurface.releasePointerCapture(event.pointerId);}catch{}
         if(prefersReducedMotion&&renderer)renderFrame(performance.now());
       }
-      dragSurface.addEventListener('pointerup',finishOrbitDrag);
-      dragSurface.addEventListener('pointercancel',finishOrbitDrag);
-      dragSurface.addEventListener('lostpointercapture',finishOrbitDrag);
+      window.addEventListener('pointerup',finishOrbitPointer,true);
+      window.addEventListener('pointercancel',finishOrbitPointer,true);
+      galaxy.addEventListener('lostpointercapture',finishOrbitPointer);
+      galaxy.addEventListener('wheel',event=>{
+        if(!galaxy.classList.contains('is-active')||!galaxy.classList.contains('has-3d'))return;
+        event.preventDefault();
+        const unit=event.deltaMode===1?18:event.deltaMode===2?Math.max(1,galaxy.clientHeight):1;
+        setTargetZoom(targetZoom+event.deltaY*unit*.0045);
+      },{capture:true,passive:false});
+      if(!('PointerEvent' in window)){
+        let legacyTouchMode='',legacyLastX=0,legacyLastY=0;
+        galaxy.addEventListener('touchstart',event=>{
+          if(!galaxy.classList.contains('is-active')||!galaxy.classList.contains('has-3d')||isInteractiveTarget(event.target))return;
+          if(event.touches.length>=2){
+            const first=event.touches[0],second=event.touches[1];
+            legacyTouchMode='pinch'; pinchStartDistance=Math.max(1,Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY)); pinchStartZoom=targetZoom;
+            isDragging=false; dragVelocityYaw=0; dragVelocityPitch=0; galaxy.classList.remove('is-dragging');
+          }else if(event.touches.length===1){
+            legacyTouchMode='rotate'; isDragging=true; activePointerId=-1;
+            legacyLastX=event.touches[0].clientX; legacyLastY=event.touches[0].clientY; lastPointerTime=event.timeStamp;
+            dragVelocityYaw=0; dragVelocityPitch=0; galaxy.classList.add('is-dragging');
+          }
+        },{capture:true,passive:true});
+        window.addEventListener('touchmove',event=>{
+          if(!legacyTouchMode)return;
+          event.preventDefault();
+          if(legacyTouchMode==='pinch'&&event.touches.length>=2){
+            const first=event.touches[0],second=event.touches[1];
+            const distance=Math.max(1,Math.hypot(first.clientX-second.clientX,first.clientY-second.clientY));
+            setTargetZoom(pinchStartZoom*pinchStartDistance/distance); return;
+          }
+          if(legacyTouchMode==='rotate'&&event.touches.length){
+            const touch=event.touches[0],elapsed=Math.max(1/120,(event.timeStamp-lastPointerTime)/1000);
+            const deltaYaw=-(touch.clientX-legacyLastX)*.0065,previousPitch=dragPitch;
+            dragYaw+=deltaYaw; dragPitch=Math.max(-PITCH_LIMIT,Math.min(PITCH_LIMIT,dragPitch+(touch.clientY-legacyLastY)*.0045));
+            dragVelocityYaw=Math.max(-5,Math.min(5,deltaYaw/elapsed)); dragVelocityPitch=Math.max(-2.4,Math.min(2.4,(dragPitch-previousPitch)/elapsed));
+            legacyLastX=touch.clientX;legacyLastY=touch.clientY;lastPointerTime=event.timeStamp;
+            if(prefersReducedMotion&&renderer)renderFrame(performance.now());
+          }
+        },{capture:true,passive:false});
+        window.addEventListener('touchend',event=>{
+          if(legacyTouchMode==='pinch'&&event.touches.length===1){
+            legacyTouchMode='rotate';isDragging=true;legacyLastX=event.touches[0].clientX;legacyLastY=event.touches[0].clientY;
+            lastPointerTime=event.timeStamp;dragVelocityYaw=0;dragVelocityPitch=0;galaxy.classList.add('is-dragging');
+          }else if(event.touches.length===0){
+            legacyTouchMode='';isDragging=false;activePointerId=null;galaxy.classList.remove('is-dragging');pointerX=0;pointerY=0;
+            if(prefersReducedMotion&&renderer)renderFrame(performance.now());
+          }
+        },true);
+        window.addEventListener('touchcancel',()=>{
+          legacyTouchMode='';isDragging=false;activePointerId=null;galaxy.classList.remove('is-dragging');pointerX=0;pointerY=0;
+        },true);
+      }
       galaxy.addEventListener('pointerleave',()=>{if(!isDragging){pointerX=0;pointerY=0;if(prefersReducedMotion&&renderer)renderFrame(performance.now());}},{passive:true});
       const matrixObserver=new MutationObserver(()=>{
         if(matrixStep.classList.contains('is-active'))activate();
