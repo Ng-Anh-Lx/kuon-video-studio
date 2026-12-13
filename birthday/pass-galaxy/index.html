@@ -813,6 +813,7 @@
 
       let initialized=false,loading=false,failed=false,THREE_MODULE=null,renderer=null,scene=null,camera=null,world=null,frameId=0,lastFrame=0;
       let resizeObserver=null,starLayers=[],nebulaPlanes=[],orbitA=null,orbitB=null,planetGroup=null,meteors=[];
+      let tileBelt=null,tileMesh=null,tileDummy=null,tileStates=[],tileTime=0;
       let pointerX=0,pointerY=0,dragYaw=0,dragPitch=0,dragVelocityYaw=0,dragVelocityPitch=0;
       let isDragging=false,activePointerId=null,lastPointerX=0,lastPointerY=0,lastPointerTime=0;
       const prefersReducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -841,6 +842,11 @@
         planetGroup.scale.setScalar(planetRadius);
         orbitA.scale.setScalar(planetRadius);
         orbitB.scale.setScalar(planetRadius);
+        if(tileBelt)tileBelt.scale.setScalar(planetRadius);
+        if(tileMesh){
+          tileMesh.count=window.innerWidth<=720?34:78;
+          updateRibbon(tileTime);
+        }
         starLayers.forEach(layer=>populateStars(layer,aspect,THREE));
         renderer.render(scene,camera);
       }
@@ -940,6 +946,56 @@
         halo.position.x=1.62; group.add(halo);
         world.add(group); meteors.push({group,material,delay,duration,z});
       }
+      function buildTileBelt(THREE){
+        const capacity=78;
+        tileBelt=new THREE.Group();
+        tileBelt.rotation.set(.76,.08,-.2);
+        world.add(tileBelt);
+        const geometry=new THREE.PlaneGeometry(1,1);
+        const material=new THREE.MeshBasicMaterial({
+          color:0xffffff,vertexColors:true,transparent:true,opacity:.78,depthTest:true,depthWrite:false,
+          blending:THREE.AdditiveBlending,side:THREE.DoubleSide
+        });
+        tileMesh=new THREE.InstancedMesh(geometry,material,capacity);
+        tileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        tileMesh.frustumCulled=false;
+        tileMesh.count=window.innerWidth<=720?34:capacity;
+        tileDummy=new THREE.Object3D();
+        const colors=[0xe9e0ff,0xbaf2eb,0xf4cbe4,0xc9dcff,0xffedc9,0xffffff];
+        for(let index=0;index<capacity;index++){
+          const angle=(index/capacity)*Math.PI*2+(Math.random()-.5)*.12;
+          const color=new THREE.Color(colors[Math.floor(Math.random()*colors.length)]);
+          tileMesh.setColorAt(index,color);
+          tileStates.push({
+            angle,phase:Math.random()*Math.PI*2,speed:(.014+Math.random()*.024)*(Math.random()<.16?-1:1),
+            radiusX:2.65+Math.random()*.72,radiusY:.82+Math.random()*.6,z:(Math.random()-.5)*.34,
+            width:.025+Math.random()*.045,height:.022+Math.random()*.042,rotation:(Math.random()-.5)*.8
+          });
+        }
+        tileBelt.add(tileMesh);
+        tileMesh.instanceMatrix.needsUpdate=true;
+        if(tileMesh.instanceColor)tileMesh.instanceColor.needsUpdate=true;
+        updateRibbon(tileTime);
+      }
+      function updateRibbon(time){
+        if(!tileMesh||!tileDummy)return;
+        tileTime=time;
+        for(let index=0;index<tileMesh.count;index++){
+          const tile=tileStates[index],angle=tile.angle+time*tile.speed;
+          const shimmer=.9+.15*(.5+.5*Math.sin(time*(.85+Math.abs(tile.speed)*14)+tile.phase));
+          tileDummy.position.set(
+            Math.cos(angle)*tile.radiusX,
+            Math.sin(angle)*tile.radiusY,
+            tile.z+Math.sin(angle*2+tile.phase)*.055
+          );
+          tileDummy.rotation.set(0,0,tile.rotation+angle*.08);
+          tileDummy.scale.set(tile.width*shimmer,tile.height*shimmer,1);
+          tileDummy.updateMatrix();
+          tileMesh.setMatrixAt(index,tileDummy.matrix);
+        }
+        tileMesh.instanceMatrix.needsUpdate=true;
+        tileMesh.material.opacity=.72+.08*(.5+.5*Math.sin(time*.52));
+      }
       function buildScene(THREE){
         const compact=window.innerWidth<=720;
         renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:!compact,powerPreference:'low-power',stencil:false,depth:true});
@@ -1007,6 +1063,8 @@
         const satelliteGlowB=new THREE.Mesh(new THREE.SphereGeometry(.09,10,8),new THREE.MeshBasicMaterial({color:0x8affeb,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false}));
         satelliteGlowB.position.copy(satelliteB.position); orbitB.add(satelliteGlowB);
 
+        buildTileBelt(THREE);
+
         const trailCanvas=document.createElement('canvas'); trailCanvas.width=256; trailCanvas.height=24;
         const trailContext=trailCanvas.getContext('2d');
         const trailGradient=trailContext.createLinearGradient(0,0,256,0);
@@ -1065,6 +1123,9 @@
           plane.position.y+=(Math.cos(time*.1+index*1.8)*(index ? .55 : .35)-plane.position.y)*dt*.12;
           plane.rotation.z+=(index?-.001:.0007)*dt;
         });
+        tileBelt.rotation.z=-.2+time*.009;
+        tileBelt.rotation.y=.08+Math.sin(time*.14)*.025;
+        updateRibbon(time);
         // The self-lit surface turns slowly; only the satellites share their separate orbit pivots.
         planet.rotation.y+=dt*.025;
         orbitA.rotation.z+=dt*.055; orbitB.rotation.z-=dt*.038;
