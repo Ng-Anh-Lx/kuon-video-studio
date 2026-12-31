@@ -1,72 +1,1885 @@
 <!doctype html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#fff8f4">
-  <title>Mở một món quà nhỏ</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17142a">
+  <title></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;1,400&subset=vietnamese&display=swap" rel="stylesheet">
   <style>
-    :root{color-scheme:light;--ink:#34283b;--muted:#756a78;--rose:#d96889;--rose-dark:#ba4c72;--cream:#fff8f4;--lilac:#8f7ba5;--gold:#d6a957;--sans:"Be Vietnam Pro",Inter,"Noto Sans",sans-serif;--serif:"Lora",Georgia,serif}
-    *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:var(--sans);color:var(--ink)}body{min-height:100dvh;display:grid;place-items:center;overflow-x:hidden;padding:max(20px,env(safe-area-inset-top)) 24px max(20px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 14% 18%,#fff 0 3%,transparent 36%),radial-gradient(ellipse at 85% 83%,rgba(239,195,205,.5),transparent 35%),linear-gradient(135deg,#fff9f5,#f5edf5 52%,#fbf5e7)}button{font:inherit}button:focus-visible{outline:3px solid #805872;outline-offset:3px}.page-shell{width:min(980px,100%)}.topline{display:flex;justify-content:space-between;align-items:center;margin:0 auto 16px;width:min(840px,94%);color:#786c7a;font-size:10px;letter-spacing:.18em;text-transform:uppercase}.topline span:last-child{font:italic 14px var(--serif);letter-spacing:0;text-transform:none;color:#a5667e}.unlock-card{display:grid;grid-template-columns:minmax(250px,.9fr) minmax(330px,1.1fr);min-height:610px;overflow:hidden;border:1px solid rgba(104,75,97,.1);border-radius:32px;background:rgba(255,255,255,.9);box-shadow:0 32px 90px rgba(83,58,81,.16),0 3px 10px rgba(83,58,81,.04);transition:transform .38s,box-shadow .38s}.portrait-panel{position:relative;min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:40px 28px;background:radial-gradient(circle at 50% 47%,rgba(255,255,255,.9),transparent 35%),linear-gradient(160deg,#f6d8dc 0%,#f4e3e8 49%,#eae2f4 100%)}.portrait-panel:before,.portrait-panel:after{content:"";position:absolute;border:1px solid rgba(181,103,137,.17);border-radius:50%;pointer-events:none}.portrait-panel:before{width:350px;height:350px;transform:rotate(-22deg) scaleY(.56);box-shadow:0 0 0 24px rgba(255,255,255,.2),0 0 0 49px rgba(255,255,255,.1)}.portrait-panel:after{width:280px;height:280px;transform:rotate(36deg) scaleY(.5)}.portrait-frame{position:relative;z-index:2;width:min(260px,74%);aspect-ratio:1;border:8px solid rgba(255,255,255,.72);border-radius:50%;overflow:hidden;background:#f7e5e8;box-shadow:0 24px 42px rgba(117,72,102,.17),0 0 0 1px rgba(255,255,255,.8)}.portrait-frame img{width:100%;height:100%;display:block;object-fit:cover;object-position:center}.portrait-note{z-index:2;max-width:290px;margin:26px 0 0;text-align:center;font:italic 17px/1.55 var(--serif);color:#70556a}.heart{position:absolute;z-index:3;color:#c96585;text-shadow:0 5px 12px rgba(163,88,118,.19);animation:heart-float 4s ease-in-out infinite}.heart.h1{top:19%;left:17%;font-size:26px}.heart.h2{right:15%;top:28%;font-size:16px;animation-delay:-1.4s}.heart.h3{right:22%;bottom:21%;font-size:20px;animation-delay:-2.5s}.heart.h4{left:16%;bottom:31%;font-size:13px;animation-delay:-.8s}.unlock-panel{display:flex;flex-direction:column;justify-content:center;padding:54px clamp(30px,5vw,66px);background:linear-gradient(145deg,rgba(255,255,255,.97),rgba(255,251,249,.96))}.eyebrow{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#a46d82}.unlock-panel h1{margin:14px 0 8px;font:600 clamp(26px,3vw,38px)/1.18 var(--serif);letter-spacing:-.035em}.intro{margin:0;color:var(--muted);font-size:13px;line-height:1.75}.recipient{color:var(--rose-dark);font-weight:600}.pin-head{display:flex;justify-content:center;gap:14px;margin:28px 0 12px}.pin-slot{width:15px;height:15px;border:1.5px solid #cdbfc9;border-radius:50%;background:#fff;transition:all .18s}.pin-slot.filled{background:var(--rose);border-color:var(--rose);box-shadow:0 0 0 5px rgba(217,104,137,.11);transform:scale(1.04)}.pin-slot.current{border-color:#87596e;box-shadow:0 0 0 4px rgba(135,89,110,.1)}.hint{min-height:21px;margin:0 0 14px;text-align:center;color:#928493;font-size:11px}.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;width:min(340px,100%);margin:auto}.key{min-height:54px;border:1px solid #ede4e8;border-radius:15px;background:#fff;color:#453747;font-size:18px;font-weight:500;box-shadow:0 3px 8px rgba(65,45,62,.035);cursor:pointer;touch-action:manipulation;transition:background .16s,transform .16s,border-color .16s,box-shadow .16s}.key:hover{background:#fff6f8;border-color:#e4b5c5;transform:translateY(-1px);box-shadow:0 8px 18px rgba(124,74,98,.1)}.key:active{transform:scale(.96)}.key.action{color:var(--rose-dark);background:#fff8fa}.key.confirm{border-color:var(--rose);background:linear-gradient(145deg,#e7839d,#d35f82);color:white;box-shadow:0 9px 20px rgba(205,87,124,.2)}.key.confirm:hover{background:linear-gradient(145deg,#e87391,#c94d75)}.key svg{width:21px;height:21px;vertical-align:middle}.status{min-height:24px;margin:14px 0 0;text-align:center;color:#a14e6b;font-size:12px}.unlock-card.shake{animation:shake .38s ease}.unlock-card.success{box-shadow:0 0 0 5px rgba(248,194,152,.45),0 0 110px rgba(250,205,168,.65),0 32px 90px rgba(83,58,81,.16)}.veil{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:rgba(255,248,244,.92);backdrop-filter:blur(12px)}.veil[hidden]{display:none}.expired{max-width:460px;text-align:center}.expired b{display:grid;place-items:center;width:72px;height:72px;margin:0 auto 20px;border-radius:50%;background:#f2dce2;color:#a65470;font:600 23px var(--serif)}.expired h2{margin:0;font:600 29px/1.3 var(--serif)}.expired p{color:var(--muted);line-height:1.7}
-    @keyframes heart-float{50%{transform:translateY(-10px) rotate(7deg)}}@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}@media(max-width:760px){body{padding:18px 14px}.topline{width:95%;margin-bottom:10px;font-size:8px}.topline span:last-child{font-size:12px}.unlock-card{grid-template-columns:1fr;min-height:0;border-radius:25px}.portrait-panel{min-height:220px;padding:20px 22px 16px}.portrait-frame{width:130px;border-width:5px}.portrait-panel:before{width:235px;height:235px}.portrait-panel:after{width:185px;height:185px}.portrait-note{margin:12px 0 0;font-size:13px}.heart.h1{top:17%;left:19%;font-size:19px}.heart.h2{right:18%;top:21%;font-size:14px}.heart.h3{right:22%;bottom:20%;font-size:16px}.heart.h4{left:18%;bottom:26%;font-size:12px}.unlock-panel{padding:24px clamp(22px,7vw,42px) 28px}.unlock-panel h1{margin:8px 0 6px;font-size:clamp(24px,7vw,32px)}.intro{font-size:12px}.pin-head{margin:18px 0 8px}.pin-slot{width:13px;height:13px}.hint{margin-bottom:9px}.keypad{gap:7px}.key{min-height:48px;border-radius:12px;font-size:16px}.status{margin-top:9px;font-size:11px}}
-    @media(max-height:720px) and (max-width:760px){body{place-items:start center}.portrait-panel{min-height:155px}.portrait-frame{width:92px}.portrait-note{font-size:11px;margin-top:8px}.unlock-panel{padding:17px 22px 20px}.key{min-height:42px}.pin-head{margin:12px 0 7px}.status{min-height:17px;margin-top:6px}}
-    @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+    :root {
+      --ink: #382a43;
+      --wine: #a85c78;
+      --rose: #e9aeb7;
+      --lilac: #b8a0cf;
+      --gold: #d9b768;
+      --cream: #fffaf2;
+      --night: #090b1d;
+      --sans: "Be Vietnam Pro", "Segoe UI", sans-serif;
+      --serif: "Lora", "Times New Roman", serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body {
+      isolation: isolate; background: #090b1d; font-family: var(--serif); color: var(--ink);
+    }
+    button { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid #7656ad; outline-offset: 5px; }
+    #scene-two-title:focus { outline: none; }
+    .scene {
+      position: fixed; inset: 0; z-index: 0; width: 100%; height: 100vh; height: 100dvh;
+      overflow: hidden; opacity: 0; pointer-events: none;
+      transition: opacity .78s ease, transform .78s cubic-bezier(.2,.8,.2,1);
+    }
+    .scene[hidden] { display: none; }
+    #scene-one[hidden], #scene-two[hidden] { display: none; }
+    .scene.is-active { opacity: 1; pointer-events: auto; }
+    .scene.is-entering { transform: translateY(14px); }
+    .scene.is-active:not(.is-entering) { transform: translateY(0); }
+
+    /* Cảnh một — thư chúc bằng giấy */
+    #scene-one {
+      display: grid; place-items: center;
+      background:
+        radial-gradient(circle at 13% 18%, rgba(255,255,255,.86) 0 1px, transparent 2px),
+        radial-gradient(circle at 82% 68%, rgba(217,183,104,.18), transparent 22%),
+        linear-gradient(135deg, #f6dce2 0%, #eee2f1 48%, #f8efd5 100%);
+      background-size: 21px 21px, 100% 100%, 100% 100%;
+    }
+    #scene-one::before, #scene-one::after {
+      content: ""; position: absolute; width: 38vw; height: 38vw;
+      border-radius: 50%; border: 1px solid rgba(168,92,120,.11); pointer-events: none;
+    }
+    #scene-one::before { left: -16vw; top: -15vw; box-shadow: 0 0 0 28px rgba(255,255,255,.09), 0 0 0 58px rgba(255,255,255,.06); }
+    #scene-one::after { right: -12vw; bottom: -20vw; box-shadow: 0 0 0 38px rgba(255,255,255,.08); }
+    .scene-one-shell { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; }
+    .one-top {
+      position: absolute; z-index: 10; left: 6%; right: 6%; top: 7%;
+      display: flex; justify-content: space-between; align-items: center;
+      font-family: var(--sans); font-size: 11px; letter-spacing: .16em;
+      text-transform: uppercase; color: rgba(56,42,67,.72);
+    }
+    .one-top em { font-family: var(--serif); font-size: 15px; letter-spacing: 0; text-transform: none; }
+    .letter-wrap { position: absolute; inset: 14% 0 2%; display: grid; place-items: center; transition: opacity .5s; }
+    .letter {
+      position: relative; width: min(520px, 66vw); height: min(540px, 66vh);
+      display: grid; place-items: center; text-align: center;
+      background: rgba(255,252,247,.88);
+      border: 1px solid rgba(168,92,120,.18);
+      box-shadow: 0 30px 70px rgba(116,78,112,.14), inset 0 0 0 10px rgba(255,255,255,.48);
+      transform: rotate(-1deg);
+    }
+    .letter::before { content: ""; position:absolute; inset: 18px; border: 1px solid rgba(217,183,104,.35); }
+    .letter::after {
+      content:"♡"; position:absolute; right:32px; bottom:22px; font-size:28px; color:var(--wine); opacity:.6;
+    }
+    .letter-copy { position: relative; z-index: 2; padding: 42px; }
+    .letter-kicker { display:block; margin-bottom:24px; font-family:var(--sans); font-size:11px; letter-spacing:.2em; color:#9d6f80; }
+    .letter h1 { margin: 0; font-size: clamp(48px, 8.2vw, 104px); line-height: .82; letter-spacing:-.065em; font-weight: 400; }
+    .letter h1 span { display:block; margin-top:26px; color:var(--wine); font-size:.38em; line-height:1; font-style:italic; letter-spacing:.02em; }
+    .letter-flourish { width:42px; height:1px; margin:30px auto 24px; background:var(--gold); box-shadow:21px 0 0 -1px var(--gold); transform:translateX(-10px); }
+    .open-letter {
+      position:relative; z-index:3; border:0; background:transparent; color:var(--ink);
+      padding:12px 4px 10px; cursor:pointer; font-family:var(--sans);
+      font-size:12px; letter-spacing:.08em; border-bottom:1px solid var(--wine);
+    }
+    .open-letter:hover { color:var(--wine); }
+    .heart-stage {
+      position:absolute; z-index:5; inset:0; display:grid; place-items:center;
+      opacity:0; pointer-events:none; transition:opacity .5s;
+    }
+    .heart-stage, .heart-stage * { pointer-events:none; }
+    #scene-one.is-open .letter-wrap { opacity:.08; filter:blur(3px); pointer-events:none; }
+    #scene-one.is-open .heart-stage { opacity:1; }
+    .heart-field {
+      position:relative; width:100%; height:100%;
+    }
+    .wish-card {
+      position:absolute; width:var(--card-w, 58px); min-height:var(--card-h, 40px); left:50%; top:50%;
+      display:flex; align-items:center; justify-content:center; text-align:center;
+      padding:5px; border:1px solid rgba(168,92,120,.22); background:var(--paper, rgba(255,252,247,.96));
+      box-shadow:0 12px 24px rgba(118,78,108,.12); color:#704d62;
+      font-family:var(--sans); font-size:9px; line-height:1.25;
+      opacity:0; transform:translate(-50%,-50%) scale(.28) rotate(var(--r));
+      transition:opacity .48s ease, transform .68s cubic-bezier(.18,.86,.24,1.16);
+      will-change:transform,opacity;
+    }
+    .wish-card.heart-card {
+      border-color:rgba(204,121,170,.5);
+      background:linear-gradient(145deg,rgba(255,255,255,.99),rgba(255,245,251,.98));
+      box-shadow:0 9px 22px rgba(118,78,108,.16),0 0 12px rgba(204,121,170,.12);
+    }
+    .wish-card.is-visible {
+      opacity:1;
+      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(var(--s, 1));
+    }
+    .wish-card.edge-card.is-visible {
+      opacity:.52;
+      transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.78);
+    }
+    .wish-card.edge-card { overflow:hidden; line-height:1.05; }
+    .wish-card.feature {
+      width:178px; min-height:116px; z-index:3; padding:18px;
+      background:linear-gradient(145deg,#b96c88,#8f5d83); color:white;
+      border:1px solid rgba(255,255,255,.5); box-shadow:0 18px 38px rgba(126,76,111,.28);
+      font-family:var(--serif); font-size:16px; line-height:1.4;
+    }
+    .wish-card.scatter {
+      width:var(--card-w, 52px); min-height:var(--card-h, 38px); background:#fff8df;
+    }
+    .wish-card.scatter.is-visible {
+      opacity:.52; transform:translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(.78);
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .wish-card.heart-card { padding:2px; font-size:7px; line-height:1.05; }
+    }
+    .continue-one {
+      position:absolute; z-index:12; left:50%; bottom:2%; transform:translate(-50%,12px);
+      border:0; border-radius:999px; padding:13px 20px; cursor:pointer;
+      background:var(--ink); color:white; font-family:var(--sans);
+      font-size:12px; letter-spacing:.05em; opacity:0; pointer-events:none;
+      box-shadow:0 12px 30px rgba(56,42,67,.18);
+    }
+    #scene-one.is-open .continue-one { transition:opacity .45s, transform .45s; }
+    #scene-one.is-open .continue-one.is-ready { opacity:1; pointer-events:auto; transform:translate(-50%,0); }
+
+    /* Cảnh hai — dải ngân hà bằng canvas */
+    #scene-two {
+      background:
+        radial-gradient(ellipse at 74% 48%, rgba(84,56,145,.34), transparent 40%),
+        radial-gradient(circle at 16% 78%, rgba(42,72,137,.18), transparent 35%),
+        linear-gradient(145deg,#080b20 0%,#10102b 55%,#090b1d 100%);
+      color:#f6edf7;
+    }
+    #scene-two::before {
+      content:""; position:absolute; inset:0; pointer-events:none;
+      background:linear-gradient(115deg, transparent 0 62%, rgba(184,160,207,.06) 62.2%, transparent 63%);
+    }
+    .cosmos-shell {
+      position:absolute; inset:0; z-index:4; width:100%; height:100vh; height:100dvh; padding:8vh 9vw;
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:5vw; align-items:center;
+    }
+    .cosmos-copy { position:relative; z-index:4; max-width:460px; }
+    .cosmos-kicker { font-family:var(--sans); font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:#bd9fc9; }
+    .cosmos-copy h2 {
+      margin:18px 0 22px; max-width:420px; font-size:clamp(42px,5vw,72px); line-height:.92;
+      letter-spacing:-.055em; font-weight:400;
+    }
+    .cosmos-copy h2 em { display:block; color:#dfaec0; font-size:.78em; font-weight:400; }
+    .cosmos-copy p { max-width:390px; color:#bbb1c9; font-size:15px; line-height:1.8; }
+    .wish-button {
+      margin-top:22px; border:1px solid rgba(238,201,215,.38); border-radius:999px;
+      background:rgba(255,255,255,.04); color:#fff5fb; padding:13px 18px; cursor:pointer;
+      font-family:var(--sans); font-size:12px; transition:.25s;
+    }
+    .wish-button:hover { background:rgba(232,172,197,.12); border-color:#dfaec0; transform:translateY(-2px); }
+    .wish-status { min-height:24px; margin-top:14px; color:#e6c7d5; font-size:13px; font-style:italic; }
+    .back-button {
+      display:block; position:relative; margin-top:18px; border:0; background:transparent; color:#9f96b2;
+      padding:8px 0; cursor:pointer; font-family:var(--sans); font-size:11px;
+    }
+    .back-button span { color:#dfaec0; margin-right:8px; }
+    #galaxy-canvas { position:absolute; inset:0; z-index:1; width:100%; height:100%; display:block; }
+    #cake-effects-canvas {
+      position:absolute; inset:0; z-index:3; width:100%; height:100%; display:block; pointer-events:none;
+    }
+    .galaxy-cake-image {
+      position:absolute; z-index:2; left:72%; top:61%; width:min(36vw, 450px); max-height:56vh;
+      display:block; object-fit:contain; object-position:center; transform:translate(-50%, -50%);
+      filter:drop-shadow(0 22px 30px rgba(0,0,0,.48)) drop-shadow(0 0 30px rgba(137,116,225,.2));
+      opacity:0; visibility:hidden; pointer-events:none;
+      transition:opacity .65s ease, visibility .65s ease;
+    }
+    #scene-two.is-cake-ready .galaxy-cake-image { opacity:1; visibility:visible; }
+    .scene-two-top {
+      position:absolute; z-index:5; right:6%; top:7%; color:#9f96b2;
+      font-family:var(--sans); font-size:10px; letter-spacing:.16em;
+    }
+
+    @media (max-width: 767px) {
+      .scene-one-shell { height:100vh; height:100dvh; }
+      .one-top { top:3.5%; left:5%; right:5%; font-size:8px; letter-spacing:.1em; }
+      .one-top em { font-size:12px; }
+      .letter-wrap { inset:10% 0 8%; }
+      .letter { width:min(88vw,430px); height:min(62svh,480px); }
+      .letter-copy { padding:28px 20px; }
+      .letter h1 { font-size:clamp(46px,15vw,74px); }
+      .letter-kicker { margin-bottom:18px; }
+      .wish-card { width:var(--card-w, 43px); min-height:var(--card-h, 34px); padding:3px; font-size:8px; line-height:1.1; }
+      .wish-card.scatter { width:var(--card-w, 42px); min-height:var(--card-h, 32px); }
+      .wish-card.feature { width:142px; min-height:94px; font-size:13px; }
+      .continue-one { bottom:2.5%; }
+      .cosmos-shell {
+        height:100vh; height:100dvh; padding:max(50px,6svh) 6vw 2.5svh;
+        grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,44%) minmax(0,56%);
+        row-gap:0; align-items:stretch;
+      }
+      .cosmos-copy {
+        grid-column:1; grid-row:2; justify-self:center; align-self:start;
+        width:100%; max-width:460px; min-width:0; padding-top:1svh; text-align:center;
+      }
+      .cosmos-kicker { font-size:9px; }
+      .cosmos-copy h2 { max-width:440px; margin:8px auto 10px; font-size:clamp(36px,10.5vw,54px); }
+      .cosmos-copy h2 em { font-size:.9em; }
+      .cosmos-copy p { max-width:440px; margin:0 auto; font-size:clamp(12px,3.5vw,14px); line-height:1.45; }
+      .wish-button { margin-top:10px; padding:11px 14px; }
+      .wish-status { min-height:18px; margin:8px auto 0; max-width:440px; font-size:12px; }
+      .back-button { margin:8px auto 0; }
+      .scene-two-top { top:3.5%; right:5%; font-size:8px; letter-spacing:.1em; }
+      .galaxy-cake-image { left:50%; top:28.5%; width:min(84vw, 420px); max-height:34svh; }
+    }
+    @media (max-width: 370px), (max-height: 650px) {
+      .letter { height:58svh; }
+      .letter h1 { font-size:44px; }
+      .letter-flourish { margin:18px auto 16px; }
+      .cosmos-copy { padding-top:0; }
+      .cosmos-copy h2 { margin:6px auto 8px; font-size:clamp(34px,10vw,40px); }
+      .cosmos-copy p { font-size:12px; line-height:1.38; }
+      .wish-button { margin-top:8px; padding:9px 13px; }
+      .wish-status { min-height:16px; margin-top:6px; font-size:11px; }
+      .back-button { margin-top:5px; padding:6px 0; }
+    }
+    @media (orientation: landscape) and (max-height: 450px) {
+      .cosmos-shell {
+        padding:12px 7vw; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:3vw;
+      }
+      .cosmos-copy { max-width:370px; }
+      .cosmos-kicker { font-size:9px; }
+      .cosmos-copy h2 { margin:8px 0; font-size:clamp(34px,4.4vw,40px); line-height:.9; }
+      .cosmos-copy p { margin:8px 0; font-size:12px; line-height:1.4; }
+      .wish-button { margin-top:8px; padding:9px 14px; }
+      .wish-status { min-height:16px; margin-top:5px; font-size:11px; line-height:1.35; }
+      .back-button { margin-top:4px; padding:6px 0; }
+      .scene-two-top { top:10px; font-size:8px; }
+      .galaxy-cake-image { left:72%; top:61%; width:min(34vw, 350px); max-height:64vh; }
+    }
+    @media (max-width: 767px) and (orientation: landscape) {
+      .cosmos-shell {
+        padding:clamp(38px,8vh,54px) 6vw 10px; grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);
+        grid-template-rows:minmax(0,1fr); column-gap:4vw; align-items:center;
+      }
+      .cosmos-copy {
+        grid-column:1; grid-row:1; justify-self:start; align-self:center; width:100%;
+        max-width:400px; padding-top:0; text-align:left;
+      }
+      .cosmos-copy h2 { margin:6px 0 8px; font-size:clamp(28px,6vw,42px); }
+      .cosmos-copy p { margin:0; font-size:11px; line-height:1.35; }
+      .wish-button { margin-top:8px; padding:9px 12px; }
+      .wish-status { min-height:16px; margin:5px 0 0; font-size:10px; }
+      .back-button { margin:3px 0 0; padding:5px 0; }
+      .galaxy-cake-image { left:72%; top:52%; width:min(38vw, 320px); max-height:70svh; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation:none !important; transition-duration:.01ms !important; }
+    }
+    .expired-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(184,160,207,.16), transparent 24%),
+        radial-gradient(circle at 18% 78%, rgba(233,174,183,.08), transparent 20%),
+        linear-gradient(145deg, #0d1027, #17142a 58%, #090b1d);
+      color: #fff6fb;
+      text-align: center;
+    }
+    .expired-screen[hidden] { display: none; }
+    .expired-screen::before,
+    .expired-screen::after {
+      content: "";
+      position: absolute;
+      width: 220px;
+      height: 220px;
+      border: 1px solid rgba(233,174,183,.12);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .expired-screen::before { left: -130px; top: -110px; box-shadow: 0 0 0 38px rgba(184,160,207,.025); }
+    .expired-screen::after { right: -140px; bottom: -120px; box-shadow: 0 0 0 44px rgba(233,174,183,.022); }
+    .expired-card {
+      position: relative;
+      max-width: 560px;
+      padding: 28px 24px;
+    }
+    .expired-mark {
+      display: grid;
+      place-items: center;
+      width: 74px;
+      height: 74px;
+      margin: 0 auto 22px;
+      border: 1px solid rgba(233,174,183,.32);
+      border-radius: 50%;
+      color: #dfaec0;
+      font: 400 32px var(--serif);
+      box-shadow: 0 18px 48px rgba(0,0,0,.18), inset 0 0 18px rgba(233,174,183,.05);
+    }
+    .expired-screen h1 {
+      margin: 0;
+      font-size: clamp(28px, 7vw, 48px);
+      line-height: 1.32;
+      letter-spacing: -.035em;
+      font-weight: 400;
+    }
+    body.is-expired { background: #090b1d; }
+    body.is-expired main { display: none; }
+    body.is-expired #scene-status { display: none; }
   </style>
 </head>
-<body>
-  <main class="page-shell">
-    <div class="topline"><span>một món quà nhỏ · 01</span><span id="recipient-line">dành riêng cho bạn</span></div>
-    <section class="unlock-card" id="unlock-card" aria-labelledby="unlock-title">
-      <aside class="portrait-panel">
-        <span class="heart h1" aria-hidden="true">♡</span><span class="heart h2" aria-hidden="true">♥</span><span class="heart h3" aria-hidden="true">♡</span><span class="heart h4" aria-hidden="true">♥</span>
-        <div class="portrait-frame"><img id="portrait" src="../assets/brand/portrait.jpg" alt="Nhân vật anime dễ thương dành tặng người nhận"></div>
-        <p class="portrait-note">Có một điều thật dễ thương<br>đang chờ được mở ra.</p>
-      </aside>
-      <section class="unlock-panel">
-        <span class="eyebrow">mở khóa cảm xúc</span>
-        <h1 id="unlock-title">Nhập mật khẩu,<br>nhập pass đi người đẹp</h1>
-        <p class="intro">Món quà này được gói riêng cho <span class="recipient" id="recipient">bạn</span>. Nhập mã bí mật gồm 6 số nhé.</p>
-        <div class="pin-head" id="pin-head" role="img" aria-label="Chưa nhập mã PIN"></div>
-        <p class="hint" id="hint">Gợi ý: ngày đặc biệt của bạn</p>
-        <div class="keypad" id="keypad" aria-label="Bàn phím nhập mã PIN">
-          <button class="key" type="button" data-digit="1">1</button><button class="key" type="button" data-digit="2">2</button><button class="key" type="button" data-digit="3">3</button>
-          <button class="key" type="button" data-digit="4">4</button><button class="key" type="button" data-digit="5">5</button><button class="key" type="button" data-digit="6">6</button>
-          <button class="key" type="button" data-digit="7">7</button><button class="key" type="button" data-digit="8">8</button><button class="key" type="button" data-digit="9">9</button>
-          <button class="key action" type="button" data-action="delete" aria-label="Xóa số cuối"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5h10v14H9l-6-7 6-7Z"/><path d="m12 9 5 6m0-6-5 6"/></svg></button>
-          <button class="key" type="button" data-digit="0">0</button>
-          <button class="key confirm" type="button" data-action="confirm" aria-label="Xác nhận mã PIN"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12.5 4.5 4.5L19.5 7"/></svg></button>
+<body data-scene="one">
+  <section class="expired-screen" id="expired-screen" role="status" aria-live="polite" hidden>
+    <div class="expired-card">
+      <span class="expired-mark" aria-hidden="true">24</span>
+      <h1>Thiệp chúc mừng này đã hết hạn sau 24 giờ</h1>
+    </div>
+  </section>
+  <main>
+    <section id="scene-one" class="scene is-active" aria-labelledby="scene-one-title">
+      <div class="scene-one-shell">
+        <header class="one-top" aria-label="Mở đầu">
+          <span id="one-top-label"></span>
+          <em id="one-top-note"></em>
+        </header>
+        <div class="letter-wrap">
+          <article class="letter">
+            <div class="letter-copy">
+              <span class="letter-kicker" id="letter-kicker"></span>
+              <h1 id="scene-one-title" tabindex="-1"></h1>
+              <div class="letter-flourish" aria-hidden="true"></div>
+              <button id="open-letter" class="open-letter" type="button" aria-controls="heart-field"></button>
+            </div>
+          </article>
         </div>
-        <p class="status" id="status" role="status" aria-live="polite"></p>
-      </section>
+        <div class="heart-stage" aria-hidden="true">
+          <div id="heart-field" class="heart-field" aria-label=""></div>
+        </div>
+        <button id="continue-one" class="continue-one" type="button" disabled></button>
+      </div>
+    </section>
+
+    <section id="scene-two" class="scene" aria-labelledby="scene-two-title" hidden>
+      <canvas id="galaxy-canvas" aria-label=""></canvas>
+      <div class="cosmos-shell">
+        <div class="cosmos-copy">
+          <span class="cosmos-kicker" id="cosmos-kicker"></span>
+          <h2 id="scene-two-title" tabindex="-1"></h2>
+          <p id="cosmos-wish"></p>
+          <button id="wish-button" class="wish-button" type="button"></button>
+          <div id="wish-status" class="wish-status" role="status" aria-live="polite"></div>
+          <button id="back-one" class="back-button" type="button"></button>
+        </div>
+        <span class="scene-two-top" id="scene-two-top"></span>
+      </div>
     </section>
   </main>
-  <div class="veil" id="expired-veil" hidden><div class="expired"><b>24h</b><h2>Liên kết quà tặng đã khép lại</h2><p>Thiệp sinh nhật này đã hết hạn. Hãy xin người gửi một chiếc link mới nhé.</p></div></div>
-  <div class="veil" id="flash" hidden aria-hidden="true"></div>
+  <div id="scene-status" role="status" aria-live="polite" class="sr-only"></div>
   <script>
-    (()=>{
-      const params=new URLSearchParams(location.search),recipient=(params.get('to')||({ong:'ông',ba:'bà',bo:'bố',me:'mẹ','anh-trai':'anh','chi-gai':'chị','em-trai':'em','em-gai':'em','nguoi-yeu':'người yêu'}[params.get('role')]||'bạn')).trim()||'bạn';
-      let exp=Number(params.get('exp'));if(!Number.isSafeInteger(exp)||exp<=0){exp=Date.now()+86400000;params.set('exp',String(exp));history.replaceState(null,'',`${location.pathname}?${params}${location.hash}`)}
-      const rawPin=(params.get('pin')||'240612').replace(/\D/g,'').slice(0,6),pin=rawPin.length===6?rawPin:'240612',hint=params.get('hint')||'Gợi ý: ngày đặc biệt của bạn',imageId=params.get('g');
-      const recipientText=document.querySelector('#recipient'),recipientLine=document.querySelector('#recipient-line'),slots=document.querySelector('#pin-head'),card=document.querySelector('#unlock-card'),status=document.querySelector('#status');
-      recipientText.textContent=recipient;recipientLine.textContent=`dành riêng cho ${recipient}`;document.querySelector('#hint').textContent=hint;
-      const portrait=document.querySelector('#portrait');
-      if(imageId&&/^[a-f0-9]{10}$/i.test(imageId)){try{const stored=localStorage.getItem(`kuon-video-studio:birthday-image:v1:${imageId}`);if(stored)portrait.src=stored}catch{}}
-      portrait.addEventListener('error',()=>{if(!portrait.src.endsWith('/assets/brand/portrait.jpg'))portrait.src='../assets/brand/portrait.jpg'},{once:true});
-      const expired=document.querySelector('#expired-veil');if(exp<=Date.now()){expired.hidden=false;document.querySelector('main').hidden=true;document.title='Thiệp đã hết hạn';return}
-      let value='',busy=false;const slotCount=6;
-      for(let i=0;i<slotCount;i++){const dot=document.createElement('span');dot.className='pin-slot';slots.append(dot)}
-      const dots=[...slots.children];function render(){dots.forEach((dot,i)=>dot.classList.toggle('filled',i<value.length));dots.forEach((dot,i)=>dot.classList.toggle('current',i===value.length&&value.length<slotCount));slots.setAttribute('aria-label',`${value.length} trên ${slotCount} số đã nhập`)}
-      let audioContext;function tone(freq=520,duration=.055){try{audioContext ||= new (window.AudioContext||window.webkitAudioContext)();if(audioContext.state==='suspended')audioContext.resume();const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.frequency.value=freq;osc.type='sine';gain.gain.setValueAtTime(.035,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+duration);osc.connect(gain).connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+duration)}catch{}}
-      function clear(){value=value.slice(0,-1);status.textContent='';render()}
-      function confirm(){if(busy)return;if(value.length!==pin.length){status.textContent=`Nhập đủ ${pin.length} số rồi chạm dấu xác nhận nhé.`;tone(290,.08);return}if(value!==pin){status.textContent='Chưa đúng mất rồi ✨ Thử lại một lần nữa nhé.';card.classList.remove('shake');void card.offsetWidth;card.classList.add('shake');navigator.vibrate?.(90);tone(210,.12);setTimeout(()=>{value='';render()},520);return}busy=true;status.textContent='Mở được rồi, quà đang sáng lên…';tone(740,.18);card.classList.add('success');navigator.vibrate?.([18,35,30]);sessionStorage.setItem(`birthday:pin-ok:${exp}`,'1');setTimeout(()=>location.assign(`birthday.html?${params.toString()}`),720)}
-      function enterDigit(digit){if(busy||value.length>=slotCount)return;value+=digit;status.textContent='';render();tone(420+Number(digit)*19,.045)}
-      document.querySelector('#keypad').addEventListener('click',event=>{const button=event.target.closest('button');if(!button)return;if(button.dataset.digit!==undefined)enterDigit(button.dataset.digit);else if(button.dataset.action==='delete')clear();else confirm()});
-      window.addEventListener('keydown',event=>{if(/^\d$/.test(event.key)){event.preventDefault();enterDigit(event.key)}else if(event.key==='Backspace'){event.preventDefault();clear()}else if(event.key==='Enter'){event.preventDefault();confirm()}else if(event.key==='Escape'){value='';render();status.textContent=''}});
-      render();
-    })();
+    // Kiểm tra thời hạn trước khi khởi tạo các cảnh và hiệu ứng.
+    const expiryParam = new URLSearchParams(window.location.search).get('exp');
+    let birthdayExpired = false;
+    if (expiryParam !== null && /^\d+$/.test(expiryParam)) {
+      const expiresAt = Number(expiryParam);
+      if (Number.isSafeInteger(expiresAt) && expiresAt > 0 && expiresAt <= Date.now()) {
+        birthdayExpired = true;
+        document.body.classList.add('is-expired');
+        document.body.dataset.scene = 'expired';
+        document.querySelectorAll('main .scene').forEach((scene) => {
+          scene.hidden = true;
+          scene.classList.remove('is-active', 'is-entering', 'is-open');
+        });
+        document.querySelector('#expired-screen').hidden = false;
+        document.title = 'Thiệp sinh nhật đã hết hạn';
+      }
+    }
+
+    if (!birthdayExpired) {
+    // Chỉnh lời chúc, nhãn và lựa chọn người nhận tại đây.
+    const birthdayContent = {
+      defaultRecipient: 'bạn',
+      recipients: [
+        ['bạn', 'Bạn'], ['ông', 'Ông'], ['bà', 'Bà'], ['bố', 'Bố'], ['mẹ', 'Mẹ'],
+        ['em gái', 'Em gái'], ['em trai', 'Em trai'], ['anh trai', 'Anh trai'],
+        ['chị gái', 'Chị gái'], ['người yêu', 'Người yêu']
+      ],
+      recipientRoles: {
+        ong: { value: 'ông', address: 'ông', group: 'grandparents' },
+        ba: { value: 'bà', address: 'bà', group: 'grandparents' },
+        bo: { value: 'bố', address: 'bố', group: 'parents' },
+        me: { value: 'mẹ', address: 'mẹ', group: 'parents' },
+        'anh-trai': { value: 'anh trai', address: 'anh', group: 'olderSiblings' },
+        'chi-gai': { value: 'chị gái', address: 'chị', group: 'olderSiblings' },
+        'em-trai': { value: 'em trai', address: 'em', group: 'youngerSiblings' },
+        'em-gai': { value: 'em gái', address: 'em', group: 'youngerSiblings' },
+        'nguoi-yeu': { value: 'người yêu', address: 'người yêu', group: 'romantic' }
+      },
+      customValue: 'custom',
+      copy: {
+        pageTitle: 'Chúc mừng sinh nhật',
+        openingLabel: 'Thư chúc / 01',
+        openingNote: 'Một điều nhỏ dành riêng cho {{recipient}}',
+        openingAria: 'Lời chúc sinh nhật dành cho {{recipient}}',
+        customChoice: 'Tên riêng…',
+        featuredWish: 'Mong tuổi mới của {{recipient}} luôn dịu dàng và rực rỡ',
+        letterKicker: 'GỬI ĐẾN {{recipient}}',
+        birthdayHeading: 'Chúc Mừng Sinh Nhật',
+        birthdaySubheading: 'Happy Birthday',
+        openLetter: 'Chạm nhẹ để mở thư chúc ♡ MỞ NGAY',
+        heartFieldAria: 'Những lời chúc dành cho {{recipient}} xếp thành trái tim',
+        continue: 'Tiếp tục đến dải ngân hà →',
+        canvasAria: 'Bánh sinh nhật ngân hà dáng thấp rộng dành tặng {{recipient}}, với quầng tinh vân mềm và bốn ngọn nến',
+        cosmosKicker: 'Dành tặng riêng cho {{recipient}} • 02',
+        cosmosTitle: 'Tặng {{recipient}}',
+        cosmosTitleEnding: 'cả dải ngân hà.',
+        cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để trong tim {{recipient}} luôn có một ngọn lửa riêng và tìm thấy điều tươi đẹp trên mỗi chặng đường.',
+        wishButton: 'Gửi một điều ước ✦',
+        backButton: 'Quay lại thư chúc',
+        sceneTop: 'Chòm sao sinh nhật / 2026',
+        canvasGreeting: 'happy birthday',
+        sceneOpening: 'Thư đã mở. {{wishCount}} lời chúc đang bay vào thành hình trái tim dành tặng {{recipient}}.',
+        sceneReady: 'Trái tim lời chúc đã thành hình. Tấm thiệp sinh nhật dành riêng cho {{recipient}} đã sẵn sàng.',
+        sceneToCosmos: 'Đã chuyển đến cảnh dải ngân hà dành tặng {{recipient}}.',
+        sceneToLetter: 'Đã quay lại thư chúc dành tặng {{recipient}}.',
+        wishReplies: [
+          'Điều ước dành cho {{recipient}} đã được gửi lên những vì sao ✦',
+          'Cầu mong điều mong ước sẽ tự tìm đến, dịu dàng.',
+          'Một vì sao mới vừa bật sáng trong dải ngân hà của {{recipient}}.'
+        ],
+        wishes: [
+          'Bình an', 'Rực rỡ', 'Nhiều niềm vui', 'Luôn mạnh khỏe', 'May mắn',
+          'Yêu thương', 'Mơ ước thành', 'Ngày an lành', 'Tâm hồn vui', 'Tự tin',
+          'Hạnh phúc', 'Nụ cười tươi', 'Bình yên', 'Điều kỳ diệu', 'Thành công',
+          'Vạn điều lành', 'Luôn tỏa sáng', 'Được chở che', 'Tràn hy vọng', 'Đủ đầy',
+          'Thêm trải nghiệm', 'Bạn tốt quanh', 'Ấm áp', 'Ngọt ngào', 'Thật tự do',
+          'Mãi đáng yêu', 'Gặp điều tốt', 'Sống như mơ', 'Tim an nhiên', 'Niềm vui mới',
+          'Tài năng nở', 'Luôn can đảm', 'Vững bước', 'Được lắng nghe', 'Nhiều phép màu',
+          'Mọi điều suôn sẻ', 'Cười thật nhiều', 'Thêm dịu dàng', 'Thêm rạng ngời', 'Đủ kiên trì',
+          'Gặt hái thành công', 'Thật nhiều yêu thương', 'Bầu trời xanh', 'Sớm chạm ước mơ',
+          'Mỗi ngày đẹp', 'Đón tin vui', 'Tâm trí thảnh thơi', 'Niềm tin lớn', 'Yêu đời',
+          'Được trân quý', 'Thêm khám phá', 'Nhiều sức sống', 'Vui bên nhau', 'Tươi như nắng',
+          'Bước chân nhẹ', 'Tuổi mới huy hoàng'
+        ],
+        scatterWishes: [
+          'An yên', 'Tỏa sáng', 'Mãi vui', 'Vẹn tròn', 'Duyên lành', 'Nhiều tiếng cười',
+          'Ước mơ bay xa', 'Luôn được yêu', 'Ngày mới đẹp', 'Lòng nhẹ tênh',
+          'Vạn điều tốt', 'Bình yên nhé', 'Thêm phép màu', 'Mãi rạng ngời',
+          'Niềm vui ghé thăm', 'Nắng ấm quanh năm', 'Mơ là thành', 'Luôn được chở che',
+          'Thêm nhiều yêu thương', 'Rạng ngời tuổi mới', 'Đong đầy hạnh phúc', 'Mọi điều như ý',
+          'Một năm đáng nhớ', 'Tâm hồn thảnh thơi', 'Gặp toàn điều lành', 'Vững vàng tiến bước',
+          'Tiếng cười ngân vang', 'Hạnh phúc nở hoa'
+        ]
+      },
+      recipientWishSets: {
+        grandparents: {
+          featuredWish: 'Kính chúc {{recipient}} luôn mạnh khỏe, bình an và vui vầy bên con cháu.',
+          cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để tuổi mới thật an khang, khỏe mạnh và ngày nào cũng rộn tiếng cười sum vầy.',
+          wishReplies: [
+            'Lời chúc an khang dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Mong {{recipient}} luôn khỏe mạnh, bình an và vui bên con cháu.',
+            'Một vì sao mới thắp sáng những ngày an vui của {{recipient}}.'
+          ],
+          wishes: [
+            'Thân tâm an lạc', 'Mạnh khỏe mỗi ngày', 'Bình an tuổi mới', 'Vui bên con cháu',
+            'Gia đình luôn sum vầy', 'An khang thịnh vượng', 'Tuổi mới nhiều phúc lành', 'Mỗi ngày thêm vui',
+            'Sống vui sống khỏe', 'Nụ cười an nhiên', 'Tâm hồn thảnh thơi', 'Nhà cửa luôn yên ấm',
+            '{{recipient}} luôn an vui', 'Con cháu quây quần', 'Bữa cơm thêm ấm cúng', 'Điều lành bên cạnh',
+            'Sức khỏe dồi dào', 'Niềm vui đầy nhà', 'An hưởng tuổi vàng', 'Tuổi mới bình yên',
+            'Mỗi ngày rạng rỡ', 'Vạn sự tốt lành', 'Phúc lộc đủ đầy', 'Thêm nhiều tiếng cười',
+            'Tình thân bền chặt', 'Ngày tháng thảnh thơi', 'Yên vui bên gia đình', 'Luôn được chở che',
+            'Thêm nhiều niềm vui', 'Một năm an khang'
+          ],
+          scatterWishes: [
+            'Kính chúc an khang', 'Bình an bên con cháu', 'Tuổi vàng vui khỏe', 'Phúc thọ đủ đầy',
+            'Gia đình sum vầy', 'Ngày ngày an nhiên', 'Thêm nhiều sức khỏe', 'Nụ cười rạng rỡ',
+            'Nhà luôn ấm êm', 'Niềm vui quây quần', 'Phúc lành viên mãn', 'An vui mỗi ngày'
+          ]
+        },
+        parents: {
+          featuredWish: 'Chúc {{recipient}} luôn mạnh khỏe, bình an, bớt lo toan và hạnh phúc bên gia đình.',
+          cosmosWish: 'Mong bầu trời luôn nâng đỡ {{recipient}}, để mỗi ngày đều nhẹ nhõm, gia đình sum vầy và trong tim luôn có bình an.',
+          wishReplies: [
+            'Điều ước về sức khỏe và bình an dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Mong {{recipient}} bớt lo toan, luôn khỏe mạnh và hạnh phúc bên gia đình.',
+            'Một vì sao mới thắp sáng những ngày an yên của {{recipient}}.'
+          ],
+          wishes: [
+            'Mạnh khỏe mỗi ngày', 'Bình an bên gia đình', 'Bớt đi lo toan', 'Ngày ngày thảnh thơi',
+            'Nhà mình luôn vui', '{{recipient}} luôn an yên', 'Hạnh phúc đủ đầy', 'Sức khỏe dồi dào',
+            'Bữa cơm sum vầy', 'Nhiều niềm vui mới', 'Mọi điều nhẹ nhàng', 'Gia đình đầm ấm',
+            'Nụ cười luôn tươi', 'Vạn sự bình an', 'Thêm nhiều sức khỏe', 'An vui bên người thân',
+            'Ngày tháng thảnh thơi', 'Bớt điều muộn phiền', 'Tổ ấm luôn hạnh phúc', 'Niềm vui quanh nhà',
+            'Tâm trí an nhiên', 'Mọi việc hanh thông', 'Một năm yên ấm', 'Yên lòng bên gia đình',
+            'Thêm nhiều tiếng cười', 'Luôn được chở che', 'Sống vui mỗi ngày', 'Bình yên trong tim',
+            'Nhà luôn sum họp', 'Tuổi mới an lành'
+          ],
+          scatterWishes: [
+            'Khỏe mạnh an vui', 'Gia đình hạnh phúc', 'Bớt lo toan nhé', 'Bình an mỗi ngày',
+            'Nhiều niềm vui mới', 'Bữa cơm sum họp', 'Tâm hồn thảnh thơi', 'Nụ cười luôn nở',
+            'Nhà mình yên ấm', 'Sức khỏe dồi dào', 'Mọi điều suôn sẻ', 'Hạnh phúc quanh năm'
+          ]
+        },
+        olderSiblings: {
+          featuredWish: 'Chúc {{recipient}} công việc thuận lợi, thành công rực rỡ và mỗi ngày đều đầy niềm vui, may mắn.',
+          cosmosWish: 'Mong mọi dự định của {{recipient}} hanh thông, sự nghiệp thăng hoa và nhiều cơ hội tốt luôn mở ra trên mỗi chặng đường.',
+          wishReplies: [
+            'Điều ước thành công dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Chúc {{recipient}} công việc thuận lợi, may mắn và luôn có nhiều niềm vui.',
+            'Một vì sao mới soi đường cho những dự định của {{recipient}}.'
+          ],
+          wishes: [
+            'Công việc thuận lợi', 'Sự nghiệp thăng hoa', 'Thành công rực rỡ', 'May mắn đồng hành',
+            'Dự định hanh thông', 'Cơ hội rộng mở', 'Mọi kế hoạch thành công', '{{recipient}} luôn tỏa sáng',
+            'Bước tiến vững vàng', 'Nhiều niềm vui mới', 'Gặt hái thành công', 'Thăng tiến như ý',
+            'Đồng nghiệp quý mến', 'Tài năng được ghi nhận', 'Mục tiêu sớm thành', 'Tự tin dẫn lối',
+            'Công danh rạng rỡ', 'Thuận buồm xuôi gió', 'Sáng kiến nở hoa', 'May mắn quanh năm',
+            'Thêm nhiều cơ hội', 'Mỗi ngày đầy hứng khởi', 'Con đường rộng mở', 'Thành tựu đáng tự hào',
+            'Tâm trí thảnh thơi', 'Niềm vui nối tiếp', 'Tài lộc đủ đầy', 'Vững bước thành công',
+            'Năm mới bứt phá', 'Vạn điều như ý'
+          ],
+          scatterWishes: [
+            'Công việc hanh thông', 'Thành công nối tiếp', 'May mắn ghé thăm', 'Cơ hội mới mở ra',
+            'Sự nghiệp rạng danh', 'Dự định thành công', 'Nhiều niềm vui nhé', 'Thăng tiến thuận lợi',
+            'Bứt phá rực rỡ', 'Vững vàng tiến bước', 'Tài lộc dồi dào', 'Luôn gặp điều lành'
+          ]
+        },
+        youngerSiblings: {
+          featuredWish: 'Chúc {{recipient}} luôn vui tươi, tự tin, học tập tiến bộ và có thật nhiều trải nghiệm đẹp.',
+          cosmosWish: 'Mong tuổi mới của {{recipient}} luôn rạng rỡ, học tập suôn sẻ, mỗi ngày đầy niềm vui và có thêm thật nhiều trải nghiệm đáng nhớ.',
+          wishReplies: [
+            'Điều ước về một năm học tập và trải nghiệm thật vui dành cho {{recipient}} đã gửi lên những vì sao ✦',
+            'Chúc {{recipient}} luôn tự tin, học tập tiến bộ và vui hết mình.',
+            'Một vì sao mới mở ra hành trình nhiều trải nghiệm đẹp cho {{recipient}}.'
+          ],
+          wishes: [
+            'Học tập tiến bộ', 'Tự tin tỏa sáng', 'Cuộc sống suôn sẻ', 'Nhiều trải nghiệm đẹp',
+            'Ngày mới rộn vui', 'Khám phá thật nhiều', 'Ước mơ bay xa', 'Tuổi mới rực rỡ',
+            '{{recipient}} luôn vui khỏe', 'Bạn bè quý mến', 'Tài năng nở rộ', 'Mỗi ngày một điều hay',
+            'Luôn tự tin nhé', 'Học hành như ý', 'Thành công từng bước', 'Tiếng cười ngân vang',
+            'Thêm nhiều khám phá', 'Niềm vui quanh năm', 'Mong ước thành công', 'Tương lai rộng mở',
+            'Vững vàng trưởng thành', 'Sức khỏe dồi dào', 'Đón nhiều tin vui', 'Một năm đáng nhớ',
+            'Thật nhiều năng lượng', 'Ngày nào cũng vui', 'Gặp toàn điều tốt', 'Mỗi bước thêm vui',
+            'Học điều mình thích', 'Tỏa sáng theo cách riêng'
+          ],
+          scatterWishes: [
+            'Tự tin tiến bước', 'Học vui mỗi ngày', 'Nhiều điều mới lạ', 'Trải nghiệm tuyệt vời',
+            'Ước mơ thành thật', 'Bạn bè quanh mình', 'Tuổi trẻ rạng ngời', 'Luôn vui khỏe nhé',
+            'Khám phá chân trời', 'Năng lượng căng tràn', 'Ngày mới thật vui', 'Thành công như ý'
+          ]
+        },
+        romantic: {
+          featuredWish: 'Mong {{recipient}} luôn được yêu thương, rạng rỡ và cùng nhau viết tiếp những ngày thật đẹp.',
+          cosmosWish: 'Mong dải ngân hà này nhắc {{recipient}} rằng mình luôn có nhau, cùng đồng hành, yêu thương và làm cho mỗi ngày thêm rạng rỡ.',
+          wishReplies: [
+            'Điều ước yêu thương dành cho {{recipient}} đã bay lên những vì sao ✦',
+            'Mong chúng ta luôn đồng hành, chở che và làm nhau hạnh phúc.',
+            'Một vì sao mới thắp sáng hành trình của hai chúng ta.'
+          ],
+          wishes: [
+            'Luôn được yêu thương', 'Mãi đồng hành bên nhau', 'Cùng nhau rạng rỡ', 'Hạnh phúc trong vòng tay',
+            'Tình yêu thêm bền chặt', 'Mãi là bình yên của nhau', '{{recipient}} luôn được trân quý', 'Nắm tay qua năm tháng',
+            'Nụ cười dành cho nhau', 'Thêm nhiều kỷ niệm đẹp', 'Cùng ngắm những vì sao', 'Một tình yêu dịu dàng',
+            'Bên nhau mỗi sớm mai', 'Ngọt ngào từng khoảnh khắc', 'Luôn lắng nghe nhau', 'Thương nhau dài lâu',
+            'Hạnh phúc giản đơn thôi', 'Cùng đi muôn nơi', 'Chung một nhịp tim', 'Rạng rỡ bên nhau',
+            'Yêu thương đầy ắp', 'Mãi chọn ở cạnh nhau', 'Bình yên trong ánh mắt', 'Năm tháng luôn có nhau',
+            'Dịu dàng nắm tay nhau', 'Chở che những giấc mơ', 'Một đời cùng bước', 'Niềm vui có đôi',
+            'Tim luôn hướng về nhau', 'Thêm nhiều ngày đáng nhớ'
+          ],
+          scatterWishes: [
+            'Mãi bên nhau nhé', 'Yêu thương đong đầy', 'Cùng nhau mơ ước', 'Hạnh phúc có đôi',
+            'Nắm tay thật lâu', 'Mãi rạng rỡ nhé', 'Luôn được yêu thương', 'Chung một hành trình',
+            'Thêm nhiều kỷ niệm', 'Bình yên cạnh nhau', 'Cùng nhau trưởng thành', 'Thương nhau mỗi ngày'
+          ]
+        }
+      },
+      cake: {
+        lowerHalfWidth: 136,
+        lowerTop: -50,
+        lowerBottom: 50,
+        upperHalfWidth: 88.4,
+        upperTop: -126,
+        upperBottom: -37,
+        lowerSurfaceHeight: 21,
+        upperSurfaceHeight: 16,
+        haloDustCount: 70,
+        haloDustRadiusMin: 1.5,
+        haloDustRadiusMax: 3,
+        haloDustField: {
+          centerY: -33,
+          radiusXMin: 170,
+          radiusXMaxExclusive: 270,
+          radiusYMin: 72,
+          radiusYMaxExclusive: 97
+        },
+        flameGlow: 10,
+        flameHaloRadius: 18,
+        titleOffset: 222
+      }
+    };
+    const sceneOne = document.querySelector('#scene-one');
+    const sceneTwo = document.querySelector('#scene-two');
+    const openLetter = document.querySelector('#open-letter');
+    const continueOne = document.querySelector('#continue-one');
+    const backOne = document.querySelector('#back-one');
+    const heartField = document.querySelector('#heart-field');
+    const wishButton = document.querySelector('#wish-button');
+    const wishStatus = document.querySelector('#wish-status');
+    const sceneStatus = document.querySelector('#scene-status');
+    const letterTitle = document.querySelector('#scene-one-title');
+    const cosmosTitle = document.querySelector('#scene-two-title');
+    const canvas = document.querySelector('#galaxy-canvas');
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let reduceMotion = motionPreference.matches;
+    let recipient = birthdayContent.defaultRecipient;
+    let activeCopy = birthdayContent.copy;
+    let currentSceneStatus = '';
+    let currentWishReply = -1;
+
+    function personalize(copy) {
+      return copy
+        .replaceAll('{{recipient}}', recipient)
+        .replaceAll('{{wishCount}}', String(activeCopy.wishes.length));
+    }
+
+    function setRecipientText() {
+      document.title = activeCopy.pageTitle;
+      document.querySelector('.one-top').setAttribute('aria-label', personalize(activeCopy.openingAria));
+      document.querySelector('#one-top-label').textContent = activeCopy.openingLabel;
+      document.querySelector('#one-top-note').textContent = personalize(activeCopy.openingNote);
+      document.querySelector('#letter-kicker').textContent = personalize(activeCopy.letterKicker);
+      const subtitle = document.createElement('span');
+      subtitle.textContent = activeCopy.birthdaySubheading;
+      letterTitle.replaceChildren(document.createTextNode(activeCopy.birthdayHeading), subtitle);
+      document.querySelector('#open-letter').textContent = activeCopy.openLetter;
+      heartField.setAttribute('aria-label', personalize(activeCopy.heartFieldAria));
+      continueOne.textContent = activeCopy.continue;
+      canvas.setAttribute('aria-label', personalize(activeCopy.canvasAria));
+      const titleEnding = document.createElement('em');
+      titleEnding.textContent = activeCopy.cosmosTitleEnding;
+      cosmosTitle.replaceChildren(document.createTextNode(personalize(activeCopy.cosmosTitle) + ' '), titleEnding);
+      document.querySelector('#cosmos-kicker').textContent = personalize(activeCopy.cosmosKicker);
+      document.querySelector('#cosmos-wish').textContent = personalize(activeCopy.cosmosWish);
+      wishButton.textContent = activeCopy.wishButton;
+      backOne.replaceChildren(document.createElement('span'), document.createTextNode(activeCopy.backButton));
+      backOne.firstElementChild.setAttribute('aria-hidden', 'true');
+      backOne.firstElementChild.textContent = '←';
+      document.querySelector('#scene-two-top').textContent = activeCopy.sceneTop;
+      if (currentSceneStatus) sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
+      if (currentWishReply >= 0) wishStatus.textContent = personalize(activeCopy.wishReplies[currentWishReply]);
+      canvas.dataset.cakeBodyRatio = String(
+        (birthdayContent.cake.lowerBottom + 18 - (birthdayContent.cake.lowerTop - 24))
+          / (birthdayContent.cake.lowerHalfWidth * 2)
+      );
+      canvas.dataset.cakeTierCount = '2';
+      canvas.dataset.cakeLowerHalfWidth = String(birthdayContent.cake.lowerHalfWidth);
+      canvas.dataset.cakeUpperHalfWidth = String(birthdayContent.cake.upperHalfWidth);
+      canvas.dataset.cakeUpperTop = String(birthdayContent.cake.upperTop);
+      canvas.dataset.cakeUpperBottom = String(birthdayContent.cake.upperBottom);
+      canvas.dataset.cakeUpperWidthRatio = String(
+        birthdayContent.cake.upperHalfWidth / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakeUpperBaseCenterY = String(birthdayContent.cake.upperBottom - 13);
+      canvas.dataset.cakeLowerTopY = String(birthdayContent.cake.lowerTop);
+      canvas.dataset.cakeUpperBaseRadiusY = String(
+        birthdayContent.cake.upperHalfWidth * birthdayContent.cake.lowerSurfaceHeight
+          / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakePerspectiveRatio = String(
+        birthdayContent.cake.lowerSurfaceHeight / birthdayContent.cake.lowerHalfWidth
+      );
+      canvas.dataset.cakeLowerBottomY = String(birthdayContent.cake.lowerBottom);
+      canvas.dataset.auraStyle = 'soft-irregular';
+      canvas.dataset.flameGlow = String(birthdayContent.cake.flameGlow);
+      canvas.dataset.flameHaloRadius = String(birthdayContent.cake.flameHaloRadius);
+      canvas.dataset.candleCount = '4';
+      canvas.dataset.creamRimTierCount = '2';
+      canvas.dataset.topRimPearlsPerTier = '18';
+      canvas.dataset.lowerRimPearlsPerTier = '17';
+      canvas.dataset.bottomRimArc = 'front-half';
+      canvas.dataset.nebulaTextureTierCount = '2';
+      canvas.dataset.candleWash = 'warm-soft';
+      canvas.dataset.dustCount = String(32 + birthdayContent.cake.haloDustCount);
+      canvas.dataset.haloDustCount = String(birthdayContent.cake.haloDustCount);
+      canvas.dataset.haloDustRadiusMin = String(birthdayContent.cake.haloDustRadiusMin);
+      canvas.dataset.haloDustRadiusMax = String(birthdayContent.cake.haloDustRadiusMax);
+      const dustField = birthdayContent.cake.haloDustField;
+      canvas.dataset.haloDustRadiusXMin = String(dustField.radiusXMin);
+      canvas.dataset.haloDustRadiusXMaxExclusive = String(dustField.radiusXMaxExclusive);
+      canvas.dataset.haloDustRadiusYMin = String(dustField.radiusYMin);
+      canvas.dataset.haloDustRadiusYMaxExclusive = String(dustField.radiusYMaxExclusive);
+      canvas.dataset.haloDustSpreadX = String(dustField.radiusXMaxExclusive - 1 + 4);
+      canvas.dataset.haloDustSpreadYMin = String(dustField.centerY - (dustField.radiusYMaxExclusive - 1) - 3);
+      canvas.dataset.haloDustSpreadYMax = String(dustField.centerY + (dustField.radiusYMaxExclusive - 1) + 3);
+      canvas.dataset.sparkleCount = '12';
+      canvas.dataset.glintCount = '8';
+      canvas.dataset.flameScale = '.42';
+      const feature = heartField.querySelector('.feature');
+      if (feature) feature.textContent = personalize(activeCopy.featuredWish);
+    }
+
+    function syncRecipientFromLocation() {
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get('to');
+      const normalizedRequested = requested?.trim().toLocaleLowerCase('vi') || '';
+      const preset = birthdayContent.recipients.find(([value]) =>
+        normalizedRequested && value.toLocaleLowerCase('vi') === normalizedRequested);
+      const recipientRole = Object.entries(birthdayContent.recipientRoles)
+        .find(([, role]) => role.value.toLocaleLowerCase('vi') === normalizedRequested);
+      const roleSlug = params.get('role') || '';
+      const explicitRole = Object.prototype.hasOwnProperty.call(birthdayContent.recipientRoles, roleSlug)
+        ? birthdayContent.recipientRoles[roleSlug]
+        : null;
+      const role = recipientRole?.[1] || explicitRole;
+      if (preset) {
+        recipient = role ? role.address : preset[0];
+      } else if (requested && requested.trim()) {
+        recipient = requested.trim();
+      } else {
+        recipient = birthdayContent.defaultRecipient;
+      }
+      activeCopy = role
+        ? { ...birthdayContent.copy, ...birthdayContent.recipientWishSets[role.group] }
+        : birthdayContent.copy;
+    }
+
+    syncRecipientFromLocation();
+    setRecipientText();
+
+    const style = document.createElement('style');
+    style.textContent = '.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}';
+    document.head.appendChild(style);
+
+    const wishes = activeCopy.wishes.map(personalize);
+    function makeCard(text, className, x, y, rotation, scale, color, width, height) {
+      const card = document.createElement('div');
+      card.className = `wish-card ${className}`;
+      card.textContent = text;
+      card.style.setProperty('--x', `${x}px`);
+      card.style.setProperty('--y', `${y}px`);
+      card.style.setProperty('--r', `${rotation}deg`);
+      card.style.setProperty('--s', scale);
+      if (width) card.style.setProperty('--card-w', `${width}px`);
+      if (height) card.style.setProperty('--card-h', `${height}px`);
+      if (color) card.style.setProperty('--paper', color);
+      if (className.split(' ').includes('heart-card')) {
+        card.style.height = `${height}px`;
+        card.style.minHeight = `${height}px`;
+        card.style.padding = `${Math.max(2, Math.min(4, width * .07))}px`;
+        card.style.fontSize = `${Math.max(7, Math.min(9.5, width * .16, height * .22))}px`;
+      }
+      if (className.split(' ').includes('edge-card')) {
+        card.style.height = `${height}px`;
+        card.style.minHeight = `${height}px`;
+        card.style.padding = `${Math.max(1, Math.min(3, height / 10))}px`;
+        card.style.fontSize = `${Math.max(6, Math.min(8, width * .16, height * .22))}px`;
+      }
+      return card;
+    }
+
+    function getHeartOutline(count, width, height, preserveNotchAndTip = false) {
+      const samples = 360;
+      const hasCenterTip = preserveNotchAndTip && count % 2 === 1;
+      const halfCount = hasCenterTip ? (count - 1) / 2 : Math.floor(count / 2);
+      const startAngle = preserveNotchAndTip ? .52 : 0;
+      const endAngle = preserveNotchAndTip ? Math.PI - .52 : Math.PI;
+      const rightSide = [];
+      let totalLength = 0;
+      let previous;
+      for (let i = 0; i <= samples; i++) {
+        const angle = startAngle + i / samples * (endAngle - startAngle);
+        const normalizedX = Math.sin(angle) ** 3;
+        const normalizedY = -(13 * Math.cos(angle) - 5 * Math.cos(2 * angle)
+          - 2 * Math.cos(3 * angle) - Math.cos(4 * angle));
+        const point = {
+          x: normalizedX * width / 2,
+          y: (normalizedY - 6) * height / 22
+        };
+        if (previous) totalLength += Math.hypot(point.x - previous.x, point.y - previous.y);
+        rightSide.push({ ...point, length: totalLength });
+        previous = point;
+      }
+
+      const rightPoints = [];
+      let sampleIndex = 0;
+      for (let i = 0; i < halfCount; i++) {
+        const target = totalLength * (i + .5) / halfCount;
+        while (sampleIndex < rightSide.length - 1 && rightSide[sampleIndex].length < target) sampleIndex++;
+        const end = rightSide[sampleIndex];
+        const start = rightSide[Math.max(0, sampleIndex - 1)];
+        const segmentLength = end.length - start.length || 1;
+        const progress = (target - start.length) / segmentLength;
+        rightPoints.push({
+          x: start.x + (end.x - start.x) * progress,
+          y: start.y + (end.y - start.y) * progress
+        });
+      }
+      const leftPoints = rightPoints.slice().reverse().map(point => ({ x: -point.x, y: point.y }));
+      if (hasCenterTip) return [...rightPoints, { x: 0, y: height / 2 }, ...leftPoints];
+      return [...rightPoints, ...leftPoints].slice(0, count);
+    }
+
+    function heartCardBounds(point, width, height, rotation) {
+      const radians = Math.abs(rotation) * Math.PI / 180;
+      const halfWidth = (width * Math.cos(radians) + height * Math.sin(radians)) / 2 + 3;
+      const halfHeight = (height * Math.cos(radians) + width * Math.sin(radians)) / 2 + 3;
+      return { left: point.x - halfWidth, right: point.x + halfWidth, top: point.y - halfHeight, bottom: point.y + halfHeight };
+    }
+
+    function overlaps(a, b) {
+      return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    }
+
+    function makeEdgeSlots(rect, count, cardWidth, cardHeight, occupied, safeBounds) {
+      if (count <= 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const gap = 4;
+      const minWidth = Math.max(32, cardWidth - 10);
+      const minHeight = Math.max(24, cardHeight - 10);
+      const maxShrink = Math.ceil(Math.max((cardWidth - minWidth) / 2, (cardHeight - minHeight) / 2));
+      for (let shrink = 0; shrink <= maxShrink; shrink++) {
+        const width = Math.max(minWidth, cardWidth - shrink * 2);
+        const height = Math.max(minHeight, cardHeight - shrink * 2);
+        const rotation = 6 * Math.PI / 180;
+        const halfWidth = (width * Math.cos(rotation) + height * Math.sin(rotation)) / 2 + 1;
+        const halfHeight = (height * Math.cos(rotation) + width * Math.sin(rotation)) / 2 + 1;
+        const availableWidth = safeBounds.right - safeBounds.left - halfWidth * 2;
+        const availableHeight = safeBounds.bottom - safeBounds.top - halfHeight * 2;
+        if (availableWidth < 0 || availableHeight < 0) continue;
+
+        const stepX = halfWidth * 2 + gap;
+        const stepY = halfHeight * 2 + gap;
+        const columns = Math.floor((availableWidth + gap) / stepX) + 1;
+        const rows = Math.floor((availableHeight + gap) / stepY) + 1;
+        const firstX = (safeBounds.left + safeBounds.right - (columns - 1) * stepX) / 2;
+        const firstY = (safeBounds.top + safeBounds.bottom - (rows - 1) * stepY) / 2;
+        const pairs = [];
+        for (let row = 0; row < rows; row++) {
+          for (let column = 0; column < columns; column++) {
+            const mirrorRow = rows - row - 1;
+            const mirrorColumn = columns - column - 1;
+            if (row > mirrorRow || (row === mirrorRow && column > mirrorColumn)) continue;
+            const points = [{
+              x: firstX + column * stepX,
+              y: firstY + row * stepY
+            }];
+            if (row !== mirrorRow || column !== mirrorColumn) {
+              points.push({
+                x: firstX + mirrorColumn * stepX,
+                y: firstY + mirrorRow * stepY
+              });
+            } else if (count % 2 === 0) {
+              continue;
+            }
+            pairs.push({
+              points,
+              ring: Math.min(row, mirrorRow, column, mirrorColumn),
+              angle: Math.atan2(points[0].y - (safeBounds.top + safeBounds.bottom) / 2,
+                points[0].x - (safeBounds.left + safeBounds.right) / 2)
+            });
+          }
+        }
+        pairs.sort((a, b) => a.ring - b.ring || a.angle - b.angle);
+
+        const slots = [];
+        const placed = occupied.map(bounds => ({ ...bounds }));
+        for (const pair of pairs) {
+          const pairBounds = pair.points.map(point => ({
+            left: point.x - halfWidth,
+            right: point.x + halfWidth,
+            top: point.y - halfHeight,
+            bottom: point.y + halfHeight
+          }));
+          if (pairBounds.some(bounds => placed.some(other => overlaps(bounds, other)))) continue;
+          slots.push(...pair.points);
+          placed.push(...pairBounds);
+          if (slots.length === count) {
+            return { slots, width, height };
+          }
+        }
+      }
+
+      return { slots: [], width: 1, height: 1 };
+    }
+
+    function makeSideGridSlots(count, cardWidth, cardHeight, occupied, safeBounds, heartWidth, heartCardWidth, margin = 52) {
+      if (count <= 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const pairLimit = count - (count % 2);
+      if (pairLimit === 0) return { slots: [], width: cardWidth, height: cardHeight };
+      const gap = 8;
+      const halfWidth = cardWidth / 2 + 1;
+      const halfHeight = cardHeight / 2 + 1;
+      const availableHeight = safeBounds.bottom - safeBounds.top - halfHeight * 2;
+      const leftMinimum = safeBounds.left + halfWidth;
+      const leftMaximum = -heartWidth / 2 - heartCardWidth / 2 - margin - halfWidth;
+      const sideWidth = leftMaximum - leftMinimum;
+      if (sideWidth < 0 || availableHeight < 0) return { slots: [], width: cardWidth, height: cardHeight };
+
+      const stepX = halfWidth * 2 + gap;
+      const stepY = halfHeight * 2 + gap;
+      const columns = Math.floor(sideWidth / stepX) + 1;
+      const rows = Math.floor(availableHeight / stepY) + 1;
+      const firstX = leftMinimum + (sideWidth - (columns - 1) * stepX) / 2;
+      const firstY = safeBounds.top + halfHeight + (availableHeight - (rows - 1) * stepY) / 2;
+      const slots = [];
+      const placed = occupied.map(bounds => ({ ...bounds }));
+
+      for (let row = 0; row < rows; row++) {
+        const y = firstY + row * stepY;
+        for (let column = 0; column < columns; column++) {
+          const x = firstX + column * stepX;
+          const pair = [{ x: -x, y }, { x, y }];
+          const pairBounds = pair.map(point => ({
+            left: point.x - halfWidth,
+            right: point.x + halfWidth,
+            top: point.y - halfHeight,
+            bottom: point.y + halfHeight
+          }));
+          if (pairBounds.some(bounds => placed.some(other => overlaps(bounds, other)))) continue;
+          slots.push(...pair);
+          placed.push(...pairBounds);
+          if (slots.length >= pairLimit) return { slots: slots.slice(0, pairLimit), width: cardWidth, height: cardHeight };
+        }
+      }
+      return { slots, width: cardWidth, height: cardHeight };
+    }
+
+    function buildHeart() {
+      heartField.replaceChildren();
+      const rect = heartField.getBoundingClientRect();
+      const mobile = rect.width < 768;
+      heartField.dataset.layoutViewportWidth = String(rect.width);
+      heartField.dataset.layoutViewportHeight = String(rect.height);
+      const header = sceneOne.querySelector('.one-top').getBoundingClientRect();
+      const continueBounds = continueOne.getBoundingClientRect();
+      const safeBounds = {
+        left: -rect.width / 2 + 12,
+        right: rect.width / 2 - 12,
+        top: header.bottom - rect.top - rect.height / 2 + 12,
+        bottom: continueBounds.top - rect.top - rect.height / 2 - 12
+      };
+      const safeWidth = safeBounds.right - safeBounds.left;
+      const safeHeight = safeBounds.bottom - safeBounds.top;
+      const safeCenterY = (safeBounds.top + safeBounds.bottom) / 2;
+      const compactLandscape = mobile && rect.width > rect.height;
+      const cardWidth = compactLandscape ? 30 : mobile ? Math.max(30, Math.min(42, safeWidth * .105)) : 58;
+      const cardHeight = compactLandscape ? 24 : mobile ? Math.max(26, Math.min(34, cardWidth * .88)) : 42;
+      const requestedEdgeCardWidth = mobile ? Math.max(30, Math.min(38, safeWidth * .095)) : 48;
+      const requestedEdgeCardHeight = mobile ? Math.max(24, Math.min(30, requestedEdgeCardWidth * .82)) : 34;
+      const maxHeartHeight = Math.max(80, (safeHeight - cardHeight - 14) / 1.205);
+      const desktopHeartWidthLimit = Math.min(safeWidth * .88,
+        safeWidth - 2 * (cardWidth / 2 + 52 + requestedEdgeCardWidth + 6));
+      const heartWidth = Math.min(
+        mobile ? safeWidth * (compactLandscape ? .7 : .72) : desktopHeartWidthLimit,
+        maxHeartHeight * 1.16
+      );
+      const heartHeight = Math.min(heartWidth, maxHeartHeight);
+      const centerY = safeCenterY;
+      const heartCardCount = mobile ? 16 : 19;
+      const papers = ['#fffdf5', '#fff4f1', '#fff9e8', '#fdf4ff', '#f0f7ff', '#fff5e7'];
+      const featureWidth = mobile ? Math.min(150, Math.max(124, safeWidth * .42)) : 178;
+      const featureHeight = mobile ? Math.min(108, Math.max(88, safeHeight * .18)) : 116;
+      const featureBounds = {
+        left: -featureWidth / 2 - 8,
+        right: featureWidth / 2 + 8,
+        top: centerY - featureHeight / 2 - 8,
+        bottom: centerY + featureHeight / 2 + 8
+      };
+      // Tâm đường cong được tính theo chu vi thật, tạo viền tim rỗng quanh tấm thiệp trung tâm.
+      const outline = getHeartOutline(heartCardCount, heartWidth, heartHeight, !mobile);
+      const heartCards = [];
+      const occupiedHeartBounds = [featureBounds];
+      const halfHeartCardCount = Math.floor(heartCardCount / 2);
+      for (let pairIndex = 0; pairIndex < halfHeartCardCount; pairIndex++) {
+        const rightPoint = outline[pairIndex];
+        const leftPoint = outline[heartCardCount - 1 - pairIndex];
+        const endpointGap = mobile && (pairIndex === 0 || pairIndex === halfHeartCardCount - 1)
+          ? cardWidth * .7
+          : 0;
+        const pairX = Math.max(endpointGap, Math.abs(rightPoint.x), Math.abs(leftPoint.x));
+        const rotation = ((pairIndex % 5) - 2) * 1.5;
+        const pair = [
+          { index: pairIndex, side: 1 },
+          { index: heartCardCount - 1 - pairIndex, side: -1 }
+        ].map(({ index, side }) => {
+          const card = makeCard(
+            wishes[index],
+            'heart-card',
+            side * pairX,
+            rightPoint.y + centerY,
+            rotation * side,
+            mobile ? .94 + (pairIndex % 3) * .025 : 1,
+            papers[pairIndex % papers.length],
+            cardWidth,
+            cardHeight
+          );
+          card.dataset.sequence = String(index);
+          heartField.appendChild(card);
+          return { card, index, side };
+        });
+        const halfCardExtent = Math.max(...pair.map(({ card }) => Math.max(card.offsetWidth, card.offsetHeight) / 2 + 3));
+        const maxOutward = mobile ? Math.max(0, Math.min(96, safeBounds.right - pairX - halfCardExtent)) : 0;
+        let pairBounds = [];
+        for (let outward = 0; outward <= maxOutward; outward += 4) {
+          const bounds = pair.map(({ card, side }) => {
+            const point = { x: side * (pairX + outward), y: rightPoint.y + centerY };
+            card.style.setProperty('--x', `${point.x}px`);
+            card.style.setProperty('--y', `${point.y}px`);
+            return heartCardBounds(point, card.offsetWidth, card.offsetHeight, rotation);
+          });
+          const insideSafeArea = bounds.every(box => box.left >= safeBounds.left
+            && box.right <= safeBounds.right
+            && box.top >= safeBounds.top
+            && box.bottom <= safeBounds.bottom);
+          const clearOfCards = bounds.every(box => occupiedHeartBounds.every(other => !overlaps(box, other)));
+          if (insideSafeArea && clearOfCards && !overlaps(bounds[0], bounds[1])) {
+            pairBounds = bounds;
+            break;
+          }
+        }
+        if (pairBounds.length === 0 && mobile) {
+          const baseY = rightPoint.y + centerY;
+          const preferredDirection = Math.sign(rightPoint.y) || 1;
+          for (let vertical = 4; vertical <= 96 && pairBounds.length === 0; vertical += 4) {
+            for (const direction of [preferredDirection, -preferredDirection]) {
+              const maxVertical = direction > 0
+                ? safeBounds.bottom - baseY - halfCardExtent
+                : baseY - safeBounds.top - halfCardExtent;
+              if (vertical > maxVertical) continue;
+              for (let outward = 0; outward <= maxOutward; outward += 4) {
+                const bounds = pair.map(({ card, side }) => {
+                  const point = {
+                    x: side * (pairX + outward),
+                    y: baseY + direction * vertical
+                  };
+                  card.style.setProperty('--x', `${point.x}px`);
+                  card.style.setProperty('--y', `${point.y}px`);
+                  return heartCardBounds(point, card.offsetWidth, card.offsetHeight, rotation);
+                });
+                const insideSafeArea = bounds.every(box => box.left >= safeBounds.left
+                  && box.right <= safeBounds.right
+                  && box.top >= safeBounds.top
+                  && box.bottom <= safeBounds.bottom);
+                const clearOfCards = bounds.every(box => occupiedHeartBounds.every(other => !overlaps(box, other)));
+                if (insideSafeArea && clearOfCards && !overlaps(bounds[0], bounds[1])) {
+                  pairBounds = bounds;
+                  break;
+                }
+              }
+              if (pairBounds.length > 0) break;
+            }
+          }
+        }
+        if (pairBounds.length === 0 && !mobile) {
+          pairBounds = pair.map(({ card, side }) => {
+            const point = { x: side * pairX, y: rightPoint.y + centerY };
+            card.style.setProperty('--x', `${point.x}px`);
+            card.style.setProperty('--y', `${point.y}px`);
+            return heartCardBounds(point, card.offsetWidth, card.offsetHeight, rotation);
+          });
+        }
+        if (pairBounds.length === 0) {
+          pair.forEach(({ card }) => card.remove());
+          continue;
+        }
+        pair.forEach((item, index) => heartCards.push({ card: item.card, bounds: pairBounds[index] }));
+        occupiedHeartBounds.push(...pairBounds);
+      }
+
+      if (!mobile && heartCardCount % 2 === 1) {
+        const tipIndex = halfHeartCardCount;
+        const tip = outline[tipIndex];
+        const card = makeCard(wishes[tipIndex], 'heart-card', 0, tip.y + centerY, 0, 1,
+          papers[tipIndex % papers.length], cardWidth, cardHeight);
+        card.dataset.sequence = String(tipIndex);
+        heartField.appendChild(card);
+        const bounds = heartCardBounds({ x: 0, y: tip.y + centerY }, card.offsetWidth, card.offsetHeight, 0);
+        const insideSafeArea = bounds.left >= safeBounds.left && bounds.right <= safeBounds.right
+          && bounds.top >= safeBounds.top && bounds.bottom <= safeBounds.bottom;
+        const clearOfCards = occupiedHeartBounds.every(other => !overlaps(bounds, other));
+        if (insideSafeArea && clearOfCards) {
+          heartCards.push({ card, bounds });
+          occupiedHeartBounds.push(bounds);
+        } else {
+          card.remove();
+        }
+      }
+
+      const occupied = occupiedHeartBounds;
+      const edgeWishCount = mobile ? Math.min(4, wishes.length - heartCardCount) : wishes.length - heartCardCount;
+      const edgeWishes = wishes.slice(heartCardCount, heartCardCount + edgeWishCount);
+      const allScatterWishes = activeCopy.scatterWishes.map(personalize);
+      const scatterWishes = mobile ? allScatterWishes.slice(0, 4) : allScatterWishes;
+      const edgeCount = edgeWishCount + scatterWishes.length;
+      const edgeLayout = mobile
+        ? makeEdgeSlots(rect, edgeCount, requestedEdgeCardWidth, requestedEdgeCardHeight, occupied, safeBounds)
+        : makeSideGridSlots(edgeCount, requestedEdgeCardWidth, requestedEdgeCardHeight,
+          occupied, safeBounds, heartWidth, cardWidth, 52);
+      const { slots: edgeSlots, width: edgeCardWidth, height: edgeCardHeight } = edgeLayout;
+      heartField.dataset.layout = 'responsive-heart-outline';
+      heartField.dataset.heartCardCount = String(heartCards.length);
+      heartField.dataset.heartWidth = String(heartWidth);
+      heartField.dataset.heartHeight = String(heartHeight);
+      heartField.dataset.safeTop = String(safeBounds.top + rect.height / 2);
+      heartField.dataset.safeBottom = String(safeBounds.bottom + rect.height / 2);
+      heartField.dataset.safeInset = '12';
+      heartField.dataset.edgeCardCount = String(edgeSlots.length);
+      let edgeIndex = 0;
+      scatterWishes.forEach((wish, index) => {
+        const point = edgeSlots[edgeIndex++];
+        if (!point) return;
+        heartField.appendChild(makeCard(wish, 'scatter edge-card', point.x, point.y,
+          ((index % 5) - 2) * 3, .86, index % 2 ? '#fff7dd' : '#fff3f4',
+          edgeCardWidth, edgeCardHeight));
+      });
+      edgeWishes.forEach((wish, index) => {
+        const point = edgeSlots[edgeIndex++];
+        if (!point) return;
+        const card = makeCard(wish, 'edge-card overflow-card', point.x, point.y,
+          ((index % 5) - 2) * 3, .86, papers[index % papers.length], edgeCardWidth, edgeCardHeight);
+        card.dataset.sequence = String(heartCardCount + index);
+        heartField.appendChild(card);
+      });
+
+      const feature = makeCard(
+        personalize(activeCopy.featuredWish),
+        'feature',
+        0,
+        centerY,
+        -2,
+        1,
+        '#a95f83',
+        featureWidth,
+        featureHeight
+      );
+      feature.style.width = `${featureWidth}px`;
+      feature.style.height = `${featureHeight}px`;
+      feature.style.minHeight = `${featureHeight}px`;
+      feature.style.fontSize = mobile ? '13px' : '16px';
+      feature.style.padding = mobile ? '12px' : '18px';
+      heartField.appendChild(feature);
+      heartField.dataset.featureWidth = String(featureWidth);
+      heartField.dataset.featureHeight = String(featureHeight);
+      heartField.dataset.phase = 'heart';
+      sceneOne.querySelector('.heart-stage').setAttribute('aria-hidden', 'false');
+    }
+
+    let revealTimers = [];
+    function clearRevealTimers() {
+      revealTimers.forEach(window.clearTimeout);
+      revealTimers = [];
+    }
+    function revealInSequence() {
+      clearRevealTimers();
+      const hearts = [...heartField.querySelectorAll('.heart-card')];
+      const scatter = [...heartField.querySelectorAll('.edge-card')];
+      const feature = heartField.querySelector('.feature');
+      const step = reduceMotion ? 0 : 42;
+      const heartTime = step * (hearts.length - 1);
+      hearts.forEach((card, i) => {
+        revealTimers.push(window.setTimeout(() => card.classList.add('is-visible'), step * i));
+      });
+      const scatterStart = heartTime + (reduceMotion ? 0 : 720);
+      heartField.dataset.phase = 'heart';
+      scatter.forEach((card, i) => {
+        revealTimers.push(window.setTimeout(() => {
+          if (i === 0) heartField.dataset.phase = 'scatter';
+          card.classList.add('is-visible');
+        }, scatterStart + step * i));
+      });
+      const featureStart = scatterStart + step * (scatter.length - 1) + (reduceMotion ? 0 : 420);
+      revealTimers.push(window.setTimeout(() => {
+        heartField.dataset.phase = 'greeting';
+        feature.classList.add('is-visible');
+        revealTimers.push(window.setTimeout(() => {
+          heartField.dataset.phase = 'ready';
+          continueOne.disabled = false;
+          continueOne.classList.add('is-ready');
+          currentSceneStatus = 'sceneReady';
+          sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
+          continueOne.focus({ preventScroll: true });
+        }, reduceMotion ? 0 : 680));
+      }, featureStart));
+    }
+
+    function reflowHeart() {
+      if (sceneOne.hidden || !sceneOne.classList.contains('is-open')) return;
+      const rect = heartField.getBoundingClientRect();
+      if (Number(heartField.dataset.layoutViewportWidth) === rect.width
+        && Number(heartField.dataset.layoutViewportHeight) === rect.height) return;
+      const wasReady = heartField.dataset.phase === 'ready';
+      buildHeart();
+      if (wasReady) {
+        heartField.querySelectorAll('.wish-card').forEach(card => card.classList.add('is-visible'));
+        heartField.dataset.phase = 'ready';
+        continueOne.disabled = false;
+        continueOne.classList.add('is-ready');
+      } else {
+        revealInSequence();
+      }
+    }
+
+    openLetter.addEventListener('click', () => {
+      buildHeart();
+      sceneOne.classList.add('is-open');
+      openLetter.setAttribute('aria-expanded', 'true');
+      openLetter.disabled = true;
+      currentSceneStatus = 'sceneOpening';
+      sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
+      revealInSequence();
+    });
+
+    let sceneSwitching = false;
+    function enterScene(target, status) {
+      if (sceneSwitching || target.classList.contains('is-active')) return;
+      sceneSwitching = true;
+      const outgoing = target === sceneTwo ? sceneOne : sceneTwo;
+      document.body.dataset.scene = target === sceneTwo ? 'two' : 'one';
+      target.hidden = false;
+      target.classList.add('is-entering');
+      target.style.zIndex = '2';
+      outgoing.style.zIndex = '1';
+      void target.offsetWidth;
+      requestAnimationFrame(() => {
+        target.classList.add('is-active');
+        target.classList.remove('is-entering');
+        outgoing.classList.remove('is-active');
+      });
+      currentSceneStatus = status;
+      sceneStatus.textContent = personalize(activeCopy[currentSceneStatus]);
+      if (target === sceneTwo) {
+        resizeGalaxy();
+        startGalaxy();
+      }
+
+      let finished = false;
+      let transitionListener;
+      let transitionTimer;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        target.removeEventListener('transitionend', transitionListener);
+        window.clearTimeout(transitionTimer);
+        outgoing.classList.remove('is-active', 'is-entering');
+        outgoing.hidden = true;
+        outgoing.style.zIndex = '';
+        target.style.zIndex = '';
+        sceneSwitching = false;
+        const heading = target.querySelector('h1, h2');
+        if (heading) heading.focus({ preventScroll: true });
+        if (target === sceneOne) stopGalaxy();
+      };
+      transitionListener = event => {
+        if (event.target === target && event.propertyName === 'opacity') finish();
+      };
+      target.addEventListener('transitionend', transitionListener);
+      transitionTimer = window.setTimeout(finish, reduceMotion ? 30 : 900);
+    }
+
+    continueOne.addEventListener('click', () => enterScene(sceneTwo, 'sceneToCosmos'));
+    backOne.addEventListener('click', () => enterScene(sceneOne, 'sceneToLetter'));
+
+    let wishIndex = 0;
+    wishButton.addEventListener('click', () => {
+      currentWishReply = wishIndex % activeCopy.wishReplies.length;
+      wishStatus.textContent = personalize(activeCopy.wishReplies[currentWishReply]);
+      wishIndex++;
+    });
+
+    const ctx = canvas.getContext('2d');
+    let galaxyFrame = 0;
+    let galaxyRunning = false;
+    let canvasWidth = 0;
+    let canvasHeight = 0;
+    let stars = [];
+    let bokeh = [];
+    let streaks = [];
+    const cakeDust = Array.from({length: 32}, (_, i) => ({
+      x: ((i * 47 + 13) % 169) - 84,
+      y: ((i * 71 + 29) % 284) - 138,
+      radius: .5 + (i % 6) * .2,
+      phase: i * .61,
+      driftSpeed: .00016 + (i % 6) * .000035,
+      twinkleSpeed: .0015 + (i % 5) * .00042,
+      color: i % 5
+    }));
+    const cakeDustColors = ['255,250,241', '255,230,177', '129,224,220', '207,198,255', '239,177,220'];
+    const cakeDustGlows = ['#fffaf1', '#ffe6b1', '#81e0dc', '#cfc6ff', '#efb1dc'];
+    const haloDustField = birthdayContent.cake.haloDustField;
+    const cakeHaloDust = Array.from({length: birthdayContent.cake.haloDustCount}, (_, i) => ({
+      angle: i * Math.PI * 2 / birthdayContent.cake.haloDustCount + (i % 4) * .11,
+      radiusX: haloDustField.radiusXMin + (i * 43 % (haloDustField.radiusXMaxExclusive - haloDustField.radiusXMin)),
+      radiusY: haloDustField.radiusYMin + (i * 31 % (haloDustField.radiusYMaxExclusive - haloDustField.radiusYMin)),
+      size: birthdayContent.cake.haloDustRadiusMin
+        + (i % 4) * ((birthdayContent.cake.haloDustRadiusMax - birthdayContent.cake.haloDustRadiusMin) / 3),
+      phase: i * .47,
+      angularVelocity: (i % 2 === 0 ? 1 : -1) * (.00001 + (i % 6) * .000004),
+      driftSpeed: .00012 + (i % 7) * .000028,
+      twinkleSpeed: .0017 + (i % 5) * .0004,
+      color: i % 5
+    }));
+
+    function resizeGalaxy() {
+      if (sceneTwo.hidden || !ctx) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.round(window.innerWidth * dpr));
+      canvas.height = Math.max(1, Math.round(window.innerHeight * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvasWidth = window.innerWidth;
+      canvasHeight = window.innerHeight;
+      stars = Array.from({length: 52}, (_, i) => ({
+        x: ((i * 83 + 17) % 101) / 100 * canvasWidth,
+        y: ((i * 47 + 19) % 103) / 102 * canvasHeight,
+        r: .55 + (i % 4) * .42,
+        phase: i * .37
+      }));
+      bokeh = Array.from({length: 24}, (_, i) => ({
+        x: ((i * 37 + 13) % 101) / 100,
+        y: ((i * 61 + 29) % 103) / 102,
+        r: 7 + (i % 5) * 3.2,
+        dx: 4 + (i % 5) * 2.6,
+        dy: 1.5 + (i % 4) * 1.5,
+        phase: i * .73
+      }));
+      streaks = Array.from({length: 8}, (_, i) => ({
+        x: ((i * 43 + 17) % 101) / 100,
+        y: ((i * 31 + 11) % 103) / 102,
+        length: 78 + (i % 4) * 29,
+        speed: 65 + (i % 4) * 30,
+        phase: i * 1.3
+      }));
+    }
+
+    function drawRoundedRect(x, y, width, height, radius) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, radius);
+    }
+
+    function drawNebulaAura(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      const drift = reduceMotion ? 0 : Math.sin(time * .00024) * 3;
+      ctx.translate(drift, 0);
+
+      // Quầng mây bất quy tắc đặt sau bánh; lớp sáng loang mềm thay cho các vòng elip.
+      ctx.beginPath();
+      ctx.moveTo(-168, 57);
+      ctx.bezierCurveTo(-193, 19, -159, -83, -119, -101);
+      ctx.bezierCurveTo(-83, -142, -32, -113, 2, -127);
+      ctx.bezierCurveTo(51, -151, 87, -113, 123, -103);
+      ctx.bezierCurveTo(177, -77, 193, 9, 164, 43);
+      ctx.bezierCurveTo(190, 86, 145, 122, 102, 117);
+      ctx.bezierCurveTo(55, 144, 10, 112, -28, 132);
+      ctx.bezierCurveTo(-76, 148, -114, 117, -130, 103);
+      ctx.bezierCurveTo(-168, 94, -190, 76, -168, 57);
+      ctx.closePath();
+      ctx.clip();
+
+      const rearGlow = ctx.createRadialGradient(-7, 45, 10, -5, 44, 178);
+      rearGlow.addColorStop(0, 'rgba(135,147,255,.22)');
+      rearGlow.addColorStop(.24, 'rgba(111,106,237,.12)');
+      rearGlow.addColorStop(.45, 'rgba(165,112,227,.04)');
+      rearGlow.addColorStop(.72, 'rgba(165,112,227,0)');
+      rearGlow.addColorStop(1, 'rgba(122,104,224,0)');
+      ctx.fillStyle = rearGlow;
+      ctx.fillRect(-205, -165, 410, 345);
+
+      const footGlow = ctx.createRadialGradient(2, 76, 4, 2, 76, 147);
+      footGlow.addColorStop(0, 'rgba(251,187,224,.22)');
+      footGlow.addColorStop(.15, 'rgba(171,149,255,.15)');
+      footGlow.addColorStop(.32, 'rgba(105,161,255,.06)');
+      footGlow.addColorStop(.5, 'rgba(105,161,255,0)');
+      footGlow.addColorStop(1, 'rgba(105,161,255,0)');
+      ctx.fillStyle = footGlow;
+      ctx.fillRect(-165, -74, 330, 300);
+      ctx.restore();
+    }
+
+    function drawHaloDust(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      cakeHaloDust.forEach((dust) => {
+        const angle = dust.angle + (reduceMotion ? 0 : time * dust.angularVelocity);
+        const driftX = reduceMotion ? 0 : Math.sin(time * dust.driftSpeed + dust.phase) * 4;
+        const driftY = reduceMotion ? 0 : Math.cos(time * dust.driftSpeed * .73 + dust.phase) * 3;
+        const x = Math.cos(angle) * dust.radiusX + driftX;
+        const y = Math.sin(angle) * dust.radiusY + haloDustField.centerY + driftY;
+        if (y > 52 && Math.abs(x) < 150) return;
+        const twinkle = reduceMotion ? .62 : .28 + .62 * (.5 + .5 * Math.sin(time * dust.twinkleSpeed + dust.phase));
+        ctx.beginPath();
+        ctx.arc(x, y, dust.size / (2 * scale), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cakeDustColors[dust.color]},${twinkle})`;
+        ctx.shadowColor = cakeDustGlows[dust.color];
+        ctx.shadowBlur = 6;
+        ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    const cakeSparkles = Array.from({length: 12}, (_, i) => ({
+      angle: i * Math.PI * 2 / 12 + (i % 3) * .18,
+      radiusX: 150 + (i % 4) * 22,
+      radiusY: 64 + (i % 5) * 12,
+      size: .65 + (i % 5) * .18,
+      phase: i * .83,
+      speed: (i % 2 === 0 ? 1 : -1) * (.000009 + (i % 5) * .000004),
+      driftSpeed: .00013 + (i % 6) * .00003,
+      twinkleSpeed: .0022 + (i % 5) * .00038,
+      color: i % 5
+    }));
+
+    function drawCakeSparkles(cx, cy, scale, time) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      // Các ngôi sao 4 cánh nổi độc lập, không tạo đường quỹ đạo cắt mặt bánh.
+      cakeSparkles.forEach((sparkle) => {
+        const drift = reduceMotion ? 0 : time * sparkle.speed;
+        const angle = sparkle.angle + drift;
+        const x = Math.cos(angle) * (sparkle.radiusX + (reduceMotion ? 0 : Math.sin(time * .0008 + sparkle.phase) * 3));
+        const y = Math.sin(angle) * sparkle.radiusY - 62
+          + (reduceMotion ? 0 : Math.sin(time * sparkle.driftSpeed + sparkle.phase) * 3);
+        const pulse = reduceMotion ? .72 : .3 + .64 * (.5 + .5 * Math.sin(time * sparkle.twinkleSpeed + sparkle.phase));
+        const shades = ['#fffaf1', '#ffe6b1', '#91ece5', '#d7c9ff', '#efb7df'];
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(reduceMotion ? .3 : time * .00011 + sparkle.phase);
+        ctx.fillStyle = shades[sparkle.color];
+        ctx.shadowColor = shades[sparkle.color];
+        ctx.shadowBlur = 7;
+        ctx.globalAlpha = pulse;
+        ctx.beginPath();
+        ctx.moveTo(0, -sparkle.size);
+        ctx.quadraticCurveTo(sparkle.size * .2, -sparkle.size * .2, sparkle.size, 0);
+        ctx.quadraticCurveTo(sparkle.size * .2, sparkle.size * .2, 0, sparkle.size);
+        ctx.quadraticCurveTo(-sparkle.size * .2, sparkle.size * .2, -sparkle.size, 0);
+        ctx.quadraticCurveTo(-sparkle.size * .2, -sparkle.size * .2, 0, -sparkle.size);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    const cakeGlints = [
+      { x: -205, y: -126, phase: .2, color: 0 },
+      { x: -248, y: -62, phase: 1.1, color: 2 },
+      { x: -188, y: 12, phase: 2.3, color: 1 },
+      { x: -232, y: 72, phase: 3.5, color: 4 },
+      { x: 218, y: -112, phase: 4.7, color: 3 },
+      { x: 254, y: -28, phase: 5.9, color: 0 },
+      { x: 192, y: 34, phase: 7.1, color: 2 },
+      { x: 228, y: 82, phase: 8.3, color: 1 }
+    ].map((glint, index) => ({
+      ...glint,
+      size: .7 + (index % 3) * .24,
+      driftSpeed: .00015 + (index % 4) * .00004,
+      twinkleSpeed: .002 + (index % 4) * .00055
+    }));
+
+    function drawCakeGlints(cx, cy, scale, time) {
+      const colors = ['#fffaf1', '#ffe6b1', '#91ece5', '#d7c9ff', '#efb7df'];
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      cakeGlints.forEach((glint) => {
+        const driftX = reduceMotion ? 0 : Math.sin(time * glint.driftSpeed + glint.phase) * 5;
+        const driftY = reduceMotion ? 0 : Math.cos(time * glint.driftSpeed * .8 + glint.phase) * 4;
+        const pulse = reduceMotion ? .56 : .2 + .68 * (.5 + .5 * Math.sin(time * glint.twinkleSpeed + glint.phase));
+        const x = glint.x + driftX;
+        const y = glint.y + driftY;
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = colors[glint.color];
+        ctx.shadowColor = colors[glint.color];
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        ctx.arc(x, y, glint.size / scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fffdf7';
+        ctx.shadowBlur = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(.4, glint.size * .34) / scale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function drawPearls(radiusX, radiusY, centerY, startAngle, endAngle, count, size, closed, opacity = 1) {
+      const shades = [
+        { light: '#dce8ff', mid: '#aab9ee', edge: '#7885c7', glow: '#afc8ff' },
+        { light: '#f0dfff', mid: '#c4a8e8', edge: '#9178c2', glow: '#d2b0ff' },
+        { light: '#ffe3f1', mid: '#ddaed0', edge: '#aa7fae', glow: '#f0b7df' }
+      ];
+      for (let index = 0; index < count; index++) {
+        const progress = index / (closed ? count : count - 1);
+        const angle = startAngle + progress * (endAngle - startAngle);
+        const x = radiusX * Math.cos(angle);
+        const y = centerY + radiusY * Math.sin(angle);
+        const shade = shades[index % shades.length];
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.translate(x, y);
+        const pearl = ctx.createRadialGradient(-size * .3, -size * .35, .2, 0, 0, size);
+        pearl.addColorStop(0, shade.light);
+        pearl.addColorStop(.48, shade.mid);
+        pearl.addColorStop(1, shade.edge);
+        ctx.fillStyle = pearl;
+        ctx.shadowColor = shade.glow;
+        ctx.shadowBlur = 3.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,250,255,.72)';
+        ctx.beginPath();
+        ctx.arc(-size * .3, -size * .34, size * .23, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawCakeTier(tier, time, lowerTier) {
+      const { halfWidth, top, bottom, surfaceHeight } = tier;
+      // Đáy cong nhẹ theo phối cảnh; cung tầng trên khớp với mặt kem tầng dưới.
+      const baseCenterY = tier.baseCenterY ?? bottom - 13;
+      const baseRadiusY = tier.baseRadiusY;
+      const tierPhase = lowerTier ? .15 : 1.05;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-halfWidth, top + 2);
+      ctx.lineTo(-halfWidth, baseCenterY);
+      ctx.ellipse(0, baseCenterY, halfWidth, baseRadiusY, 0, Math.PI, 0, true);
+      ctx.lineTo(halfWidth, top + 2);
+      ctx.closePath();
+      ctx.shadowColor = 'rgba(138,109,255,.48)';
+      ctx.shadowBlur = 30;
+      const body = ctx.createLinearGradient(-halfWidth, top, halfWidth, bottom);
+      body.addColorStop(0, '#d7a9d8');
+      body.addColorStop(.2, '#8778cb');
+      body.addColorStop(.48, '#4b4b9e');
+      body.addColorStop(.76, '#303b83');
+      body.addColorStop(1, '#1c2b63');
+      ctx.fillStyle = body;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.clip();
+
+      const pinkLight = ctx.createRadialGradient(-halfWidth * .52, top + 36, 5, -halfWidth * .36, top + 42, halfWidth * 1.3);
+      pinkLight.addColorStop(0, 'rgba(255,220,226,.43)');
+      pinkLight.addColorStop(.31, 'rgba(226,168,230,.22)');
+      pinkLight.addColorStop(1, 'rgba(222,177,255,0)');
+      ctx.fillStyle = pinkLight;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
+
+      const blueLight = ctx.createRadialGradient(halfWidth * .56, top + 40, 8, halfWidth * .36, top + 43, halfWidth * 1.25);
+      blueLight.addColorStop(0, 'rgba(120,204,255,.28)');
+      blueLight.addColorStop(.46, 'rgba(101,125,236,.17)');
+      blueLight.addColorStop(1, 'rgba(64,93,207,0)');
+      ctx.fillStyle = blueLight;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
+
+      const lowerShade = ctx.createLinearGradient(0, top + 12, 0, bottom + 15);
+      lowerShade.addColorStop(0, 'rgba(30,26,82,0)');
+      lowerShade.addColorStop(.72, 'rgba(22,25,81,.08)');
+      lowerShade.addColorStop(1, 'rgba(13,22,66,.3)');
+      ctx.fillStyle = lowerShade;
+      ctx.fillRect(-halfWidth, top, halfWidth * 2, bottom - top + 18);
+
+      cakeDust.forEach((dust) => {
+        const driftX = reduceMotion ? 0 : Math.sin(time * dust.driftSpeed + dust.phase + tierPhase) * 1.8;
+        const driftY = reduceMotion ? 0 : Math.cos(time * dust.driftSpeed * .8 + dust.phase + tierPhase) * 1.5;
+        const twinkle = reduceMotion ? .72 : .38 + .5 * (.5 + .5 * Math.sin(time * dust.twinkleSpeed + dust.phase + tierPhase));
+        ctx.beginPath();
+        const x = dust.x * (lowerTier ? 1 : .82) + driftX;
+        const y = dust.y * (lowerTier ? 1 : .72) + (lowerTier ? 0 : -14) + driftY;
+        ctx.arc(x, y, dust.radius * (lowerTier ? 1 : .8), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${cakeDustColors[dust.color]},${twinkle})`;
+        ctx.shadowColor = cakeDustGlows[dust.color];
+        ctx.shadowBlur = dust.color < 2 ? 7 : 5;
+        ctx.fill();
+      });
+      ctx.restore();
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(245,198,255,.62)';
+      ctx.shadowBlur = 20;
+      const icing = ctx.createLinearGradient(-halfWidth, top - surfaceHeight, halfWidth, top + surfaceHeight);
+      icing.addColorStop(0, '#c6a9ec');
+      icing.addColorStop(.42, '#fff0dc');
+      icing.addColorStop(.72, '#d7afff');
+      icing.addColorStop(1, '#8e91e4');
+      ctx.fillStyle = icing;
+      ctx.beginPath();
+      ctx.ellipse(0, top, halfWidth, surfaceHeight, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      // Mép kem và đốm sáng bám theo cung elip đều trên từng tầng bánh.
+      ctx.beginPath();
+      ctx.ellipse(0, top, halfWidth, surfaceHeight, 0, Math.PI, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,241,226,.78)';
+      ctx.lineWidth = 1.6;
+      ctx.shadowColor = '#ffe4d2';
+      ctx.shadowBlur = 3;
+      ctx.stroke();
+
+      if (!lowerTier) {
+        ctx.beginPath();
+        ctx.ellipse(0, baseCenterY, halfWidth, baseRadiusY, 0, 0, Math.PI);
+        const contactShade = ctx.createLinearGradient(0, baseCenterY - baseRadiusY, 0, baseCenterY + baseRadiusY);
+        contactShade.addColorStop(0, 'rgba(50,38,99,.34)');
+        contactShade.addColorStop(.55, 'rgba(108,79,141,.24)');
+        contactShade.addColorStop(1, 'rgba(221,185,225,.12)');
+        ctx.strokeStyle = contactShade;
+        ctx.lineWidth = 5;
+        ctx.shadowColor = 'rgba(67,49,115,.24)';
+        ctx.shadowBlur = 7;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(235,211,245,.16)';
+        ctx.lineWidth = 1.25;
+        ctx.shadowColor = 'rgba(210,179,241,.12)';
+        ctx.shadowBlur = 3;
+        ctx.stroke();
+      }
+
+      // Ngọc kem phân bố đều quanh mặt bánh và cung trước của đáy.
+      drawPearls(halfWidth, surfaceHeight, top, 0, Math.PI * 2, 18, lowerTier ? 2.3 : 2.1, true);
+      drawPearls(halfWidth, baseRadiusY, baseCenterY, 0, Math.PI, 17, 2, false, .68);
+      ctx.restore();
+    }
+
+    function drawCandleWash() {
+      const { upperHalfWidth, upperTop, upperSurfaceHeight } = birthdayContent.cake;
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(0, upperTop, upperHalfWidth * .97, upperSurfaceHeight * .94, 0, 0, Math.PI * 2);
+      ctx.clip();
+      // Ánh nến phủ nhẹ mặt kem, gom vàng ấm quanh chân bốn ngọn lửa.
+      const warmWash = ctx.createRadialGradient(0, upperTop - 2, 1, 0, upperTop - 2, upperHalfWidth * 1.15);
+      warmWash.addColorStop(0, 'rgba(255,220,154,.35)');
+      warmWash.addColorStop(.42, 'rgba(255,198,168,.17)');
+      warmWash.addColorStop(1, 'rgba(245,174,197,0)');
+      ctx.fillStyle = warmWash;
+      ctx.fillRect(-upperHalfWidth, upperTop - upperSurfaceHeight, upperHalfWidth * 2, upperSurfaceHeight * 2);
+      ctx.restore();
+    }
+
+    function drawCake(cx, cy, scale, time) {
+      const cake = birthdayContent.cake;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      ctx.save();
+      ctx.translate(0, cake.lowerBottom + 12);
+      ctx.scale(1, .28);
+      const footGlow = ctx.createRadialGradient(0, 0, 2, 0, 0, cake.lowerHalfWidth + 24);
+      footGlow.addColorStop(0, 'rgba(97,92,181,.24)');
+      footGlow.addColorStop(.42, 'rgba(105,111,225,.12)');
+      footGlow.addColorStop(1, 'rgba(105,111,225,0)');
+      ctx.fillStyle = footGlow;
+      ctx.fillRect(-cake.lowerHalfWidth - 48, -cake.lowerHalfWidth - 48,
+        (cake.lowerHalfWidth + 48) * 2, (cake.lowerHalfWidth + 48) * 2);
+      ctx.restore();
+
+      // Chỉ giữ quầng sáng dưới đáy; không vẽ đế/elip rời tách khỏi tầng bánh.
+
+      drawCakeTier({
+        halfWidth: cake.lowerHalfWidth,
+        top: cake.lowerTop,
+        bottom: cake.lowerBottom,
+        surfaceHeight: cake.lowerSurfaceHeight,
+        baseCenterY: cake.lowerBottom - cake.lowerSurfaceHeight,
+        baseRadiusY: cake.lowerSurfaceHeight
+      }, time, true);
+      drawCakeTier({
+        halfWidth: cake.upperHalfWidth,
+        top: cake.upperTop,
+        bottom: cake.upperBottom,
+        surfaceHeight: cake.upperSurfaceHeight,
+        baseRadiusY: cake.upperHalfWidth * cake.lowerSurfaceHeight / cake.lowerHalfWidth
+      }, time, false);
+      drawCandleWash();
+      ctx.restore();
+    }
+
+    function drawCandles(cx, cy, scale, time) {
+      const { upperHalfWidth, upperTop, upperSurfaceHeight } = birthdayContent.cake;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      const candleXs = [-47, -16, 16, 47];
+      candleXs.forEach((x, i) => {
+        const ellipseY = upperTop
+          + upperSurfaceHeight * (1 - Math.sqrt(Math.max(0, 1 - (x / upperHalfWidth) ** 2)));
+        const candleHeight = 16;
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,222,167,.52)';
+        ctx.shadowBlur = 9;
+        const candle = ctx.createLinearGradient(x - 4, ellipseY - candleHeight, x + 4, ellipseY);
+        candle.addColorStop(0, '#fff1be');
+        candle.addColorStop(.5, i % 2 ? '#f5a9c7' : '#fff1df');
+        candle.addColorStop(1, '#d98775');
+        drawRoundedRect(x - 4, ellipseY - candleHeight, 8, candleHeight, 3);
+        ctx.fillStyle = candle;
+        ctx.fill();
+        ctx.restore();
+
+        const flicker = reduceMotion ? 1 : .93 + Math.sin(time * .007 + i * 1.4) * .07;
+        ctx.save();
+        ctx.translate(x, ellipseY - candleHeight - 3);
+        const halo = ctx.createRadialGradient(0, -9, 1, 0, -9, birthdayContent.cake.flameHaloRadius);
+        halo.addColorStop(0, 'rgba(255,239,191,.3)');
+        halo.addColorStop(.45, 'rgba(255,222,159,.14)');
+        halo.addColorStop(1, 'rgba(255,222,159,0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(0, -9, birthdayContent.cake.flameHaloRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.scale(.42, flicker * .42);
+        const flame = ctx.createRadialGradient(0, -12, 2, 0, -12, 11);
+        flame.addColorStop(0, '#fffbe6');
+        flame.addColorStop(.24, '#ffe99f');
+        flame.addColorStop(.66, '#ffb765');
+        flame.addColorStop(1, 'rgba(255,111,72,0)');
+        ctx.fillStyle = flame;
+        ctx.shadowColor = '#ffbf73';
+        ctx.shadowBlur = birthdayContent.cake.flameGlow;
+        ctx.beginPath();
+        ctx.moveTo(0, 7);
+        ctx.bezierCurveTo(-8, -4, -4, -14, 1, -20);
+        ctx.bezierCurveTo(5, -13, 9, -4, 0, 7);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(0, -7, 2, 6, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff9dc';
+        ctx.shadowBlur = 9;
+        ctx.fill();
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function drawGalaxy(time) {
+      if (!galaxyRunning) return;
+      ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const portraitMobile = mobile && window.matchMedia('(orientation: portrait)').matches;
+      const cx = canvasWidth * (portraitMobile ? .5 : .72);
+      const cy = canvasHeight * (portraitMobile ? .285 : mobile ? .52 : .61);
+      const portraitScaleLimit = Math.max(.38, (cy - 56) / birthdayContent.cake.titleOffset);
+      const scale = mobile
+        ? Math.min(canvasWidth / 560, canvasHeight / 800, .78, portraitMobile ? portraitScaleLimit : .78)
+        : Math.min(canvasWidth / 470, canvasHeight / 650, 1.12);
+      const seconds = reduceMotion ? 0 : time / 1000;
+
+      stars.forEach(star => {
+        const twinkle = reduceMotion ? .72 : .38 + .48 * (.5 + .5 * Math.sin(time * .0017 + star.phase));
+        ctx.fillStyle = `rgba(255,231,214,${twinkle})`;
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      bokeh.forEach(orb => {
+        const diameter = orb.r * 2;
+        const x = ((orb.x * (canvasWidth + diameter) + seconds * orb.dx) % (canvasWidth + diameter)) - orb.r;
+        const y = ((orb.y * (canvasHeight + diameter) + seconds * orb.dy
+          + Math.sin(seconds * .65 + orb.phase) * 13) % (canvasHeight + diameter)) - orb.r;
+        const pulse = reduceMotion ? .25 : .16 + .12 * (.5 + .5 * Math.sin(seconds * .9 + orb.phase));
+        const haze = ctx.createRadialGradient(x, y, 0, x, y, orb.r * 2.4);
+        haze.addColorStop(0, `rgba(217,202,255,${pulse})`);
+        haze.addColorStop(.34, `rgba(133,157,255,${pulse * .58})`);
+        haze.addColorStop(1, 'rgba(134,157,255,0)');
+        ctx.fillStyle = haze;
+        ctx.beginPath();
+        ctx.arc(x, y, orb.r * 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      streaks.forEach(streak => {
+        const travel = seconds * streak.speed;
+        const cycle = canvasWidth + streak.length * 2;
+        const x = ((streak.x * cycle + travel) % cycle) - streak.length;
+        const y = ((streak.y * (canvasHeight + streak.length) + travel * .58)
+          % (canvasHeight + streak.length)) - streak.length;
+        const length = streak.length;
+        const alpha = reduceMotion ? .42 : .2 + .76 * (.5 + .5 * Math.sin(seconds * 1.4 + streak.phase));
+        const trail = ctx.createLinearGradient(x, y, x + length, y + length * .56);
+        trail.addColorStop(0, 'rgba(255,255,255,0)');
+        trail.addColorStop(.48, `rgba(165,180,255,${alpha * .32})`);
+        trail.addColorStop(.88, `rgba(235,220,255,${alpha})`);
+        trail.addColorStop(1, 'rgba(255,239,210,0)');
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = trail;
+        ctx.lineWidth = 2;
+        ctx.shadowColor = 'rgba(204,190,255,.9)';
+        ctx.shadowBlur = 13;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + length, y + length * .56);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      drawNebulaAura(cx, cy, scale, time);
+      drawHaloDust(cx, cy, scale, time);
+      drawCakeSparkles(cx, cy, scale, time);
+      drawCakeGlints(cx, cy, scale, time);
+      drawCake(cx, cy, scale, time);
+      drawCandles(cx, cy, scale, time);
+
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(248,183,228,.95)';
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = '#fff1e8';
+      ctx.font = `italic ${Math.max(20, 35 * scale)}px "Lora", "Times New Roman", serif`;
+      ctx.fillText(birthdayContent.copy.canvasGreeting, cx, cy - birthdayContent.cake.titleOffset * scale);
+      ctx.restore();
+
+      if (!reduceMotion && !document.hidden) galaxyFrame = requestAnimationFrame(drawGalaxy);
+    }
+
+    function startGalaxy() {
+      if (document.hidden || sceneTwo.hidden) {
+        stopGalaxy();
+        return;
+      }
+      galaxyRunning = true;
+      cancelAnimationFrame(galaxyFrame);
+      drawGalaxy(performance.now());
+    }
+    function stopGalaxy() {
+      galaxyRunning = false;
+      cancelAnimationFrame(galaxyFrame);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopGalaxy();
+      else if (!sceneTwo.hidden) startGalaxy();
+    });
+    motionPreference.addEventListener('change', event => {
+      reduceMotion = event.matches;
+      if (!sceneTwo.hidden) startGalaxy();
+    });
+    window.addEventListener('resize', () => {
+      resizeGalaxy();
+      if (!sceneTwo.hidden) startGalaxy();
+      reflowHeart();
+    });
+    window.addEventListener('orientationchange', reflowHeart);
+    new ResizeObserver(reflowHeart).observe(heartField);
+    }
   </script>
 </body>
 </html>
